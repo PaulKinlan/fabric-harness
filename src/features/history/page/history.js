@@ -1,5 +1,6 @@
 // Other people wrote much of what this page shows, so all of it goes in as text.
 import { ask, make } from "../../../core/edge/ui.js";
+import { undoStep, whatOf } from "../undo.js";
 import { diff } from "../../../core/shared/diff.js";
 
 const $ = (id) => document.querySelector(`#${id}`);
@@ -79,7 +80,7 @@ async function goBack({ n, message }) {
   let done;
   await ask(document.body, {
     title: "Go back to this version?",
-    text: `The app's code becomes what it was at “${message}”, as a new version, so you can still undo it. What people saved in the app stays as it is now.`,
+    text: `The app's code becomes what it was at “${message}”, without any change made after it. That is a new commit, so you can undo it. Saved data stays as it is.`,
     buttons: [{ label: "Go back to it", primary: true, act: async () => ((done = await call("/_fabric/history/go-back", { n })), true) }],
   });
   if (!done) return;
@@ -91,19 +92,36 @@ async function fill(place, version) {
   place.replaceChildren(make("p", { class: "note" }, "Reading the repository…"));
   const { oid, paths, changes, commits } = await call(`/_fabric/history/version?n=${version.n}`);
   place.replaceChildren(
-    ...(about.owner && version.oid !== about.head ? [make("div", { class: "row" }, make("button", { type: "button", click: doing(() => goBack(version)) }, "Go back to this version"))] : []),
+    ...(about.owner ? [make("div", { class: "row" }, version.undoable && undoButton(version), version.oid !== about.head && make("button", { type: "button", click: doing(() => goBack(version)) }, "Go back to this version"))] : []),
     ...(commits.length > 1 ? [make("details", { class: "commits" }, make("summary", {}, count(commits.length, "commit")), make("ul", {}, commits.map((one) => make("li", {}, one))))] : []),
     make("p", { class: "note" }, changes.length ? `${count(changes.length, "file")} changed` : "No file changed"),
     ...changes.map((one) => fileOf(one, changes.length <= 5)),
     make("details", {}, make("summary", {}, "The app's files in this version"), make("ul", {}, paths.map((path) => make("li", {}, make("a", { href: `/_fabric/source/${oid}/${path.split("/").map(encodeURIComponent).join("/")}` }, path))))),
   );
 }
+async function undo(version) {
+  const said = await undoStep((given) => ask(document.body, given), version);
+  if (!said) return;
+  await load();
+  $("said").textContent = said;
+  $("said").scrollIntoView({ block: "nearest" });
+}
+const undoButton = (version) => make("button", { type: "button", "aria-label": `${version.undone ? "Redo" : "Undo"}: ${version.message}`, click: doing(() => undo(version)) }, version.undone ? "Redo this change" : "Undo only this change");
 const when = (at) => make("time", { datetime: new Date(at).toISOString() }, new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
 function row(version) {
-  const { n, oid, message, at, undone } = version,
+  const { n, oid, message, at, undone, undoes, undoneIn } = version,
+    to = (n, text) => make("a", { href: `#v${n}` }, text),
     title = make("span", { class: "message" }, message, oid && oid === about.live && make("span", { class: "live" }, "Live"));
-  const note = (...more) => make("span", { class: "note" }, when(at), ...more, undone ? " · undone later" : "");
-  if (!oid) return make("li", { class: "data-only" }, title, note(" · changed data, not code"));
+  const note = make(
+    "span",
+    { class: "note" },
+    when(at),
+    about.owner && ` · ${whatOf(version)}`,
+    oid && about.clone && ` · ${oid.slice(0, 7)}`,
+    /^\d+$/.test(undoes ?? "") && [" · for ", to(undoes, "this change")],
+    undone ? [" · undone", undoneIn && [" ", to(undoneIn.n, "here")]] : "",
+  );
+  if (!oid) return make("li", { class: "data-only", id: `v${n}` }, title, note, version.undoable && make("div", { class: "row" }, undoButton(version)));
   const inside = make("div", { class: "inside" });
   let filled = false;
   const details = make(
@@ -120,7 +138,7 @@ function row(version) {
         }
       },
     },
-    make("summary", {}, title, note(about.clone && ` · ${oid.slice(0, 7)}`), make("span", { class: "show" }, "Show changes")),
+    make("summary", {}, title, note, make("span", { class: "show" }, "Show changes")),
     inside,
   );
   return make("li", { class: "version", id: `v${n}` }, details);
@@ -149,15 +167,18 @@ $("more").addEventListener(
   }),
 );
 
+function goToPlace() {
+  const place = /^#(git|v\d+)$/.exec(location.hash)?.[1];
+  if (!place || !$(place)) return;
+  $(place).scrollIntoView();
+  const details = $(place).querySelector(":scope > details");
+  if (details) details.open = true;
+}
+addEventListener("hashchange", goToPlace);
+
 try {
   await load();
-  // The page was empty when the browser looked for the place in the address.
-  const place = /^#(git|v\d+)$/.exec(location.hash)?.[1];
-  if (place && $(place)) {
-    $(place).scrollIntoView();
-    const details = $(place).querySelector(":scope > details");
-    if (details) details.open = true;
-  }
+  goToPlace(); // The page was empty when the browser looked for it.
 } catch (error) {
   $("problem").textContent = error.message;
 }

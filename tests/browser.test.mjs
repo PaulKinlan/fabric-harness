@@ -39,7 +39,8 @@ test("a blank page becomes a packing list, is saved, shared and forked", { timeo
   await page.getByRole("button", { name: "Remove Hat" }).waitFor();
   await one.menu();
   await one.shot("3-menu");
-  await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
+  await page.locator("#menu").getByRole("button", { name: /^Undo:/ }).first().click();
+  await page.getByRole("button", { name: "Undo it" }).click();
   await page.getByRole("heading", { name: "Packing list" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Remove Hat" }).count(), 0);
   await page.getByRole("button", { name: "Remove Socks" }).waitFor();

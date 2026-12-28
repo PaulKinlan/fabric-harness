@@ -1,5 +1,5 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
-//   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
+//   { for: "owner", "visitor" or "both", in: "top", "buttons", "steps" or "links", place, show: (tools) => element or nothing }
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
@@ -131,14 +131,6 @@ const doing = (work) => async () => {
 };
 const link = (label, work) => make("button", { type: "button", class: "link", click: doing(work) }, label);
 
-async function undoStep(step) {
-  const { data, problem } = await api("undo", { step: step.n });
-  const left = data.kept.length;
-  sayAfter(
-    `${step.undone ? "Put back" : "Took back"} “${step.message}”.${left ? ` ${left === 1 ? "One record" : `${left} records`} stayed as it is, because someone changed it since.` : ""}${problem ? ` But the app doesn't start like this: ${problem}` : ""}`,
-  );
-  again();
-}
 // The edit page is open in another tab, or was when the browser stopped.
 const seesEdits = !safe && !inEditor && state.owner && state.unpublished && /(?:^|;\s*)selvedge-edits=1/.test(document.cookie);
 function leaveEdits() {
@@ -148,7 +140,6 @@ function leaveEdits() {
 /** The core's own lines in the menu. */
 const LINES = [
   { for: "owner", in: "top", place: 8, show: () => seesEdits && make("p", {}, "You see your changes from the edit page. They aren't published, so others don't. ", link("Show the published app", leaveEdits)) },
-  { for: "visitor", in: "links", place: 10, show: () => state.user && link("Undo my last change", async () => ((await undoLast()).undone ? again() : say("There is nothing of yours to undo"))) },
   { for: "owner", in: "top", place: 10, show: () => state.problem && make("p", { class: "warn" }, `The newest version doesn't start, so people still get the one before. ${state.problem}`) },
   {
     for: "owner",
@@ -163,7 +154,6 @@ const LINES = [
     show: () => !state.draft && make("button", { type: "button", class: "primary", click: doing(async () => (await navigator.clipboard.writeText(`${location.origin}/`), say("Copied the app's address"))) }, "Copy the link"),
   },
   { for: "owner", in: "buttons", place: 30, show: () => safe && make("button", { type: "button", click: () => location.assign("/") }, "Open the app") },
-  { for: "owner", in: "links", place: 10, show: () => link("Undo my last change in the app", async () => ((await undoLast()).undone ? again() : say("There is nothing of yours to undo"))) },
   { for: "owner", in: "links", place: 20, show: () => !safe && make("a", { href: "/_fabric/edit" }, "Edit the files") },
   { for: "owner", in: "links", place: 30, show: () => safe && link("Put the built-in agent back into the app", restoreAgent) },
   { for: "owner", in: "links", place: 40, show: () => link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())) },
@@ -196,20 +186,10 @@ async function fillMenu() {
     make("h2", {}, state.title),
     ...part("top"),
     ...(buttons.length ? [make("div", { class: "row" }, buttons)] : []),
-    ...(state.owner ? [make("h3", {}, "Steps"), listOf(steps)] : []),
+    ...part("steps"),
     make("div", { class: "links" }, part("links")),
   );
 }
-const listOf = (steps) =>
-  make(
-    "ol",
-    {},
-    steps
-      .filter((step) => !step.undoes)
-      .map((step, i, all) =>
-        make("li", { class: step.undone && "undone" }, make("span", { title: step.message }, step.message), i < all.length - 1 && make("button", { type: "button", click: doing(() => undoStep(step)) }, step.undone ? "Redo" : "Undo")),
-      ),
-  );
 menu.addEventListener("beforetoggle", ({ newState }) => newState === "open" && doing(fillMenu)());
 
 // --- The agent ---

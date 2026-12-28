@@ -37,10 +37,10 @@ const TOOLS = {
     },
   },
   history: {
-    description: "The app's steps, newest first. `n` is what undo takes.",
+    description: "The app's steps, newest first. `n` is what undo takes. `version` is its commit, or null when it changed only data, and `records` is how many records it wrote.",
     inputSchema: object(),
     annotations: reads,
-    run: async ({ app, me }) => unwrap(await app.history(me.id)).map(({ n, message, at, undone, oid }) => ({ n, message, at: new Date(at).toISOString(), undone: Boolean(undone), version: oid })),
+    run: async ({ app, me }) => unwrap(await app.history(me.id)).map(({ n, message, at, undone, oid, records }) => ({ n, records, message, at: new Date(at).toISOString(), undone: Boolean(undone), version: oid })),
   },
   try_changes: {
     description: "Ask the app for a page with your changes in it, before you publish. It has a copy of the data, and nothing is kept. Without `changes`, it asks the newest version.",

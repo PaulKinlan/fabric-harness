@@ -46,10 +46,9 @@ const methods = {
       const { owner, draft } = this.need(),
         yours = owner === who;
       if (draft && !yours) return { versions: [], more: false, head: null, live: null };
-      const rows = this.sql
-        .exec("SELECT n, oid, message, at, undone FROM steps WHERE n < ? AND (oid IS NOT NULL OR ?) ORDER BY n DESC LIMIT ?", before ?? Number.MAX_SAFE_INTEGER, yours ? 1 : 0, PAGE + 1)
-        .toArray();
-      return { versions: rows.slice(0, PAGE), more: rows.length > PAGE, head: this.read("head"), live: this.read("live") };
+      const rows = this.steps("n < ? AND (oid IS NOT NULL OR ?) ORDER BY n DESC LIMIT ?", before ?? Number.MAX_SAFE_INTEGER, yours ? 1 : 0, PAGE + 1),
+        shown = ({ turn: _, records, undoable, ...step }) => ({ ...step, ...(yours && { records, undoable }) });
+      return { versions: rows.slice(0, PAGE).map(shown), more: rows.length > PAGE, head: this.read("head"), live: this.read("live") };
     });
   },
   versionAt(who, n) {
@@ -75,6 +74,15 @@ const methods = {
       });
     });
   },
+  /** What this person last saved by using the app, which undoLast() takes back. */
+  lastSave(who) {
+    return outcome(async () => {
+      this.need();
+      const run = who && this.log.lastRun(who),
+        entries = run ? this.log.db.group("run", run).filter((entry) => entry.active) : [];
+      return entries.length ? { at: entries[0].at, keys: [...new Set(entries.map((entry) => entry.key))] } : null;
+    });
+  },
   /** Makes the code what it was in version `n`, as a new version. The data stays. */
   goBack(who, n) {
     return outcome(async () => {
@@ -98,6 +106,7 @@ export default {
     "GET /_fabric/history": (visit) => visit.page("history/history"),
     "GET /_fabric/history/data": data,
     "GET /_fabric/history/version": async (visit) => unwrap(await visit.app.changesIn(await visit.me(), numberIn(visit.url.searchParams.get("n")))),
+    "GET /_fabric/history/last-save": async (visit) => unwrap(await visit.app.lastSave(await visit.me())),
     "POST /_fabric/history/go-back": async (visit) => unwrap(await visit.app.goBack(await visit.me(), numberIn((await visit.body(1000)).n))),
   },
   objects: { App: { methods } },

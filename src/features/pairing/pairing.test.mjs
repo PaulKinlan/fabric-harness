@@ -98,6 +98,7 @@ test("a person starts from the app's menu, and the agent publishes with no page 
     await cy.page.getByRole("button", { name: /^Selvedge/ }).click();
     const loaded = cy.page.waitForEvent("load");
     await cy.page.getByRole("listitem").filter({ hasText: `${message} (Codex)` }).getByRole("button", { name: "Undo" }).click();
+    await cy.page.getByRole("button", { name: "Undo it" }).click();
     await loaded;
     assert.doesNotMatch((await ask(`${cy.app}/`)).text, gone);
   }

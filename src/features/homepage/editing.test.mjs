@@ -138,7 +138,8 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await page.getByRole("button", { name: /^Selvedge/ }).click();
   await page.getByText("goes live for everyone").waitFor();
   await shot("home-admin-2-menu");
-  await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
+  await page.locator("#menu").getByRole("button", { name: /^Undo:/ }).first().click();
+  await page.getByRole("button", { name: "Undo it" }).click();
   await page.getByLabel("What should this page be?").waitFor();
   assert.match((await ask(at.site)).text, /What should this page be\?/);
 
@@ -188,7 +189,8 @@ test("a deploy brings its own homepage changes, and leaves the admin's", { timeo
 
   // The admin can go on, and undo what came before the deploys.
   await page.getByRole("button", { name: /^Selvedge/ }).click();
-  await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
+  await page.locator("#menu").getByRole("button", { name: /^Undo:/ }).first().click();
+  await page.getByRole("button", { name: "Undo it" }).click();
   await page.getByLabel("What should this page be?").waitFor();
   assert.match((await ask(at.site)).text, /Build it/);
   // Once the homepage is taken back to GitHub, a deploy just goes on from it.

@@ -111,7 +111,8 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   // It is one step, which can be undone from here.
   await one.menu();
   await page.locator("#menu").getByText("Edit app/index.js").waitFor();
-  await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
+  await page.locator("#menu").getByRole("button", { name: /^Undo:/ }).first().click();
+  await page.getByRole("button", { name: "Undo it" }).click();
   await preview.getByRole("heading", { name: "Packing list" }).waitFor();
   await page.locator(".cm-content", { hasText: "<h1>Packing list" }).waitFor();
   assert.match(await asOther(), /Packing list/);
