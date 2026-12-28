@@ -6,7 +6,7 @@ export function make(name, given = {}, ...inside) {
     else if (value === true) element.setAttribute(key, "");
     else if (value !== false && value != null) element.setAttribute(key, value);
   }
-  element.append(...inside.flat().filter((one) => one != null && one !== false));
+  element.append(...inside.flat(3).filter((one) => one != null && one !== false));
   return element;
 }
 
