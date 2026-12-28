@@ -1,7 +1,7 @@
 // The site's own agent prepares changes to Selvedge's code, and an admin approves them at /admin/changes. How it is set up, and why it is
 // safe to run the tests of a change that nobody approved, is in docs/self-hosting.md.
 import { Refused, unwrap } from "../../core/core.js";
-import { logOf, testsOf, whyNoTests } from "./builds.js";
+import { canSee, logOf, testsOf, whyNoTests } from "./builds.js";
 import { approve, drop, filesOf, listChanges, propose } from "./repository.js";
 
 const forAdmins = (work) => async (visit) => {
@@ -16,7 +16,7 @@ const which = async (visit) => {
 async function tested(env, changes) {
   try {
     const problem = await whyNoTests(env);
-    if (!env.BUILDS_ACCOUNT || !env.BUILDS_TOKEN || !env.BUILDS_WORKER) return { problem, tests: changes.map(() => ({ state: "unknown" })) };
+    if (!canSee(env)) return { problem, tests: changes.map(() => ({ state: "unknown" })) };
     const tests = await testsOf(env, changes);
     for (const one of tests) if (one.state === "failed") one.log = await logOf(env, one.build).catch((error) => `The log didn't come: ${error.message}`);
     return { problem, tests };
@@ -29,7 +29,7 @@ async function tested(env, changes) {
 async function list({ env }) {
   const changes = await listChanges(env),
     { problem, tests } = await tested(env, changes);
-  return { problem, changes: changes.map((change, at) => ({ ...change, tests: tests[at] })) };
+  return { problem, connected: canSee(env), changes: changes.map((change, at) => ({ ...change, tests: tests[at] })) };
 }
 async function add(visit) {
   const problem = await whyNoTests(visit.env);

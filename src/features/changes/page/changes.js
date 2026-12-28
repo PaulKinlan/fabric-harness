@@ -62,13 +62,14 @@ function show(change) {
 let shown, timer;
 async function load() {
   clearTimeout(timer);
-  const { problem, changes } = await call("");
+  const { problem, connected, changes } = await call("");
   $("setup").hidden = !problem;
-  $("setup").textContent = problem ? `${problem}.` : "";
+  $("missing").hidden = !connected;
+  $("missing").textContent = problem ? `Still missing: ${problem}.` : "";
   // Only when something is new, so that nobody loses their place while they read.
   if (shown !== JSON.stringify(changes)) $("list").replaceChildren(...changes.map(show));
   shown = JSON.stringify(changes);
-  $("said").textContent = changes.length ? "" : "No change is waiting.";
+  $("said").textContent = changes.length || problem ? "" : "Nothing is waiting for you. Ask the agent on the homepage for a change, and it appears here.";
   if (changes.some(({ tests }) => /waiting|running/.test(tests.state))) timer = setTimeout(() => load().catch(() => {}), 15_000);
 }
 await load().catch((error) => {
