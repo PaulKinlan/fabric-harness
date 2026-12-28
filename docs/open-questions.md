@@ -1,6 +1,6 @@
 # Open questions
 
-Paul answered these on 28 December 2026, and [design.md](design.md) follows from the answers. The original options are kept below each one. Only the name is still open.
+Paul answered these on 28 December 2026, and [design.md](design.md) follows from the answers. The original options are kept below each one.
 
 ## 1. Which harness?
 
@@ -46,5 +46,7 @@ Paul answered these on 28 December 2026, and [design.md](design.md) follows from
 - **Only the protocol,** with new code.
 
 ## 7. What is it called?
+
+**Answer:** Selvedge.
 
 `fabric-harness` is a working name, and can change.

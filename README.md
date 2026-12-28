@@ -1,6 +1,8 @@
-# Fabric harness
+# Selvedge
 
 An LLM harness that turns into the app you ask for. Everyone starts with the same small chat. It rewrites itself as you talk until it is your app, and anyone can fork the result and carry on. Sharing and forking follow the [Fabric protocol](https://fabric.stevekrouse.com/protocol).
+
+A selvedge is the edge of a cloth that finishes itself. The repository is still called `fabric-harness`.
 
 Nothing is built yet. Start here:
 

@@ -1,4 +1,4 @@
-# Design: two versions of the harness
+# Design: two versions of Selvedge
 
 Written on 28 December 2026, from Paul's answers in [open-questions.md](open-questions.md). Nothing is built. Points marked **(proposed)** are the author's choices, not yet confirmed.
 
