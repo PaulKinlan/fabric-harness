@@ -25,3 +25,11 @@ form.addEventListener("submit", async (event) => {
   }
 });
 addEventListener("pageshow", () => (form.querySelector("button").disabled = false));
+
+// The commit this site was built from, which the server tells the page (a copy of the homepage has none).
+const commit = globalThis.selvedgeSite?.commit,
+  version = document.querySelector("#version");
+if (version && commit) {
+  version.textContent = commit.slice(0, 7);
+  version.title = `Built from commit ${commit}`;
+}

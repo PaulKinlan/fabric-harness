@@ -4,9 +4,6 @@ import script from "./home.mjs"; // For the browser. A name in .js would run it 
 import page from "./page.html";
 import style from "./style.css";
 
-// The version of this page, shown small at the bottom. Bump it when the page changes.
-const version = "1.0.0";
-
 const files = {
   "/": [page, "text/html"],
   "/home.mjs": [script, "text/javascript"],
@@ -15,10 +12,8 @@ const files = {
 };
 export default {
   async fetch(request) {
-    const { pathname } = new URL(request.url);
-    const [text, type] = files[pathname] ?? [];
+    const [text, type] = files[new URL(request.url).pathname] ?? [];
     if (text === undefined) return new Response("Not found", { status: 404 });
-    const body = pathname === "/" ? text.replace("__VERSION__", version) : text;
-    return new Response(body, { headers: { "content-type": `${type}; charset=utf-8` } });
+    return new Response(text, { headers: { "content-type": `${type}; charset=utf-8` } });
   },
 };

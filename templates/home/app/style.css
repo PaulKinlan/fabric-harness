@@ -111,11 +111,15 @@ a {
   justify-content: flex-end;
   margin-top: 14px;
 }
+/* The commit this site was built from. Empty until the script fills it, so it takes no room on its own. */
 .version {
   grid-row: 2;
   justify-self: end;
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
   color: var(--faint);
+}
+.version:empty {
+  display: none;
 }
