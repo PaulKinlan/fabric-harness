@@ -66,6 +66,8 @@ async function packProject(to) {
   } catch {
     // Not a clone.
   }
+  // Cloudflare's builds may clone without the history, and the site's repository couldn't take in the next deploy then.
+  if (own && process.env.WORKERS_CI && text(["rev-parse", "--is-shallow-repository"]) === "true") git(["fetch", "--unshallow", "-q", "origin"]);
   let commit,
     env = {},
     folder;
