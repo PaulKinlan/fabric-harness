@@ -55,7 +55,7 @@ const folder = await mkdtemp(`${tmpdir()}/selvedge-deploy-`),
   code = first ? randomBytes(18).toString("base64url") : null;
 let site;
 try {
-  const args = ["deploy", "--name", name];
+  const args = ["deploy", "--env=", "--name", name]; // The empty environment is the settings at the top of wrangler.jsonc.
   if (first) {
     await writeFile(`${folder}/secrets.json`, JSON.stringify({ SETUP_CODE: code }), { mode: 0o600 });
     args.push("--secrets-file", `${folder}/secrets.json`);

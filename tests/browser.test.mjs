@@ -230,7 +230,8 @@ test("cordis: a new plugin works in the same request, and a broken one doesn't t
   const dice = plugin('agent.tool({ name: "roll", description: "Roll", parameters: { type: "object", properties: {} }, run: () => "rolled 4" }); ctx.on("data/changed", ({ key }) => { window.heard = key; });');
   await newApp(one, "cordis", script(dice, { name: "roll" }, plugin("throw new Error('no dice');"), { name: "roll" }, { name: "put_data", key: "k", value: 1 }, "Rolled."));
   await page.getByText("Rolled.", { exact: true }).waitFor();
-  const talk = await page.evaluate(() => JSON.parse(localStorage.selvedgeTalk).messages.filter((one) => one.role === "tool").map((one) => one.content));
+  // The page loads again when the request is done, so this waits in a way that lasts through that.
+  const talk = JSON.parse(await (await page.waitForFunction(() => JSON.stringify(JSON.parse(localStorage.selvedgeTalk ?? '{"messages":[]}').messages.filter((one) => one.role === "tool").map((one) => one.content)))).jsonValue());
   assert.equal(talk[1], "rolled 4");
   assert.match(talk[2], /no dice/);
   assert.equal(talk[3], "rolled 4");

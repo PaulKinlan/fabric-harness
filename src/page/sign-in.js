@@ -4,6 +4,7 @@ const $ = (id) => document.querySelector(`#${id}`),
 // A site with one app has its accounts under /_fabric/. There, the setup code makes someone the app's owner.
 const accounts = location.pathname.startsWith("/_fabric/") ? "/_fabric/account" : "/api",
   setup = new URLSearchParams(location.search).has("setup");
+const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : "/";
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
@@ -12,7 +13,7 @@ const post = async (step, body) => {
 };
 const onward = async () => {
   if (setup) await post("setup", { code: $("code").value });
-  location.replace(app ? (await post("enter", { app, claim })).url : "/");
+  location.replace(app ? (await post("enter", { app, claim })).url : next);
 };
 const doing = (work) => async (event) => {
   event.preventDefault();
@@ -39,7 +40,7 @@ if (setup) {
   $("code").value = new URLSearchParams(location.hash.slice(1)).get("code") ?? "";
   history.replaceState(null, "", location.pathname + location.search);
 }
-if (user && !app && !setup) location.replace("/");
+if (user && !app && !setup) location.replace(next);
 $(user ? "known" : "unknown").hidden = false;
 // A person decides here, because the app then learns their name.
 $("go").textContent = user ? (claim ? `Save as ${user.name}` : `Go on as ${user.name}`) : "";

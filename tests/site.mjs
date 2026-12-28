@@ -4,10 +4,11 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 
-const root = new URL("../", import.meta.url).pathname;
+const here = new URL("../", import.meta.url).pathname;
 
-export async function startSite({ port, vars = {} }) {
-  const folder = await mkdtemp(`${tmpdir()}/selvedge-`);
+/** `root` is another clone to run, and `keep` a folder for its data that stays when it stops. */
+export async function startSite({ port, vars = {}, root = here, keep }) {
+  const folder = keep ?? (await mkdtemp(`${tmpdir()}/selvedge-`));
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
   const text = (await readFile(`${root}wrangler.jsonc`, "utf8")).replace(/^\s*\/\/.*$/gm, "").replace(/(["\d\]}],?)\s*\/\/ .*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1");
   const config = JSON.parse(text);
@@ -43,7 +44,7 @@ export async function startSite({ port, vars = {} }) {
       } catch {
         // It has stopped.
       }
-      await rm(folder, { recursive: true, force: true });
+      if (!keep) await rm(folder, { recursive: true, force: true });
       await rm(`${root}.wrangler-test-${port}.json`, { force: true });
     },
   };
@@ -54,8 +55,23 @@ export async function startRouter() {
   const server = http.createServer(async (request, response) => {
     const name = /^\/(router|script)\.js$/.exec(request.url)?.[1];
     response.writeHead(name ? 200 : 404, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
-    response.end(name && (await readFile(`${root}tests/${name}.js`)));
+    response.end(name && (await readFile(`${here}tests/${name}.js`)));
   });
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** The address of a server that passes everything on to `address`, for a Worker that can't look up <id>.localhost. */
+export async function startProxy(address) {
+  const to = new URL(address),
+    server = http.createServer((request, response) => {
+      const on = http.request({ host: "127.0.0.1", port: to.port, path: request.url, method: request.method, headers: { ...request.headers, host: to.host } }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+      on.on("error", () => response.destroy());
+      request.pipe(on);
+    });
   await new Promise((next) => server.listen(0, "127.0.0.1", next));
   return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
 }
