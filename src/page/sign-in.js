@@ -3,7 +3,9 @@ const $ = (id) => document.querySelector(`#${id}`),
   claim = new URLSearchParams(location.hash.slice(1)).get("claim") ?? undefined;
 // A site with one app has its accounts under /_fabric/. There, the setup code makes someone the app's owner.
 const accounts = location.pathname.startsWith("/_fabric/") ? "/_fabric/account" : "/api",
-  setup = new URLSearchParams(location.search).has("setup");
+  setup = new URLSearchParams(location.search).has("setup"),
+  bring = setup && new URLSearchParams(location.hash.slice(1)).get("bring"); // A move code, when someone comes from the page with the deploy button.
+let mine = false; // The setup code works once, and a second try may only be about the app.
 const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : "/";
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
@@ -12,9 +14,21 @@ const post = async (step, body) => {
   return answer;
 };
 const onward = async () => {
-  if (setup) await post("setup", { code: $("code").value });
+  if (setup && !mine) await post("setup", { code: $("code").value });
+  mine = true;
+  if (bring) await bringApp();
   location.replace(app ? (await post("enter", { app, claim })).url : next);
 };
+async function bringApp() {
+  $("doing").textContent = "Bringing your app here. This can take a minute.";
+  try {
+    const response = await fetch("/_fabric/api/bring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: bring }) }),
+      answer = await response.json();
+    if (!response.ok) throw new Error(`This site is yours now, but the app didn't come along. ${answer.error}`);
+  } finally {
+    $("doing").textContent = "";
+  }
+}
 const doing = (work) => async (event) => {
   event.preventDefault();
   $("problem").textContent = "";
@@ -36,6 +50,7 @@ if (claim) {
 if (setup) {
   document.querySelector("h1").textContent = "Make this app yours";
   $("why").textContent = "You need the setup code from when the site was deployed, and a passkey. Then only you can change the app.";
+  if (bring) $("why").textContent += ` Your app comes here from ${URL.canParse(bring) ? new URL(bring).host : "its old site"} after that.`;
   $("setup").hidden = false;
   $("code").value = new URLSearchParams(location.hash.slice(1)).get("code") ?? "";
   history.replaceState(null, "", location.pathname + location.search);

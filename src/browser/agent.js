@@ -127,12 +127,14 @@ async function gitAddress() {
 }
 
 async function moveOut() {
-  const { code } = await api("move-code", {});
+  const { code } = await api("move-code", {}),
+    page = `${state.moveAt}#${new URLSearchParams({ code })}`;
   await ask(root, {
     title: "Move to your own Cloudflare",
-    text: "This makes a site for this one app in your own Cloudflare account, with its code, its history, the data that everyone shares and your own. You need Node 22 and the Workers Paid plan. The app here stays as it is.",
+    text: "This makes a site for this one app in your own Cloudflare account, with its code, its history, the data that everyone shares and your own. You need the Workers Paid plan. The app here stays as it is. Use Cloudflare's deploy button in the browser, or these commands with Node 22:",
     code: `git clone ${location.origin}/_fabric/git my-app\ncd my-app\nnpm install\nnpm run deploy -- --bring '${code}'`,
-    note: "The last line has a code that hands over the app's data. It works once, for 24 hours, so keep it to yourself.",
+    buttons: [{ label: "Use the button", primary: true, act: () => (location.assign(page), true) }],
+    note: "Both ways have a code that hands over the app's data. It works once, for 24 hours, so keep it to yourself.",
   });
 }
 async function bringHere() {

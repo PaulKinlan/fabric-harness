@@ -82,21 +82,48 @@ h1 {
   line-height: 1.2;
 }
 #new,
-#setup {
+#setup,
+#finish {
   display: grid;
   gap: 8px;
   margin-top: 26px;
 }
 #new input,
-#setup input {
+#setup input,
+#finish input,
+.copy input {
   min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--faint);
   border-radius: 6px;
   background: none;
 }
-#new button {
+#new button,
+#finish button {
   justify-self: start;
+}
+.card h2 {
+  margin: 32px 0 4px;
+  font-size: 1.15rem;
+}
+.copy {
+  display: flex;
+  gap: 8px;
+}
+.copy input {
+  flex: 1;
+  min-width: 0;
+}
+#finish {
+  margin-top: 12px;
+}
+a.button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 6px;
+  text-decoration: none;
 }
 summary {
   padding: 9px 0;

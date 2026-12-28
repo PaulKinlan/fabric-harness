@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/own.css" />
+    <title>Move an app to your own Cloudflare</title>
+    <script type="module" src="/move.js"></script>
+  </head>
+  <body class="card">
+    <main>
+      <h1>Move your app to your own Cloudflare</h1>
+      <p id="nothing" hidden>This page needs a move code. Open your app's menu and choose “Move to your own Cloudflare”.</p>
+      <div id="steps" hidden>
+        <p>You need the Workers Paid plan on Cloudflare, and a GitHub or GitLab account for the site's files. Keep this page open, because its address holds the codes for your app.</p>
+        <h2>1. Copy your setup code</h2>
+        <p>Cloudflare asks for it, under <code>SETUP_CODE</code>. It makes you the owner of the new site.</p>
+        <p class="copy"><input id="setup-code" type="text" readonly aria-label="Setup code" /><button id="copy" type="button">Copy</button></p>
+        <h2>2. Make the site</h2>
+        <p>Paste the code there, leave the other settings as they are, and wait until Cloudflare has deployed the site.</p>
+        <p><a id="deploy" class="button primary" target="_blank" rel="noopener">Deploy to Cloudflare</a></p>
+        <h2>3. Bring your app</h2>
+        <form id="finish">
+          <label for="site">The new site's address</label>
+          <input id="site" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="my-selvedge.example.workers.dev" required />
+          <button class="primary">Bring my app there</button>
+        </form>
+        <p id="problem" role="alert"></p>
+      </div>
+    </main>
+  </body>
+</html>

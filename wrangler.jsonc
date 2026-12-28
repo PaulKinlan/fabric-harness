@@ -20,7 +20,7 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] }],
   "vars": {
-    "HOME": "", // For a site with many apps, the main site's host. Each app is at <id>.HOME, so that needs a domain with a wildcard.
+    // A site with many apps also has HOME here, the main site's host. Each app is at <id>.HOME, so that needs a domain with a wildcard.
     "COPIES_AT": "https://fabric.codes", // Where a visitor's copy of the one app goes. Empty for nowhere.
     "ROUTER": "https://llmchannel.dev",
     // These are what the site starts with. What an admin changes at /admin wins over them.

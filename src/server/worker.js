@@ -139,7 +139,7 @@ async function home(request, env, url) {
   if (what !== "api") {
     if (request.method !== "GET" && request.method !== "HEAD") throw new Refused(405, "Not here");
     if (!what) return ownPage(env, url, "home");
-    if ((what === "sign-in" || what === "admin") && !step) return ownPage(env, url, what);
+    if (["sign-in", "admin", "move"].includes(what) && !step) return ownPage(env, url, what);
     return env.ASSETS.fetch(request);
   }
   if (more.length) throw new Refused(404, "Not found");
@@ -297,7 +297,7 @@ async function fabric(request, env, url, id, app) {
   if (action === "state") {
     const state = unwrap(await app.state(me));
     const places = env.HOME
-      ? { signIn: `${homeAddress(url, env)}/sign-in?app=${id}` }
+      ? { signIn: `${homeAddress(url, env)}/sign-in?app=${id}`, moveAt: `${homeAddress(url, env)}/move` }
       : { signIn: "/_fabric/sign-in", one: true, owned: unwrap(await app.open()).owned, copyAt: env.COPIES_AT ? `${env.COPIES_AT}/_fabric/copy?from=${encodeURIComponent(url.origin)}` : null };
     return json({ ...state, ...places, user: who, router: env.ROUTER, siteModel: !state.from && (await siteModel(env)) });
   }
