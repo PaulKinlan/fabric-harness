@@ -9,13 +9,18 @@ nav {
   gap: 4px 22px;
   padding-right: 190px; /* Room for the agent's button. */
 }
+/* A link and a button centre their text in different ways, so both are told how. */
 a,
 button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
   min-height: 44px;
   padding: 10px 0;
   border: 0;
   background: none;
   font: inherit;
+  text-align: left;
   color: var(--indigo);
   cursor: pointer;
 }
