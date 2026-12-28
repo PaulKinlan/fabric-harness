@@ -4,6 +4,7 @@
 import cordisFiles from "../../dist/templates/cordis.json";
 import homeFiles from "../../dist/templates/home.json";
 import piFiles from "../../dist/templates/pi.json";
+import { dashboard, deviceOf } from "../features/dashboard/server.js";
 import { admin } from "./admin.js";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
@@ -111,6 +112,13 @@ async function home(request, env, url) {
   const [what, step, ...more] = url.pathname.split("/").filter(Boolean),
     accounts = env.ACCOUNTS.getByName("all");
   if (what === "_fabric") {
+    if (url.pathname === "/_fabric/dashboard" && request.method === "GET") return ownPage(env, url, "dashboard");
+    if (step === "dashboard" && more.length === 1) {
+      const get = more[0] === "data";
+      if (request.method !== (get ? "GET" : "POST")) throw new Refused(405, "Not here");
+      if (!get) fromHere(request, url);
+      return json(await dashboard(env, request, { step: more[0], secret: cookieOf(request, url), url, body: get ? null : await readJson(request, 50_000) }));
+    }
     if (url.pathname.startsWith("/_fabric/git/")) return projectGit(request, env, url, url.pathname.slice("/_fabric/git/".length));
     if (request.method === "POST" && url.pathname === "/_fabric/start") return startApp(request, env, url);
     if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, () => homeApp, "home");
@@ -150,7 +158,7 @@ async function home(request, env, url) {
     if (claimed) await accounts.addApp(user.id, app, title);
     return json({ url: `${appAddress(url, app, env.HOME)}/_fabric/in?ticket=${ticket}` });
   }
-  const signed = unwrap(await accounts.signIn(step, await readJson(request, 50_000), { origin: url.origin, host: url.hostname }));
+  const signed = unwrap(await accounts.signIn(step, await readJson(request, 50_000), { origin: url.origin, host: url.hostname, device: deviceOf(request) }));
   if (!signed.secret) return json(signed);
   return json({ user: signed.user }, { headers: { "set-cookie": cookie(signed.secret, url, 30) } });
 }

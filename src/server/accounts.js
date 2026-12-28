@@ -1,6 +1,7 @@
 // People: a name and passkeys, and nothing else. After fabric-starter-kit's kernel/accounts.ts (Apache-2.0).
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { DurableObject } from "cloudflare:workers";
+import { accounts as dashboard } from "../features/dashboard/server.js";
 import { outcome, random, Refused, sha256, toBytes, toText } from "./core.js";
 
 const MONTH = 30 * 86_400_000,
@@ -20,6 +21,7 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS made (id TEXT PRIMARY KEY, harness TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS admins (person TEXT PRIMARY KEY, by TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY);`);
+    this.sql.exec(dashboard.tables);
   }
   one(text, ...values) {
     return this.sql.exec(text, ...values).toArray()[0];
@@ -55,7 +57,7 @@ export class Accounts extends DurableObject {
     if (secret) this.sql.exec("DELETE FROM sessions WHERE hash = ?", await sha256(secret));
   }
 
-  signIn(step, body, { origin, host }) {
+  signIn(step, body, { origin, host, device }) {
     return outcome(async () => {
       if (step === "new-options") {
         const name = String(body.name ?? "")
@@ -86,6 +88,7 @@ export class Accounts extends DurableObject {
         const { credential } = registrationInfo;
         this.sql.exec("INSERT INTO people VALUES (?, ?, ?)", kept.person, kept.name, Date.now());
         this.sql.exec("INSERT INTO passkeys VALUES (?, ?, ?, ?)", credential.id, kept.person, toText(credential.publicKey), credential.counter);
+        this.notePasskey(credential.id, { name: device, at: Date.now() });
         return this.start(kept.person);
       }
       if (step === "options") {
@@ -106,6 +109,7 @@ export class Accounts extends DurableObject {
         }).catch(() => ({}));
         if (!verified) throw new Refused(403, "That passkey didn't check out");
         this.sql.exec("UPDATE passkeys SET counter = ? WHERE id = ?", authenticationInfo.newCounter, passkey.id);
+        this.notePasskey(passkey.id, {});
         return this.start(passkey.person);
       }
       throw new Refused(404, "Not found");
@@ -182,6 +186,7 @@ export class Accounts extends DurableObject {
 }
 
 const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
+Object.assign(Accounts.prototype, dashboard.methods);
 
 /** Counts, for a day, what one visitor or everyone together has done. The one called "all" is for the site's model: it also has its
  * settings, and what was spent on each day, by whom and in which app. */
@@ -190,6 +195,7 @@ export class Meter extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec("CREATE TABLE IF NOT EXISTS used (day TEXT, person TEXT, app TEXT, questions INTEGER, dollars REAL, PRIMARY KEY (day, person, app)) WITHOUT ROWID");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS used_app ON used (app, day)");
   }
   async today() {
     const day = dayOf(Date.now()),
@@ -245,6 +251,22 @@ export class Meter extends DurableObject {
       "INSERT INTO used VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET questions = questions + excluded.questions, dollars = dollars + excluded.dollars",
       ...[dayOf(now), person, app, questions, dollars],
     );
+  }
+  /** For the dashboard: today's questions of one visitor, and the last 30 days of `apps` by app, from `person` and from anyone else. */
+  async usageOf(person, apps, visitor) {
+    const { counts } = await this.today(),
+      { on, each, all, dollars } = await this.settings(),
+      since = dayOf(Date.now() - 29 * 86_400_000);
+    return {
+      today: { on, each, questions: counts[visitor] ?? 0, usedUp: (counts.everyone ?? 0) >= all || (counts.dollars ?? 0) >= dollars },
+      apps: this.sql
+        .exec(
+          `SELECT app, sum(CASE WHEN person = ? THEN questions ELSE 0 END) AS yours, sum(CASE WHEN person = ? THEN 0 ELSE questions END) AS others
+          FROM used WHERE app IN (SELECT value FROM json_each(?)) AND day >= ? GROUP BY app`,
+          ...[person, person, JSON.stringify(apps), since],
+        )
+        .toArray(),
+    };
   }
   /** For the admin page: today, and the last 30 days by day, by account and by app. */
   async usage() {

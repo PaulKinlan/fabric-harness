@@ -16,13 +16,16 @@ const run = (env, model, { messages, tools, most = TOKENS }) =>
     { gateway: { id: env.SITE_GATEWAY, collectLog: false } },
   );
 
+/** What the limit for each visitor is counted by. */
+export const visitorOf = async (request) => (await sha256(request.headers.get("cf-connecting-ip") ?? "local")).slice(0, 16);
+
 /** `person` is an account's id, or "" for someone who isn't signed in. */
 export async function askSiteModel(env, request, body, { person, app }) {
   const none = () => new Refused(404, "This site doesn't offer a model of its own");
   if (!env.AI) throw none();
   const { messages, tools } = body;
   if (!Array.isArray(messages) || !messages.length) throw new Refused(400, "`messages` is missing");
-  const visitor = (await sha256(request.headers.get("cf-connecting-ip") ?? "local")).slice(0, 16),
+  const visitor = await visitorOf(request),
     meter = meterOf(env);
   const { off, full, settings } = await meter.ask(visitor, person, app);
   if (off) throw none();

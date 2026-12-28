@@ -1,4 +1,4 @@
-// What the server adds to the main site's first page: the visitor's apps, and the agent. The page itself is an app that anyone can copy
+// What the server adds to the main site's first page: the links to the visitor's dashboard and signing in, and the agent. The page itself is an app that anyone can copy
 // (templates/home), and this isn't part of a copy. Here the agent changes nothing. A request makes a copy, and the agent in that takes it up.
 import { makeChat } from "../../templates/common/agent/chat.js";
 import css from "./home-edge.css";
@@ -41,10 +41,10 @@ async function copyAndAsk(text) {
 // Back from the copy, the page may be as it was left.
 addEventListener("pageshow", (event) => event.persisted && chat.show([hello]));
 
-// --- The visitor's apps ---
+// --- The visitor ---
 
 const problem = make("p", { role: "alert" }),
-  yours = make("nav", { "aria-label": "Your apps" });
+  yours = make("nav", { "aria-label": "Your account" });
 root.append(yours, problem, place);
 document.body.append(host);
 
@@ -57,11 +57,11 @@ const doing = (work) => async (event) => {
     problem.textContent = error.message;
   }
 };
-const { user, apps } = await (await fetch("/api/me")).json();
+const { user } = await (await fetch("/api/me")).json();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else
   yours.append(
     ...(user.admin ? [make("a", { href: "/admin" }, "Admin")] : []),
-    ...apps.map((app) => make("a", { href: app.url, click: doing(async () => location.assign((await post("/api/enter", { app: app.id })).url)) }, app.title)),
+    make("a", { href: "/_fabric/dashboard" }, "Your dashboard"),
     make("button", { type: "button", click: doing(async () => (await post("/api/sign-out"), location.reload())) }, `Sign out ${user.name}`),
   );

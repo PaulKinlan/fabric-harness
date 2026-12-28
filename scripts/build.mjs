@@ -38,12 +38,14 @@ for (const name of ["own.css", "favicon.svg"]) home[`app/${name}`] = await readF
 await writeFile(`${root}dist/templates/home.json`, JSON.stringify(home));
 for (const name of ["home.mjs", "style.css"]) await writeFile(`${root}dist/public/${name}`, home[`app/${name}`]);
 await writeFile(`${root}dist/public/home.html`, home["app/page.html"].replace("</head>", '  <script type="module" src="/home-edge.js"></script>\n  </head>'));
+for (const type of ["html", "css"]) await cp(`${root}src/features/dashboard/page.${type}`, `${root}dist/public/dashboard.${type}`);
 for (const name of ["own.css", "edit.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
 await writeFile(`${root}dist/project.json`, JSON.stringify({ commit: await packProject(`${root}dist/public/project.pack`) }));
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
 await Promise.all([
   build({ ...options, entryPoints: [`${root}src/browser/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   build({ ...options, entryPoints: [`${root}src/browser/home-edge.js`], outfile: `${root}dist/public/home-edge.js`, loader: { ".css": "text" } }),
+  build({ ...options, entryPoints: [`${root}src/features/dashboard/page.js`], outfile: `${root}dist/public/dashboard.js` }),
   build({ ...options, stdin: { contents: 'export * from "cordis";', resolveDir: root }, outfile: `${fabric}/lib/cordis.js` }),
   build({
     ...options,

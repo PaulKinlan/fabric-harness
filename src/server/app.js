@@ -2,6 +2,7 @@
 // deleted after a week. After that, the repository in Artifacts is the real copy of the code. This object keeps the text of the
 // newest version ("head", which the owner edits) and of the last one that started ("live", which everyone else gets).
 import { DurableObject } from "cloudflare:workers";
+import { app as dashboard } from "../features/dashboard/server.js";
 import { DataLog } from "../shared/datalog.js";
 import { checkFiles, isAppFile, mergeFiles } from "../shared/merge.js";
 import { outcome, random, Refused, sha256, within } from "./core.js";
@@ -496,6 +497,7 @@ export class App extends DurableObject {
   }
   // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push.
   async git(key, writes, path, request) {
+    if (!this.read("about")) return new Response("There is no app here", { status: 404 });
     const { id, draft } = this.need();
     if (draft) return new Response("This app is a draft, and has no repository yet", { status: 404 });
     if (writes) {
@@ -529,3 +531,4 @@ export class App extends DurableObject {
     });
   }
 }
+Object.assign(App.prototype, dashboard.methods);
