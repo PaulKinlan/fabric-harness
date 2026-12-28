@@ -26,9 +26,9 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 | --- | --- |
 | `src/server/` | The Worker, and one Durable Object for each app |
 | `src/browser/` | The script that the server adds to an app's pages: the tab at the edge, the model connection, and the start of the agent |
-| `src/page/` | The start page, signing in, `/admin`, and `/_fabric/edit` |
+| `src/page/` | Signing in, `/admin`, and `/_fabric/edit` |
 | `src/shared/` | Merging files, and the log behind Undo |
-| `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent |
+| `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent. `home/` is the start page, which is an app that anyone can copy |
 | `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and [the design](docs/design.md) |
 
 ## The live site

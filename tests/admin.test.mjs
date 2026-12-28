@@ -56,7 +56,7 @@ async function person(name) {
   return { page, problems, api, enter, save, id: (await api("me")).user.id };
 }
 async function newApp() {
-  const made = (await ask(`${at.site}/api/start`, { body: { harness: "pi" } })).json,
+  const made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json,
     cookie = (await ask(made.enter)).headers["set-cookie"][0].split(";")[0],
     app = new URL(made.url).origin;
   return {
