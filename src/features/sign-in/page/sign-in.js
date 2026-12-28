@@ -4,7 +4,9 @@ const $ = (id) => document.querySelector(`#${id}`),
 // A site with one app has its accounts under /_fabric/. There, the setup code makes someone the app's owner.
 const accounts = location.pathname.startsWith("/_fabric/") ? "/_fabric/account" : "/api",
   setup = new URLSearchParams(location.search).has("setup");
-const next = { admin: "/admin", dashboard: "/_fabric/dashboard" }[new URLSearchParams(location.search).get("to")] ?? "/";
+// `back` is one of the server's own pages, which sent the person here.
+const back = /^\/_fabric\/[\w/-]+(\?[\w=&-]*)?$/.exec(new URLSearchParams(location.search).get("back") ?? "")?.[0];
+const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : (back ?? "/");
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();

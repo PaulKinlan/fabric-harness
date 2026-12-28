@@ -152,7 +152,7 @@ test("someone adds a second passkey, and removing the first signs out other devi
   const other = await device(),
     { credentials } = await one.client.send("WebAuthn.getCredentials", { authenticatorId: one.key });
   await other.client.send("WebAuthn.addCredential", { authenticatorId: await other.plug(), credential: credentials[0] });
-  await other.page.goto(`${at.site}/sign-in?to=dashboard`);
+  await other.page.goto(`${at.site}/sign-in?back=/_fabric/dashboard`);
   await other.page.getByRole("button", { name: "Use a passkey I have here" }).click();
   await other.page.getByRole("button", { name: "Add a passkey" }).waitFor();
 
@@ -199,7 +199,7 @@ test("someone adds a second passkey, and removing the first signs out other devi
   // The new one signs in, and the removed one doesn't.
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(`${at.site}/`);
-  await page.goto(`${at.site}/sign-in?to=dashboard`);
+  await page.goto(`${at.site}/sign-in?back=/_fabric/dashboard`);
   await page.getByRole("button", { name: "Use a passkey I have here" }).click();
   await page.getByRole("button", { name: "Add a passkey" }).waitFor();
   await other.page.goto(`${at.site}/sign-in`);
