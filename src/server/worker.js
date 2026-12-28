@@ -8,7 +8,9 @@ import { admin } from "./admin.js";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
 import { about, aboutHome } from "./fabric.js";
+import { passGit } from "./git.js";
 import { askSiteModel, siteModel } from "./model.js";
+import { bringProject, PROJECT } from "./project.js";
 export { Accounts, Meter } from "./accounts.js";
 export { App } from "./app.js";
 
@@ -109,6 +111,7 @@ async function home(request, env, url) {
   const [what, step, ...more] = url.pathname.split("/").filter(Boolean),
     accounts = env.ACCOUNTS.getByName("all");
   if (what === "_fabric") {
+    if (url.pathname.startsWith("/_fabric/git/")) return projectGit(request, env, url, url.pathname.slice("/_fabric/git/".length));
     if (request.method === "POST" && url.pathname === "/_fabric/start") return startApp(request, env, url);
     if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, () => homeApp, "home");
     if (request.method === "GET" && url.pathname === "/_fabric/source")
@@ -272,6 +275,14 @@ async function fabric(request, env, url, id, app) {
     return json({ status: got.status, type: header("content-type"), location: header("location"), text: new TextDecoder().decode(got.body).slice(0, 20_000) });
   }
   throw new Refused(404, "Not found");
+}
+
+/** Selvedge's own repository. Anyone can clone it, and nobody can push here. */
+async function projectGit(request, env, url, path) {
+  if (path === "git-receive-pack" || url.searchParams.get("service") === "git-receive-pack") throw new Refused(403, "This repository can be cloned, and not pushed to");
+  if (!["info/refs", "git-upload-pack"].includes(path)) throw new Refused(404, "Not found");
+  if (path === "info/refs") await bringProject(env);
+  return (await passGit(env, PROJECT, path, request)).response;
 }
 
 async function git(request, url, app, path) {

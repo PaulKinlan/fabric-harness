@@ -2,7 +2,8 @@
 // clones into memory, commits there and pushes.
 import git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
-import { changedPaths } from "../shared/merge.js";
+import { changedPaths, isAppFile } from "../shared/merge.js";
+import { within } from "./core.js";
 import { MemFS } from "./memfs.js";
 
 const DIR = "/app",
@@ -17,10 +18,51 @@ export async function createRepo(env, name) {
     if (error.code !== "ALREADY_EXISTS") throw error;
   }
 }
+/** Makes `name` a fork of `from`, with its whole history. False when `from` isn't there. */
+export async function forkRepo(env, from, name) {
+  let source;
+  try {
+    source = await openRepo(env, from);
+  } catch (error) {
+    if (error.code === "NOT_FOUND") return false;
+    throw error;
+  }
+  try {
+    await source.fork(name, { defaultBranchOnly: true });
+  } catch (error) {
+    if (error.code !== "ALREADY_EXISTS") throw error;
+  }
+  return true;
+}
+// A new repository, and above all a fork, can take a moment before it can be opened.
+const openRepo = (env, name) =>
+  within(
+    20_000,
+    (async () => {
+      for (let wait = 100; ; wait = Math.min(wait * 2, 2000)) {
+        try {
+          return await env.ARTIFACTS.get(name);
+        } catch (error) {
+          if (!/_IN_PROGRESS$/.test(error.code)) throw error;
+          await new Promise((next) => setTimeout(next, wait));
+        }
+      }
+    })(),
+    "The repository isn't ready yet. Try again in a moment",
+  );
+/** The newest commit, without a clone. */
+export async function headOf(env, name) {
+  try {
+    return (await (await openRepo(env, name)).log({ limit: 1 }))[0]?.hash ?? null;
+  } catch (error) {
+    if (error.code === "NOT_FOUND") return null;
+    throw error;
+  }
+}
 
-/** Opens the repository `name` in memory. `use` gets { files, head, commit, push }. */
+/** Opens the repository `name` in memory. `use` gets { files, head, commit, push }. `files` are the app's own: isAppFile() says which. */
 export async function withRepo(env, name, use) {
-  const repo = await env.ARTIFACTS.get(name),
+  const repo = await openRepo(env, name),
     { remote } = await repo.info(),
     token = await repo.createToken("write", 300);
   const fs = new MemFS(),
@@ -37,6 +79,21 @@ export async function withRepo(env, name, use) {
       has: (oid) => git.readCommit({ ...base, oid }).then(() => true, () => false),
       parentOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.parent[0] ?? null,
       files: (oid) => readFiles(base, oid),
+      /** Goes on from commit `oid`, and leaves what came after it. */
+      async startFrom(oid) {
+        await git.writeRef({ ...base, ref: `refs/heads/${REF}`, value: oid, force: true });
+        await git.checkout({ ...base, ref: REF, force: true });
+      },
+      /** Takes in the commits of a pack file. */
+      async takePack(bytes) {
+        const folder = `${DIR}/.git/objects/pack`;
+        await fs.promises.mkdir(folder).catch((error) => {
+          if (error.code !== "EEXIST") throw error;
+        });
+        await fs.promises.writeFile(`${folder}/pack-given.pack`, bytes);
+        await git.indexPack({ ...base, filepath: ".git/objects/pack/pack-given.pack" });
+      },
+      comesAfter: (oid, ancestor) => git.isDescendent({ ...base, oid, ancestor, depth: -1 }),
       // Changes only the paths that differ, so a picture that someone pushed stays as it is.
       async commit(before, after, message) {
         for (const path of changedPaths(before, after)) {
@@ -58,9 +115,9 @@ export async function withRepo(env, name, use) {
         return git.commit({ ...base, message, author: AUTHOR });
       },
       /** False when someone else pushed first. */
-      async push() {
+      async push({ force = false } = {}) {
         try {
-          return (await git.push({ ...base, ...net, ref: REF })).ok;
+          return (await git.push({ ...base, ...net, ref: REF, force })).ok;
         } catch (error) {
           if (error.code === "PushRejectedError" || error.code === "GitPushError") return false;
           throw error;
@@ -90,7 +147,7 @@ export async function withDraft(sql, use) {
   });
 }
 
-// Text files only. What isn't text stays in the repository, and the app doesn't see it.
+// The app's text files. The rest of the repository is the server, for whoever hosts the app themselves. What isn't text stays in the repository, and the app doesn't see it.
 async function readFiles(base, oid) {
   const files = {},
     decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -98,7 +155,9 @@ async function readFiles(base, oid) {
     ...base,
     trees: [git.TREE({ ref: oid })],
     async map(path, [entry]) {
-      if (path === "." || (await entry.type()) !== "blob") return;
+      if (path === ".") return;
+      if ((await entry.type()) !== "blob") return path === "app" || path === "agent" || isAppFile(path) ? undefined : null; // null: don't look inside.
+      if (!isAppFile(path)) return;
       try {
         const text = decoder.decode(await entry.content());
         if (!text.includes("\0")) files[path] = text;
@@ -114,7 +173,7 @@ async function readFiles(base, oid) {
 export async function passGit(env, name, path, request) {
   const url = new URL(request.url),
     writes = path === "git-receive-pack" || url.searchParams.get("service") === "git-receive-pack";
-  const repo = await env.ARTIFACTS.get(name),
+  const repo = await openRepo(env, name),
     { remote } = await repo.info(),
     token = await repo.createToken(writes ? "write" : "read", 300);
   const headers = new Headers();

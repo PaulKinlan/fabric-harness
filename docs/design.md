@@ -47,7 +47,7 @@ There is no iframe around the app. The server runs the app's code and sends its 
 3. The owner can also clone, edit and push. The site checks what was pushed and makes it live. If it doesn't start, the last working version stays live and the owner is told why.
 4. If the agent and a push change the same lines, the later one is refused and shown, never overwritten.
 
-**Before you sign in (proposed):** a new app gets an address at once, and only your browser can change it. It has no repository yet, and is deleted after seven days. Signing in with a passkey, which Share asks for, makes the repository and pushes the steps so far. This stops strangers from filling the account with repositories.
+**Before you sign in (proposed):** a new app gets an address at once, and only your browser can change it. It has no repository yet, and is deleted after seven days. Signing in with a passkey, which Share asks for, makes the repository and pushes the steps so far. The repository is a git fork of Selvedge's own, or of the app that this one was copied from, so it has their history and the server's code too. On this site only `app/`, `agent/` and `AGENTS.md` have an effect. This stops strangers from filling the account with repositories.
 
 ## Data and undo
 

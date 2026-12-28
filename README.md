@@ -40,6 +40,8 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothi
 - An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at a number of dollars a day, which admins set.
 - A secret called `ADMIN_CODE`, for the first admin.
 
+The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
+
 ### Admins
 
 https://fabric.codes/admin shows every account and app, and what the site's model costs by day, account and app. Admins choose the model, turn it off, set its limits, and make other accounts admins. The `SITE_` settings in `wrangler.jsonc` count only until an admin changes them.

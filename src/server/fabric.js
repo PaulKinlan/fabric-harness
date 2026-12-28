@@ -17,7 +17,8 @@ This app can be read, forked and changed. It is at ${site}/
 ## Read it
 
 - \`GET ${site}/_fabric/source\` gives \`{ title, version, files }\`. \`files\` maps each path to its text. The live version is \`${version}\`.
-- \`git clone ${site}/_fabric/git app\` works once the app is saved.
+- \`git clone ${site}/_fabric/git app\` works once the app is saved. The repository is a fork of Selvedge's, or of the app that this one was copied from, so it has their history too.
+- The app is \`app/\`, \`agent/\` and \`AGENTS.md\`. The other files in the repository are Selvedge itself. They come along when you clone, and changing them has no effect here.
 - \`AGENTS.md\` in its files says how the app is built.
 
 ${listing(files)}
@@ -41,6 +42,7 @@ A blank page with an agent built in. Ask for an app, and the page becomes it. Th
 ## Read it
 
 - \`GET ${site}/_fabric/source\` gives \`{ title, files }\`. \`files\` maps each path to its text.
+- \`git clone ${site}/_fabric/git selvedge\` gives the whole project, with the server. An app's repository is a fork of it.
 - \`AGENTS.md\` in its files says how the app is built.
 
 ${listing(files)}

@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import { ask, startSite } from "./site.mjs";
 
+const run = promisify(execFile);
 let at;
 before(async () => (at = await startSite({ port: 8911, vars: { SITE_MODEL: "on", SITE_MODEL_EACH: "2" } })), { timeout: 90_000 });
 after(() => at?.stop());
@@ -131,19 +132,19 @@ test("undo takes back one request's code and data, and leaves what someone chang
   assert.match(await app.page(), /<h1>Tidy<\/h1><p>note:a=agent,note:b=visitor/);
 });
 test("a change to lines that changed in the meantime is refused, and one to other lines goes in", async () => {
-  const app = await start({ "app/index.js": NOTES, "notes.txt": "one\ntwo\nthree\nfour" });
-  await app.change("Change the first line", { "notes.txt": "ONE\ntwo\nthree\nfour" });
+  const app = await start({ "app/index.js": NOTES, "app/notes.txt": "one\ntwo\nthree\nfour" });
+  await app.change("Change the first line", { "app/notes.txt": "ONE\ntwo\nthree\nfour" });
   const { n } = (await app.api("history"))[0];
   await app.api("begin", { message: "Change the last line" });
   await app.api("undo", { step: n }); // Someone else changes the app while the agent works.
-  await app.api("edit", { path: "notes.txt", text: "ONE\ntwo\nthree\nFOUR" });
+  await app.api("edit", { path: "app/notes.txt", text: "ONE\ntwo\nthree\nFOUR" });
   await app.api("finish", {});
-  assert.equal((await app.api("files"))["notes.txt"], "one\ntwo\nthree\nFOUR");
+  assert.equal((await app.api("files"))["app/notes.txt"], "one\ntwo\nthree\nFOUR");
   await app.api("begin", { message: "Change the first line too" });
   await app.api("undo", { step: n });
-  await app.api("edit", { path: "notes.txt", text: "1\ntwo\nthree\nFOUR" });
-  assert.match((await app.api("finish", {}, 409)).error, /same lines in notes\.txt/);
-  assert.equal((await app.api("files"))["notes.txt"], "ONE\ntwo\nthree\nFOUR");
+  await app.api("edit", { path: "app/notes.txt", text: "1\ntwo\nthree\nFOUR" });
+  assert.match((await app.api("finish", {}, 409)).error, /same lines in app\/notes\.txt/);
+  assert.equal((await app.api("files"))["app/notes.txt"], "ONE\ntwo\nthree\nFOUR");
 });
 test("a request that only changed data can be undone", async () => {
   const app = await start({ "app/index.js": NOTES });
@@ -177,6 +178,27 @@ test("/_fabric says how to go on, and the source can be read", async () => {
   const app = await start({ "app/index.js": NOTES });
   assert.match((await ask(`${app.app}/_fabric`)).text, /POST http.*\/_fabric\/fork/);
   assert.equal((await ask(`${app.app}/_fabric/source`)).json.files["app/index.js"], NOTES);
+});
+test("an app's files go in app/ and agent/, away from the server's", async () => {
+  const app = await start();
+  await app.api("begin", { message: "Change the server" });
+  assert.match((await app.api("edit", { path: "src/server/worker.js", text: "" }, 400)).error, /in app\/ or agent\//);
+  assert.equal((await ask(`${at.site}/_fabric/fork`, { body: { files: { "app/index.js": NOTES, "wrangler.jsonc": "{}" } } })).status, 400);
+});
+test("Selvedge itself can be cloned, with its history, and not pushed to", async () => {
+  const folder = await mkdtemp(`${tmpdir()}/selvedge-git-`),
+    git = async (...args) => (await run("git", ["-c", "http.proxy=", ...args], { cwd: folder, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } })).stdout.trim();
+  try {
+    await git("clone", "-q", `${at.site}/_fabric/git`, ".");
+    const { commit } = JSON.parse(await readFile(new URL("../dist/project.json", import.meta.url), "utf8"));
+    assert.equal(await git("rev-parse", "HEAD"), commit);
+    assert.match(await readFile(`${folder}/src/server/worker.js`, "utf8"), /export default/);
+    await writeFile(`${folder}/README.md`, "Mine");
+    await git("-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qam", "Mine");
+    await assert.rejects(git("push", "-q", "origin", "HEAD:main"));
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
 test("the site's model answers, and has a limit for each visitor", async () => {
   const app = await start();

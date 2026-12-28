@@ -36,6 +36,9 @@ export const changedPaths = (before, after) =>
 
 const PATH = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!\.git(?:\/|$))[A-Za-z0-9_.-][A-Za-z0-9_./ -]{0,199}$/;
 
+/** Which files in a repository are the app. The others are Selvedge itself. */
+export const isAppFile = (path) => path === "AGENTS.md" || path.startsWith("app/") || path.startsWith("agent/");
+
 /** Throws when an app's files aren't something that can be kept. */
 export function checkFiles(files) {
   const entries = Object.entries(files ?? {});
