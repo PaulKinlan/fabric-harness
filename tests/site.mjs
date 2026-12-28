@@ -6,8 +6,18 @@ import { tmpdir } from "node:os";
 
 const here = new URL("../", import.meta.url).pathname;
 
+/** A port that nothing uses. */
+export async function freePort() {
+  const server = http.createServer();
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  const { port } = server.address();
+  await new Promise((next) => server.close(next));
+  return port;
+}
+
 /** `root` is another clone to run, and `keep` a folder for its data that stays when it stops. */
-export async function startSite({ port, vars = {}, root = here, keep }) {
+export async function startSite({ port, vars = {}, root = here, keep } = {}) {
+  port ??= await freePort();
   const folder = keep ?? (await mkdtemp(`${tmpdir()}/selvedge-`));
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
   const text = (await readFile(`${root}wrangler.jsonc`, "utf8")).replace(/^\s*\/\/.*$/gm, "").replace(/(["\d\]}],?)\s*\/\/ .*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1");
@@ -23,7 +33,7 @@ export async function startSite({ port, vars = {}, root = here, keep }) {
   await writeFile(`${folder}/model.json`, JSON.stringify(model));
   const child = spawn(
     `${root}node_modules/.bin/wrangler`,
-    ["dev", "-c", `${root}.wrangler-test-${port}.json`, "-c", `${folder}/model.json`, "--port", String(port), "--persist-to", folder, "--show-interactive-dev-session=false"],
+    ["dev", "-c", `${root}.wrangler-test-${port}.json`, "-c", `${folder}/model.json`, "--port", String(port), "--inspector-port", String(await freePort()), "--persist-to", folder, "--show-interactive-dev-session=false"],
     { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, detached: true },
   );
   let log = "";

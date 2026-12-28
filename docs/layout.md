@@ -1,6 +1,6 @@
 # Design: a folder for each feature
 
-Written on 28 December 2026. Paul chose the approach and approved the design that day. No code has moved yet.
+Written on 28 December 2026. Paul chose the approach and approved the design that day. The code moved the same day. [CONTRIBUTING.md](../CONTRIBUTING.md) says how to add a feature.
 
 ## Why
 
@@ -15,48 +15,41 @@ Every app is a git fork of this repository. So the layout also decides how easil
     src/
       core/                 what every feature uses, and rarely changes
         worker.js           finds the site or app, and hands the request to a feature
+        features.js         puts the features together, and stops when two clash
+        visit.js            one request: who is here, cookies, addresses and pages
+        routes.js           the core's own addresses
         app.js              an app: its files, versions, working copy and undo
         accounts.js         people and sessions
-        pages.js, http.js   policies, cookies, answers
+        meter.js            counts for limits
         edge/               the tab at the edge of an app, and its menu
       features/
         admin/              /admin, admins, what is shown there
         sign-in/            passkeys, and going from the site into an app
         site-model/         the site's own model, its limits and its costs
-        copies/             new apps, forks and /_fabric/source
+        copies/             new apps, forks and copies from other sites
         git/                /_fabric/git and git passwords
         homepage/           the first page, and admins changing it
-        ...                 next: dashboard/, pairing/, move/
-    templates/              what a new app starts with, and the homepage, as today
+        move/               moving an app to another site
+        own-site/           a site with one app
+    templates/              what a new app starts with, and the homepage
 
 A feature's folder holds what it needs of these, and nothing else has to know that it exists:
 
 | File | What it gives |
 | --- | --- |
-| `server.js` | Its addresses on the main site and in an app, and its methods and tables in the `App` and `Accounts` objects |
+| `server.js` | Its addresses, its methods and tables in the `App`, `Accounts` and `Meter` objects, and its part of what `/_fabric` tells agents |
 | `edge.js` | Its lines in the menu of an app |
-| `page.html`, `page.js`, `page.css` | Its page |
-| `about.md` | Its part of what `/_fabric` tells agents |
-| `README.md` | How it works, and what running it needs |
+| `page/` | Its pages, scripts and styles |
+| `objects.js` | Durable Object classes of its own |
+| `README.md` | What running it needs |
 | `*.test.mjs` | Its tests |
-
-For example, pairing:
-
-    export default {
-      site: { "GET /_fabric/agents": listAgents, "POST /_fabric/agents/revoke": revoke },
-      app: { "POST /_fabric/mcp": mcp },
-      accounts: {
-        tables: "CREATE TABLE IF NOT EXISTS paired (...)",
-        methods: { pair, pairedOf, unpair },
-      },
-    };
 
 ## Rules
 
 - **The build finds the folders** and writes the list to `dist/`, which isn't in git. Nobody edits a list.
 - **Two features can't claim the same address, method or table.** The build stops and names both. So a clash that git can't see is found before a deploy.
 - **The core does the checks.** A POST from another site's page is refused before a feature gets it, unless the feature says that the address is for outside agents. An app's own code never gets an address under `/_fabric`.
-- **A feature uses the core and other features' methods**, and doesn't import another feature's files.
+- **A feature uses the core and other features' methods**, and doesn't import another feature's files. It can also hear what happens in an object (`on`), and give lists for another feature (`gives`).
 - **Order never matters.** Where it shows, as in the menu, a feature gives a number for its place.
 - **Each feature has its own tables.** One feature doesn't change another's.
 
@@ -68,7 +61,7 @@ For example, pairing:
 | `docs/` | One file for each design. `design.md` gets no new sections |
 | `wrangler.jsonc` | A feature's own settings have defaults in its folder. Only bindings and the live site's values are here |
 | `package.json` | Rarely changes. After a conflict in the lock file, run `npm install` again |
-| `tests/` | Only what all tests use. Each test file gets a free port by itself |
+| `tests/` | The core's tests, and what all tests use. Each site in a test gets a free port, so the files run at the same time |
 
 An `AGENTS.md` at the top would tell agents these rules, but every app replaces that file with its own. So they go into `CONTRIBUTING.md`.
 

@@ -1,8 +1,8 @@
 // What a paired agent does in an app, in the App object. It never uses the working copy, because there is only one and the built-in agent has it.
-import { outcome, random, Refused, within } from "../../server/core.js";
-import { runApp } from "../../server/run.js";
-import { DataLog, MemoryBackend } from "../../shared/datalog.js";
-import { mergeFiles } from "../../shared/merge.js";
+import { outcome, random, Refused, within } from "../../core/core.js";
+import { runApp } from "../../core/run.js";
+import { DataLog, MemoryBackend } from "../../core/shared/datalog.js";
+import { mergeFiles } from "../../core/shared/merge.js";
 import { applyChanges } from "./changes.js";
 
 // Who did it stands in the message, so it is in the app's steps and in git as well.
@@ -13,15 +13,15 @@ const signed = (note, agent) =>
       .trim()
       .slice(0, 150) || "Change the app"
   } (${agent})`;
-const changed = (files, changes) => {
-  try {
-    return applyChanges(files, changes);
-  } catch (error) {
-    throw new Refused(400, error.message);
-  }
-};
 
 const methods = {
+  fitChanges(files, changes) {
+    try {
+      return applyChanges(files, changes);
+    } catch (error) {
+      throw new Refused(400, error.message);
+    }
+  },
   /** The newest version, which can be one that doesn't start. */
   newest(who) {
     return outcome(async () => {
@@ -47,7 +47,7 @@ const methods = {
     if (base !== head && !(await repo.has(base))) throw new Refused(409, "There is no such version. Read the app again");
     const now = await repo.files(head),
       was = base === head ? now : await repo.files(base),
-      files = changed(was, changes);
+      files = this.fitChanges(was, changes);
     for (const { path } of changes) this.checkPlace(path);
     this.check(files);
     return { now, was, files };
@@ -91,4 +91,12 @@ const methods = {
     });
   },
 };
-export const app = { methods };
+const on = {
+  /** A paired agent's token is a git password too. Gives the agent's name, for the step. */
+  async gitKey({ key }) {
+    const { id, owner } = this.need(),
+      paired = await this.env.ACCOUNTS.getByName("all").pairedAs(key);
+    return paired?.person.id === owner && (!paired.app || paired.app === (this.env.HOME ? id : "own")) && paired.agent;
+  },
+};
+export const app = { methods, on };

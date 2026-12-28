@@ -1,0 +1,123 @@
+// One request, and what a feature needs to answer it.
+import pages from "../../dist/pages.json";
+import { readJson, Refused, sha256 } from "./core.js";
+
+export const ID = /^[a-z0-9]{16}$/;
+
+export const json = (value, init = {}) => Response.json(value ?? null, { ...init, headers: { "cache-control": "no-store", ...init.headers } });
+export const redirect = (to, headers = {}) => new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", ...headers } });
+export const forAnyone = { headers: { "access-control-allow-origin": "*" } };
+export const markdown = (text) => new Response(text, { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+
+// __Host- keeps an app from setting a cookie for its neighbours. Browsers only take that name over https.
+const cookieName = (url) => (url.protocol === "https:" ? "__Host-selvedge" : "selvedge");
+
+// The server's own pages.
+export const ownPolicy = (env) =>
+  `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+
+export const personOf = (user) => user && { id: user.id, name: user.name };
+
+export class Visit {
+  #who;
+  /** The site that this is a visit to (features.js). */
+  site;
+  /** The account that pays for the site's model, when it isn't who() that does. */
+  payer;
+  /** `id` is the app's, and is missing on the main site. */
+  constructor(request, env, url, id) {
+    this.request = request;
+    this.env = env;
+    this.url = url;
+    this.path = url.pathname;
+    this.id = id;
+    this.app = id && env.APPS.getByName(id);
+    this.accounts = env.ACCOUNTS.getByName("all");
+  }
+  /** The main site's first page, which is an app too. */
+  get homepage() {
+    return this.env.HOMEPAGE.getByName("home");
+  }
+  /** The same request, as one for an app that doesn't keep who is signed in itself. */
+  to({ id, app, who, payer }) {
+    const visit = new Visit(this.request, this.env, this.url, id);
+    visit.app = app;
+    visit.payer = payer;
+    visit.#who = Promise.resolve(who);
+    return visit;
+  }
+  get sender() {
+    return this.request.headers.get("cf-connecting-ip") ?? "local";
+  }
+  /** What a limit for each visitor is counted by. */
+  async visitor() {
+    return (await sha256(this.sender)).slice(0, 16);
+  }
+  body(most) {
+    return readJson(this.request, most);
+  }
+  /** Refuses what another site's page asks. */
+  fromHere() {
+    if (this.request.headers.get("origin") !== this.url.origin) throw new Refused(403, "Only this site's own pages can do that");
+  }
+
+  // --- Who is here ---
+
+  /** The secret in the cookie, which is of this address only. */
+  get secret() {
+    const name = `${cookieName(this.url)}=`;
+    return this.request.headers
+      .get("cookie")
+      ?.split(/;\s*/)
+      .find((part) => part.startsWith(name))
+      ?.slice(name.length);
+  }
+  /** The header that keeps a secret for some days. None for 0 days. */
+  cookie(value, days) {
+    return { "set-cookie": `${cookieName(this.url)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86_400}${this.url.protocol === "https:" ? "; Secure" : ""}` };
+  }
+  /** Who is signed in on the main site, or on a site with one app: { id, name, admin }, or null. */
+  account() {
+    return this.accounts.who(this.secret);
+  }
+  /** Who is asking, in an app: { id, name }, which is all that an app is told, or null. A site with one app has one place to sign in, and otherwise each app keeps its own. */
+  who() {
+    return (this.#who ??= this.env.HOME ? this.app.who(this.secret) : this.account().then(personOf));
+  }
+  async me() {
+    return (await this.who())?.id ?? null;
+  }
+
+  // --- Addresses and pages ---
+
+  get home() {
+    return `${this.url.protocol}//${this.env.HOME}${this.#port}`;
+  }
+  appAt(id) {
+    return `${this.url.protocol}//${id}.${this.env.HOME}${this.#port}`;
+  }
+  get #port() {
+    return this.url.port ? `:${this.url.port}` : "";
+  }
+  /** A script or style of our own pages, or null when this isn't the address of one. */
+  async file() {
+    if (!/^(GET|HEAD)$/.test(this.request.method)) return null;
+    const file = await this.env.ASSETS.fetch(new URL(this.path, this.url));
+    if (!file.ok) return null;
+    const headers = new Headers(file.headers);
+    headers.set("cache-control", "no-cache");
+    return new Response(file.body, { status: file.status, headers });
+  }
+  /** One of our own pages: "admin/admin" is src/features/admin/page/admin.html. */
+  page(name) {
+    return new Response(pages[name], {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": ownPolicy(this.env),
+        "referrer-policy": "strict-origin",
+        "x-content-type-options": "nosniff",
+        "cache-control": "no-cache, no-transform", // Or Cloudflare may add its own script, which the policy then blocks.
+      },
+    });
+  }
+}

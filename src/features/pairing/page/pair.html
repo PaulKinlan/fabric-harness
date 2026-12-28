@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/pairing/pair.css" />
+    <title>Pair an agent · Selvedge</title>
+    <script type="module" src="/_fabric/page/pairing/pair.js"></script>
+  </head>
+  <body class="card">
+    <main>
+      <h1>Pair an agent</h1>
+      <p id="why"></p>
+      <form id="form" hidden>
+        <fieldset>
+          <legend>What it can change</legend>
+          <label id="one"><input type="radio" name="reach" value="app" /> <span></span></label>
+          <label id="every"><input type="radio" name="reach" value="all" /> <span>All my apps, and new ones it makes</span></label>
+        </fieldset>
+        <p>It can read and change the app's code and shared data, and publish without asking you. You can undo each step, and disconnect it at any time. It can't use your passkeys, pair other agents or delete an app.</p>
+        <button class="primary" id="go"></button>
+      </form>
+      <section id="done" hidden aria-live="polite">
+        <p id="next"></p>
+        <pre id="text" tabindex="0"></pre>
+        <button id="copy">Copy</button>
+        <p id="note"></p>
+      </section>
+      <p id="problem" role="alert"></p>
+    </main>
+    <noscript>This page needs JavaScript.</noscript>
+  </body>
+</html>

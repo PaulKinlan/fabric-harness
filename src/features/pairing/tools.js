@@ -1,7 +1,7 @@
 // The tools of a paired agent: MCP over HTTP, one JSON-RPC message at a time. After fabric-starter-kit's kernel/mcp.ts (Apache-2.0).
-import { readJson, Refused, unwrap } from "../../server/core.js";
-
-export const json = (value, init = {}) => Response.json(value ?? null, { ...init, headers: { "cache-control": "no-store", ...init.headers } });
+import { Refused, unwrap } from "../../core/core.js";
+import { ID, json, Visit } from "../../core/visit.js";
+import { addressOf } from "./where.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const text = { type: "string" };
@@ -14,7 +14,7 @@ const changes = {
   items: object({ path: text, old: text, new: { type: ["string", "null"] } }, ["path", "new"]),
 };
 
-// `at(ctx)` is the App object, and `me` the person that the agent works for.
+// A tool gets { visit, me, agent, paired, app, address }: `me` is the person that the agent works for, and `app` the App object.
 const TOOLS = {
   list_files: {
     description: "The files of the newest version, and its version. AGENTS.md says how the app is built, so read that first.",
@@ -79,44 +79,50 @@ const TOOLS = {
   },
 };
 
+/** Makes a blank app at the same address as the first page does, so with its limits. */
+async function newApp({ request, env, url, site }, harness, title) {
+  const headers = { origin: url.origin, "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "local" },
+    asked = new Request(new URL("/_fabric/start", url), { method: "POST", headers, body: JSON.stringify({ harness, title }) });
+  return (await site.answer(new Visit(asked, env, new URL(asked.url)))).json();
+}
+
 // On the main site, a tool also says which app it is for.
 const ACCOUNT_TOOLS = {
   list_apps: {
     description: "The apps that you can change.",
     inputSchema: object(),
     annotations: reads,
-    async run({ env, me, paired, atApp }) {
-      const apps = await env.ACCOUNTS.getByName("all").appsOf(me.id);
-      return apps.filter(({ id }) => !paired.app || paired.app === id).map(({ id, title }) => ({ app: id, title, url: `${atApp(id)}/` }));
+    async run({ visit, me, paired }) {
+      const apps = await visit.accounts.appsOf(me.id);
+      return apps.filter(({ id }) => !paired.app || paired.app === id).map(({ id, title }) => ({ app: id, title, url: `${visit.appAt(id)}/` }));
     },
   },
   make_app: {
     description: "Make a new blank app, saved in the person's account. `harness` is the agent built into it.",
     inputSchema: object({ title: text, harness: { type: "string", enum: ["cordis", "pi"] } }, ["title"]),
-    async run({ env, me, paired, atApp, newApp }, { title, harness = "cordis" }) {
-      const people = env.ACCOUNTS.getByName("all");
+    async run({ visit, me, paired }, { title, harness = "cordis" }) {
       if (paired.app) throw new Refused(403, "You are paired with one app, so you can't make another");
-      if (!(await people.mayAdd(me.id))) throw new Refused(409, "An account can have up to 100 apps");
+      if (!(await visit.accounts.mayAdd(me.id))) throw new Refused(409, "An account can have up to 100 apps");
       const name = String(title ?? "").trim().slice(0, 60);
       if (!name) throw new Refused(400, "Give the app a title");
-      const { id } = await newApp(harness, name),
-        app = env.APPS.getByName(id),
+      const { id } = await newApp(visit, harness, name),
+        app = visit.env.APPS.getByName(id),
         saved = unwrap(await app.welcome(me, unwrap(await app.claimCode(`draft-${id}`))));
-      await people.addApp(me.id, id, saved.title);
-      return { app: id, title: saved.title, url: `${atApp(id)}/`, mcp: `${atApp(id)}/_fabric/mcp` };
+      await visit.accounts.addApp(me.id, id, saved.title);
+      return { app: id, title: saved.title, url: `${visit.appAt(id)}/`, mcp: `${visit.appAt(id)}/_fabric/mcp` };
     },
   },
 };
 const withApp = (tool) => ({ ...tool, inputSchema: object({ app: { type: "string", description: "The app's id, from list_apps" }, ...tool.inputSchema.properties }, ["app", ...tool.inputSchema.required]) });
 const SITE_TOOLS = { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(TOOLS).map(([name, tool]) => [name, withApp(tool)])) };
 
-export async function mcp(ctx, paired) {
-  const message = await readJson(ctx.request),
+export async function mcp(visit, paired) {
+  const message = await visit.body(),
     me = paired.person;
   if (Array.isArray(message) || typeof message !== "object" || !message) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one message at a time" } }, { status: 400 });
   if (message.id === undefined) return new Response(null, { status: 202 });
   const answer = (part) => json({ jsonrpc: "2.0", id: message.id, ...part }),
-    tools = ctx.id ? TOOLS : SITE_TOOLS;
+    tools = visit.id ? TOOLS : SITE_TOOLS;
   switch (message.method) {
     case "initialize":
       return answer({
@@ -124,7 +130,7 @@ export async function mcp(ctx, paired) {
           protocolVersion: VERSIONS.includes(message.params?.protocolVersion) ? message.params.protocolVersion : VERSIONS[1],
           capabilities: { tools: {} },
           serverInfo: { name: "selvedge", version: "0.1.0" },
-          instructions: `You are here as ${paired.agent}, for ${me.name}, and can do what the owner of ${paired.app ? "this app" : "their apps"} can. What you publish is live at once. Every step can be undone. ${ctx.url.origin}/_fabric says more.`,
+          instructions: `You are here as ${paired.agent}, for ${me.name}, and can do what the owner of ${paired.app ? "this app" : "their apps"} can. What you publish is live at once. Every step can be undone. ${visit.url.origin}/_fabric says more.`,
         },
       });
     case "ping":
@@ -140,12 +146,12 @@ export async function mcp(ctx, paired) {
     said = (value, isError = false) => answer({ result: { content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }], isError } });
   if (!Object.hasOwn(tools, name)) return answer({ error: { code: -32602, message: "There is no such tool here" } });
   try {
-    const about = { ...ctx, me, paired, agent: paired.agent };
+    const about = { visit, me, paired, agent: paired.agent };
     if (!Object.hasOwn(ACCOUNT_TOOLS, name)) {
-      const id = ctx.id ?? String(given?.app ?? "");
-      if (!ctx.id && !/^[a-z0-9]{16}$/.test(id)) throw new Refused(404, "There is no app with that id");
+      const id = visit.id ?? String(given?.app ?? "");
+      if (!visit.id && !ID.test(id)) throw new Refused(404, "There is no app with that id");
       if (paired.app && paired.app !== id) throw new Refused(403, "You are paired with another app");
-      Object.assign(about, { app: ctx.env.APPS.getByName(id), address: ctx.atApp(id) });
+      Object.assign(about, { app: visit.env.APPS.getByName(id), address: addressOf(visit, id) });
     }
     return said((await tools[name].run(about, given ?? {})) ?? "Done");
   } catch (error) {

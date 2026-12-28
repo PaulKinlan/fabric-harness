@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // The settings up here are for a site of your own with one app: `npm run deploy`. fabric.codes is under "env".
   "name": "my-selvedge",
-  "main": "src/server/worker.js",
+  "main": "src/core/worker.js",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -16,9 +16,13 @@
       { "name": "APPS", "class_name": "App" },
       { "name": "ACCOUNTS", "class_name": "Accounts" },
       { "name": "METER", "class_name": "Meter" },
+      { "name": "HOMEPAGE", "class_name": "Homepage" },
     ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] },
+    { "tag": "v2", "new_sqlite_classes": ["Homepage"] },
+  ],
   "vars": {
     "HOME": "", // For a site with many apps, the main site's host. Each app is at <id>.HOME, so that needs a domain with a wildcard.
     "COPIES_AT": "https://fabric.codes", // Where a visitor's copy of the one app goes. Empty for nowhere.
@@ -51,6 +55,7 @@
           { "name": "APPS", "class_name": "App" },
           { "name": "ACCOUNTS", "class_name": "Accounts" },
           { "name": "METER", "class_name": "Meter" },
+          { "name": "HOMEPAGE", "class_name": "Homepage" },
         ],
       },
       "vars": {

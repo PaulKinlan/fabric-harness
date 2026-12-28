@@ -1,94 +1,18 @@
 // "Ready when" 1 to 5 in docs/pairing.md, with a real browser, passkeys and git.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import { promisify } from "node:util";
+import { at, useBrowser } from "../../../tests/browser.mjs";
+import { agentAt, APP, owner, pair, person, rpc, write } from "../../../tests/people.mjs";
 import { ask, startSite } from "../../../tests/site.mjs";
 import { applyChanges } from "./changes.js";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const run = promisify(execFile),
   shots = process.env.SHOTS;
-let at, browser;
-before(
-  async () => {
-    at = await startSite({ port: 8921 });
-    browser = await chromium.launch();
-    if (shots) await mkdir(shots, { recursive: true });
-  },
-  { timeout: 90_000 },
-);
-after(async () => {
-  await browser?.close();
-  await at?.stop();
-});
-
-const APP = `export default {
-  async fetch(request, { store, user }) {
-    const { pathname, searchParams } = new URL(request.url);
-    if (pathname === "/add") { await store.put("note:" + searchParams.get("id"), searchParams.get("text")); return new Response("ok"); }
-    if (pathname === "/seen") return Response.json([...request.headers.keys()]);
-    return new Response("<h1>Notes</h1><p>" + (await store.list("note:")).map(([key, text]) => key + "=" + text).join(",") + "</p>", { headers: { "content-type": "text/html" } });
-  },
-};`;
-
-async function person(name) {
-  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] }),
-    page = await context.newPage(),
-    problems = [];
-  page.on("pageerror", (error) => problems.push(error.message));
-  page.setDefaultTimeout(12_000);
-  const client = await context.newCDPSession(page);
-  await client.send("WebAuthn.enable");
-  await client.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-  const signUp = async () => {
-    await page.getByLabel("New here? Your name").fill(name);
-    await page.getByRole("button", { name: "Make a passkey" }).click();
-  };
-  // Asks from the main site's page, so with its cookie and origin.
-  const call = async (path, body) => {
-    if (!page.url().startsWith(`${at.site}/`)) await page.goto(`${at.site}/`);
-    return page.evaluate(
-      async ([path, body]) => {
-        const response = await fetch(path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-        return { status: response.status, body: await response.json() };
-      },
-      [path, body],
-    );
-  };
-  return { page, problems, signUp, call };
-}
-/** Someone with a saved app. */
-async function owner(name) {
-  const me = await person(name),
-    made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "cordis" } })).json;
-  await me.page.goto(made.enter);
-  const url = new URL(made.url).origin,
-    claim = await me.page.evaluate(async () => (await (await fetch("/_fabric/api/claim", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).url);
-  await me.page.goto(claim);
-  await me.signUp();
-  await me.page.waitForURL(`${url}/**`);
-  return { ...me, app: url, id: made.id };
-}
-/** Pairs by a code that the person makes. */
-async function pair({ call }, app, name = "Tester") {
-  const { body } = await call("/_fabric/agents/code", { app }),
-    answer = await ask(`${at.site}/_fabric/agents/claim`, { body: { code: body.code, name } });
-  assert.equal(answer.status, 200, answer.text);
-  return answer.json.token;
-}
-const rpc = (site, token, method, params) => ask(`${site}/_fabric/mcp`, { body: { jsonrpc: "2.0", id: 1, method, params }, headers: { authorization: `Bearer ${token}` } });
-const agentAt = (site, token) => async (name, given = {}, refused = false) => {
-  const answer = await rpc(site, token, "tools/call", { name, arguments: given });
-  assert.equal(answer.status, 200, answer.text);
-  const { result } = answer.json;
-  assert.equal(result.isError, refused, `${name}: ${result.content[0].text}`);
-  return refused ? result.content[0].text : JSON.parse(result.content[0].text);
-};
-const write = (text) => [{ path: "app/index.js", new: text }];
+useBrowser();
 
 test("an agent asks, the person signs in and approves, and the code pairs it", async () => {
   const ada = await owner("Ada");
@@ -280,13 +204,15 @@ test("changes fit exactly once, or not at all", () => {
 });
 
 test("it works on a site with one app too, where the app and signing in share an address", { timeout: 90_000 }, async () => {
-  const own = await startSite({ port: 8922, vars: { HOME: "", SETUP_CODE: "a-setup-code-for-tests" } });
+  const own = await startSite({ vars: { HOME: "", SETUP_CODE: "a-setup-code-for-tests" } });
   try {
     const { agentId, verifyUrl, confirmUrl } = (await ask(`${own.site}/_fabric/agents/register`, { body: { name: "Claude" } })).json;
     const jo = await person("Jo");
     await jo.page.goto(`${own.site}/_fabric/sign-in?setup#code=a-setup-code-for-tests`);
     await jo.signUp();
-    await jo.page.getByRole("button", { name: /^Selvedge/ }).waitFor();
+    await jo.page.getByRole("button", { name: /^Selvedge/ }).click();
+    await jo.page.getByRole("link", { name: "Pair an agent" }).click();
+    await jo.page.getByRole("radio", { name: /^Only “/ }).waitFor();
     await jo.page.context().clearCookies();
     await jo.page.goto(verifyUrl);
     await jo.page.getByRole("button", { name: "Use a passkey I have here" }).click();

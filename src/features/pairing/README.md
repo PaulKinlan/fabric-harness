@@ -8,8 +8,10 @@ Lets an outside agent, such as Claude Code or Codex, act as the owner of one app
 | `accounts.js` | The pairings, kept in the `Accounts` object. Only hashes of tokens and codes are stored |
 | `app.js` | What a paired agent does in the `App` object |
 | `tools.js` | The tools, as MCP over HTTP |
+| `where.js` | The addresses of the main site and of an app |
 | `changes.js` | Puts an agent's changes into an app's files |
-| `page.*` | `/_fabric/pair`, where a person approves an agent or makes a code for one |
+| `edge.js` | The line in the owner's menu |
+| `page/` | `/_fabric/pair`, where a person approves an agent or makes a code for one |
 | `about.js` | What `/_fabric` tells agents |
 
 It needs no settings.

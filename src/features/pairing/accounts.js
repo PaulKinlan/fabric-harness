@@ -1,5 +1,6 @@
 // The pairings, in the Accounts object. `asked_to_pair` has those under way, and `paired` those that work. Only hashes of tokens and codes are kept.
-import { outcome, random, Refused, sha256 } from "../../server/core.js";
+import { outcome, random, Refused, sha256 } from "../../core/core.js";
+import { ID } from "../../core/visit.js";
 
 const MINUTE = 60_000,
   TRIES = 5;
@@ -15,7 +16,7 @@ const nameOf = (name) => {
   return text;
 };
 
-const isApp = (id, env) => (env.HOME ? /^[a-z0-9]{16}$/.test(id) : id === "own");
+const isApp = (id, env) => (env.HOME ? ID.test(id) : id === "own");
 
 const tables = `
   CREATE TABLE IF NOT EXISTS asked_to_pair (id TEXT PRIMARY KEY, name TEXT, app TEXT, person TEXT, hash TEXT, tries INTEGER DEFAULT 0, until INTEGER);
@@ -128,6 +129,7 @@ const methods = {
   },
   /** Who a token acts for, or null. Asked for each request, so that Disconnect works at once. */
   async pairedAs(token) {
+    if (!token.startsWith("selvedge_agent_")) return null;
     const row = this.one(
       "UPDATE paired SET used = ? WHERE hash = ? AND person IN (SELECT id FROM people) RETURNING id, app, name, person, (SELECT name FROM people WHERE id = person) AS called",
       ...[Date.now(), await sha256(token)],
