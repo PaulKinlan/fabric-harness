@@ -118,6 +118,8 @@ async function packProject(to) {
   } catch {
     // Not a clone.
   }
+  // Cloudflare's builds may clone without the history, and the site's repository couldn't take in the next deploy then.
+  if (own && process.env.WORKERS_CI && text(["rev-parse", "--is-shallow-repository"]) === "true") git(["fetch", "--unshallow", "-q", "origin"]);
   // The fixed name and date make a commit from here the same each time.
   const who = { NAME: "Selvedge", EMAIL: "agent@selvedge.invalid", DATE: "2026-01-01T00:00:00Z" },
     env = Object.fromEntries(["AUTHOR", "COMMITTER"].flatMap((role) => Object.entries(who).map(([name, value]) => [`GIT_${role}_${name}`, value])));

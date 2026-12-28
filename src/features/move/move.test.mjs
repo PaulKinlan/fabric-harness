@@ -77,8 +77,8 @@ async function prepare(clone) {
   await symlink(`${root}node_modules`, `${clone}/node_modules`).catch(() => {});
   await run(process.execPath, [`${clone}/scripts/build.mjs`], { cwd: clone });
 }
-const ownSite = async (clone, port, keep) => {
-  const site = await startSite({ port, root: `${clone}/`, keep, vars: { HOME: "", ROUTER: router.address, COPIES_AT: many.site, SETUP_CODE: SETUP } });
+const ownSite = async (clone, port, keep, setup = SETUP) => {
+  const site = await startSite({ port, root: `${clone}/`, keep, vars: { HOME: "", ROUTER: router.address, COPIES_AT: many.site, SETUP_CODE: setup } });
   stops.push(site.stop);
   return site;
 };
@@ -240,4 +240,49 @@ test("a site without an app starts blank, asks for its owner, and takes an app i
   await page.getByLabel("Move code").fill(code.replace(app, proxy.address));
   await page.getByRole("button", { name: "Bring it here" }).click();
   await page.waitForFunction(() => fetch("/_fabric/api/state").then((answer) => answer.json()).then((state) => state.harness === "pi" && state.owner));
+});
+
+test("an app moves with the deploy button", { timeout: 60_000 }, async () => {
+  const eve = await person(),
+    { page } = eve;
+  await page.goto((await ask(`${many.site}/_fabric/start`, { body: { harness: "pi" } })).json.enter);
+  await eve.menu();
+  await page.getByRole("button", { name: "Save and share" }).click();
+  await eve.passkey("Eve");
+  await page.getByLabel("Message to the agent").waitFor();
+  const app = new URL(page.url()).origin,
+    proxy = await startProxy(app);
+  stops.push(proxy.stop);
+  await eve.menu();
+  await page.getByRole("button", { name: "Move to your own Cloudflare" }).click();
+  await eve.shot("own-6-ways");
+  await page.getByRole("button", { name: "Use the button" }).click();
+  await page.getByRole("heading", { name: "Move your app to your own Cloudflare" }).waitFor();
+  await eve.shot("own-7-button");
+  assert.equal(await page.getByRole("link", { name: "Deploy to Cloudflare" }).getAttribute("href"), "https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2FPaulKinlan%2Ffabric-harness");
+  const setup = await page.getByLabel("Setup code").inputValue(),
+    code = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("code");
+  assert.match(setup, /^[0-9a-f]{36}$/);
+  await page.reload();
+  assert.equal(await page.getByLabel("Setup code").inputValue(), setup);
+  await page.getByLabel("The new site's address").fill(many.site);
+  await page.getByRole("button", { name: "Bring my app there" }).click();
+  await page.getByText("That is this site").waitFor();
+
+  // What Cloudflare does: a new site from the main repository, with that setup code.
+  const own = await ownSite(root.slice(0, -1), undefined, undefined, setup);
+  // The Worker can't look up <id>.localhost, so the page gets the address of the proxy.
+  await page.goto(`${many.site}/move`);
+  await page.getByText("This page needs a move code").waitFor();
+  await page.goto(`${many.site}/move#${new URLSearchParams({ code: code.replace(app, proxy.address), setup })}`);
+  await page.reload();
+  await page.getByLabel("The new site's address").fill(own.site);
+  await page.getByRole("button", { name: "Bring my app there" }).click();
+  await page.getByRole("heading", { name: "Make this app yours" }).waitFor();
+  await eve.shot("own-8-arrive");
+  await eve.passkey("Eve");
+  await page.getByLabel("Message to the agent").waitFor();
+  const state = await page.evaluate(() => fetch("/_fabric/api/state").then((answer) => answer.json()));
+  assert.equal(state.owner, true);
+  assert.equal(state.harness, "pi");
 });

@@ -1,0 +1,35 @@
+h2 {
+  margin: 32px 0 4px;
+  font-size: 1.15rem;
+}
+.copy {
+  display: flex;
+  gap: 8px;
+}
+.copy input {
+  flex: 1;
+  min-width: 0;
+}
+#finish {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: none;
+}
+#finish button {
+  justify-self: start;
+}
+a.button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 6px;
+  text-decoration: none;
+}

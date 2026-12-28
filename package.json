@@ -22,5 +22,21 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SETUP_CODE": {
+        "description": "Paste the setup code from the page where you pressed the button. Without one, use at least 12 characters that nobody can guess, such as from `openssl rand -hex 18`. It makes you the site's owner."
+      },
+      "COPIES_AT": {
+        "description": "Leave this as it is. Copies that visitors make of your app go to this site."
+      },
+      "ROUTER": {
+        "description": "Leave this as it is. People connect their model accounts here."
+      },
+      "SITE_MODEL": {
+        "description": "Leave this `off`, and the other `SITE_` settings as they are. They are for a site that pays for its visitors' model."
+      }
+    }
   }
 }
