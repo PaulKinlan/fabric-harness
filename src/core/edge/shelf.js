@@ -10,7 +10,7 @@ const sheets = [edge, css].map((text) => {
   return sheet;
 });
 function boxOf(name, inside) {
-  const host = make("div", { style: "flex: none; margin: 0" }),
+  const host = make("div"),
     root = host.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = sheets;
   root.append(make("div", { class: name }, inside));
