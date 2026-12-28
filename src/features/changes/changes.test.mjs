@@ -147,6 +147,11 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
     { files } = (await api("/files")).json,
     clash = await other("Another title", files["CONTRIBUTING.md"].replace("# Working on", "# Changing")),
     fits = await other("Another end", `${files["CONTRIBUTING.md"]}\nThe end.\n`);
+  // They are on the shelf above the homepage's chat too.
+  await page.goto(at.site);
+  await page.getByRole("button", { name: "3 changes to Selvedge" }).click();
+  await page.getByRole("article", { name: "Say hello to all" }).getByRole("button", { name: "Approve" }).waitFor();
+  await shot("changes-shelf");
   await page.goto(`${at.site}/admin/changes`);
   assert.equal(await page.locator("#setup").isVisible(), false);
   const card = page.getByRole("article", { name: "Say hello to all" });

@@ -1,5 +1,7 @@
 // Draws the talk. It keeps nothing: give it the messages, and it shows them.
 //
+// The site puts your paired agents and your inbox into the chat, by the names .dock, .talk and form. Without them, those are only in the menu.
+//
 // `messages` are in the shape of Chat Completions. show(messages, { busy, live }) draws them all; `live` is the text that is still coming.
 const css = `
 :host { all: initial; color-scheme: light dark; --panel: light-dark(#fff, #1b2438); --ink: light-dark(#1a2340, #e6eaf4); --faint: light-dark(#56607c, #a3aec8);

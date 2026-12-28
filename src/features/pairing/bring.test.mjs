@@ -91,6 +91,6 @@ test("a new blank app offers pairing first, from its ribbon too", { timeout: 60_
   await one.shot("bring-6-blank");
   await page.getByRole("button", { name: "Cancel" }).click();
   await one.menu();
-  await page.getByRole("button", { name: "Pair an agent" }).click();
+  await page.locator("#menu").getByRole("button", { name: "Pair an agent" }).click();
   await page.getByText("After that, you pair your agent with it.").waitFor();
 });

@@ -1,5 +1,8 @@
 // The homepage's agent can also change Selvedge itself. It works on a copy in this browser, and sends the change to a branch. Nothing here
 // can approve one: an admin does that at /admin/changes.
+import { keepLooking, shelfPart } from "../../core/edge/shelf.js";
+import { makeChange } from "./change.js";
+
 const text = (description) => ({ type: "string", description });
 const object = (properties, required = Object.keys(properties)) => ({ type: "object", properties, required, additionalProperties: false });
 
@@ -112,7 +115,28 @@ function makeTools() {
   ];
 }
 
+/** What waits for an admin, on the shelf above the homepage's chat. */
+function shelf({ state, make, ask, say }) {
+  if (state.id !== "home") return;
+  const part = shelfPart(null),
+    show = makeChange({ call, dialog: ask, after: async (said) => (say(said), await look()) });
+  let now, running;
+  const look = keepLooking(
+    async () => {
+      const { changes } = await call("");
+      running = changes.some(({ tests }) => /waiting|running/.test(tests.state));
+      if (now === JSON.stringify(changes)) return;
+      now = JSON.stringify(changes);
+      const n = changes.length;
+      part.show(n ? [make("span", { class: "count" }, n), `change${n === 1 ? "" : "s"} to Selvedge`] : null, n ? changes.map(show) : null);
+    },
+    () => (running ? 15_000 : 120_000),
+  );
+  return part.element;
+}
+
 export default [
+  { home: true, for: "owner", in: "shelf", place: 30, show: shelf },
   { home: true, for: "owner", in: "links", place: 90, show: ({ state, make }) => state.id === "home" && make("a", { href: "/admin/changes" }, "Changes to Selvedge") },
   { home: true, agent: () => ({ tools: makeTools(), notes: NOTES }) },
   { agent: ({ state }) => ({ notes: ELSEWHERE(!state.one && state.signIn && new URL(state.signIn, location.href).origin) }) },

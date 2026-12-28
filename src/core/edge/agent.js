@@ -1,11 +1,12 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
 //   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
-// They come in the order of `place`. `tools` is below. It can also have
+// They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
+// Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
 // which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. Without `home`, it is for
 // the agents of all the other apps. And one feature can have
-//   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://..." }) }
-// which is offered first when the agent needs a model: another way to get the work done, at that address.
+//   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://...", open: async () => {} }) }
+// which is offered first when the agent needs a model: another way to get the work done, at that address. open() starts it beside this page.
 //
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
@@ -13,6 +14,7 @@ import features from "../../../dist/edge.js";
 import { inEditor } from "./framed.js";
 import { makeModel } from "./model.js";
 import { fromPi } from "./pi-talk.js";
+import { makeShelf } from "./shelf.js";
 import css from "./style.css";
 import { ask, make } from "./ui.js";
 
@@ -68,7 +70,7 @@ const model = makeModel({
   siteModel: state.siteModel,
   dialog: (given) => ask(root, given),
   changed: () => changed.forEach((one) => one()),
-  instead: () => state.owner && here(features).find((one) => one.instead)?.instead(tools),
+  instead: () => state.owner && tools.instead(),
   leave(to) {
     leaving = to;
     setTimeout(leave, working ? 5000 : 0); // The agent's finish() goes there sooner.
@@ -168,8 +170,22 @@ const LINES = [
   { for: "owner", in: "links", place: 40, show: () => link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())) },
   { for: "both", in: "links", place: 100, show: () => make("a", { href: "/_fabric" }, "For agents and developers") },
 ];
-// What a feature's edge.js gets, besides `steps`.
-const tools = { state, api, make, link, doing, say, safe, ask: (given) => ask(root, given) };
+/** For when something else than the page's agent has changed the app. While that one works, the page stays, or its work would be lost. */
+function refresh(text) {
+  if (working) return say(`${text} Reload the page once the agent is done.`);
+  sayAfter(text);
+  again();
+}
+// What a feature's edge.js gets, besides `steps`. In `shared`, features leave things for each other:
+//   take(text)       gets a message before the page's agent does, and gives a promise when it takes it
+//   hand(text)       asks which paired agent is to do it, and hands it over
+const shared = {},
+  tools = { state, api, make, link, doing, say, safe, refresh, shared, instead: () => here(features).find((one) => one.instead)?.instead(tools), ask: (given) => ask(root, given) };
+const shelf = makeShelf({
+  lines: (name) => here(features).filter((one) => one.in === name).sort((a, b) => a.place - b.place).flatMap((one) => one.show(tools) || []),
+  take: (text) => shared.take?.(text),
+  say,
+});
 
 async function fillMenu() {
   const steps = state.owner ? await api("history") : [],
@@ -216,14 +232,16 @@ async function restoreAgent() {
 const place = make("div", { id: "agent" });
 const given = features.filter((one) => !!one.home === (state.id === "home")).flatMap((one) => one.agent?.(tools) ?? []);
 function apiFor({ builtInFiles, notice }) {
-  const element = make("div");
+  const element = make("div"),
+    chatRoot = element.attachShadow({ mode: "open" });
   place.replaceChildren(element);
+  shelf.into(chatRoot);
   const KEY = "selvedgeTalk";
   const sent = /^#selvedge-ask=(.*)$/s.exec(location.hash)?.[1];
   return {
     about: { title: state.title, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles },
     /** Where the agent draws. It has a shadow root of its own, so the app's styles stay out. */
-    root: element.attachShadow({ mode: "open" }),
+    root: chatRoot,
     /** What the person asked for on the first page, once. The agent starts on it by itself, and anyone can write such a link, so only a
      *  new app takes it. Otherwise a link could change an app, or the homepage, as whoever opens it. */
     firstAsk() {
