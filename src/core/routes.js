@@ -36,7 +36,6 @@ export const routes = (site) => ({
       return about(visit, source, site(), "app");
     },
     "GET /_fabric/source": async ({ app }) => json(unwrap(await app.source()), forAnyone),
-    "GET /_fabric/edit": (visit) => visit.page("core/edit"),
     /** Lets one browser in, with a ticket. */
     async "GET /_fabric/in"(visit) {
       const secret = unwrap(await visit.app.enter(visit.url.searchParams.get("ticket") ?? ""));

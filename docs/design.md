@@ -28,7 +28,7 @@ There is no iframe around the app. The server runs the app's code and sends its 
 | --- | --- | --- |
 | The app | Yes, all of it | Its pages, its chat, its agent and its tools are files in its repository |
 | The agent's script | Its contents, yes. Whether it is there, no | The server adds one script to each page the owner opens. It loads after the app, and draws the agent on top in a shadow root, which the app's styles don't reach |
-| `/_fabric/` on every app | No | The server's own pages. `/_fabric/edit` opens the app's files with the built-in agent, so there is always a way back. `/_fabric` tells people and outside agents how to read, fork and change the app |
+| `/_fabric/` on every app | No | The server's own pages. `/_fabric/edit` is an editor for the app's files with the built-in agent beside it, so there is always a way back ([more](../src/features/editor/README.md)). `/_fabric` tells people and outside agents how to read, fork and change the app |
 | The server | No | Runs apps with no network, keeps their data and the undo log. It is written new, and not a copy of the starter kit's kernel, which holds one app. The app's shape is the same: `fetch`, `share`, `seed`, `store` and `mine`. The kit's `tell`, pull requests and pairing aren't there |
 | The app's repository | Through commits | A repository in [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/), and the real copy of the app's code |
 
