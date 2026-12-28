@@ -49,7 +49,6 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   const first = await main();
   await page.goto(at.site);
   problems.length = 0;
-  await page.getByRole("button", { name: "Change this app" }).click();
   await say(
     script(
       { name: "search_selvedge", text: "these rules let several people" },
