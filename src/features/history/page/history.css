@@ -61,7 +61,8 @@ dialog code {
 #versions > li {
   border-bottom: 1px solid var(--line);
 }
-.version details {
+.version > details,
+.inside > details:not(.file) {
   border: 0;
 }
 .version summary,
@@ -103,7 +104,8 @@ dialog code {
 .inside {
   padding: 0 0 18px 24px;
 }
-.inside > .row {
+.inside > .row,
+.commits {
   margin-bottom: 12px;
 }
 .inside details summary {
@@ -123,12 +125,22 @@ dialog code {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.file h3 {
-  margin: 0;
+.version .file > summary {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
   font: 600 14px/1.5 ui-monospace, monospace;
   overflow-wrap: anywhere;
+}
+.version .file[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.show {
+  color: var(--indigo);
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.version details[open] > summary > .show {
+  display: none;
 }
 .lines {
   max-height: 60vh;

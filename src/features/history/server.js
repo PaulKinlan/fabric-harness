@@ -66,9 +66,12 @@ const methods = {
       return this.repo(async (repo) => {
         if (!(await repo.has(oid))) throw new Refused(404, "That version is gone from the repository");
         const from = last && (await repo.has(last)) ? last : await repo.parentOf(oid),
-          before = from ? await repo.files(from) : {},
-          after = await repo.files(oid);
-        return { oid, paths: Object.keys(after).sort(), changes: changedPaths(before, after).map((path) => ({ path, before: before[path] ?? null, after: after[path] ?? null })) };
+          after = await repo.files(oid),
+          paths = Object.keys(after).sort();
+        // In a repository, everything that changed: a push or a deploy can change the server and not the app.
+        if (repo.changes) return { oid, paths, commits: from === last ? await repo.commitsSince(from, oid) : [], changes: await repo.changes(from, oid) };
+        const before = from ? await repo.files(from) : {};
+        return { oid, paths, commits: [], changes: changedPaths(before, after).map((path) => ({ path, before: before[path] ?? null, after: after[path] ?? null })) };
       });
     });
   },

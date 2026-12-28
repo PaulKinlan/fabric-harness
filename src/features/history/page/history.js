@@ -66,13 +66,14 @@ $("fork").addEventListener(
 // --- The versions ---
 
 const KIND = { "+": "added", "-": "gone", "…": "same" };
-const fileOf = ({ path, before, after }) =>
-  make(
-    "div",
-    { class: "file" },
-    make("h3", {}, path, before === null ? " (new)" : after === null ? " (deleted)" : ""),
-    make("pre", { class: "lines", tabindex: 0, "aria-label": `Changes in ${path}` }, diff([before, after]).map(([sign, line]) => make("div", { class: KIND[sign] }, `${sign} ${line}`))),
-  );
+// Many files start closed, and each is compared when it opens.
+function fileOf({ path, before, after, hidden, isNew = before === null, isGone = after === null }, open) {
+  const lines = make("pre", { class: "lines", tabindex: 0, "aria-label": `Changes in ${path}` });
+  const show = () => lines.childElementCount || lines.append(...(hidden ? [make("div", { class: "same" }, hidden)] : diff([before, after]).map(([sign, line]) => make("div", { class: KIND[sign] }, `${sign} ${line}`))));
+  if (open) show();
+  return make("details", { class: "file", open, toggle: show }, make("summary", {}, path, isNew ? " (new)" : isGone ? " (deleted)" : ""), lines);
+}
+const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 async function goBack({ n, message }) {
   let done;
@@ -88,11 +89,13 @@ async function goBack({ n, message }) {
 }
 async function fill(place, version) {
   place.replaceChildren(make("p", { class: "note" }, "Reading the repository…"));
-  const { oid, paths, changes } = await call(`/_fabric/history/version?n=${version.n}`);
+  const { oid, paths, changes, commits } = await call(`/_fabric/history/version?n=${version.n}`);
   place.replaceChildren(
     ...(about.owner && version.oid !== about.head ? [make("div", { class: "row" }, make("button", { type: "button", click: doing(() => goBack(version)) }, "Go back to this version"))] : []),
-    ...(changes.length ? changes.map(fileOf) : [make("p", { class: "note" }, "No file of the app changed.")]),
-    make("details", {}, make("summary", {}, "All files in this version"), make("ul", {}, paths.map((path) => make("li", {}, make("a", { href: `/_fabric/source/${oid}/${path.split("/").map(encodeURIComponent).join("/")}` }, path))))),
+    ...(commits.length > 1 ? [make("details", { class: "commits" }, make("summary", {}, count(commits.length, "commit")), make("ul", {}, commits.map((one) => make("li", {}, one))))] : []),
+    make("p", { class: "note" }, changes.length ? `${count(changes.length, "file")} changed` : "No file changed"),
+    ...changes.map((one) => fileOf(one, changes.length <= 5)),
+    make("details", {}, make("summary", {}, "The app's files in this version"), make("ul", {}, paths.map((path) => make("li", {}, make("a", { href: `/_fabric/source/${oid}/${path.split("/").map(encodeURIComponent).join("/")}` }, path))))),
   );
 }
 const when = (at) => make("time", { datetime: new Date(at).toISOString() }, new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
@@ -117,7 +120,7 @@ function row(version) {
         }
       },
     },
-    make("summary", {}, title, note(about.clone && ` · ${oid.slice(0, 7)}`)),
+    make("summary", {}, title, note(about.clone && ` · ${oid.slice(0, 7)}`), make("span", { class: "show" }, "Show changes")),
     inside,
   );
   return make("li", { class: "version", id: `v${n}` }, details);
