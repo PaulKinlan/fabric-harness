@@ -1,6 +1,6 @@
 # Design: outside agents
 
-Written on 28 December 2026. Not built, and not approved yet. Points marked **(proposed)** are the author's choices.
+Written on 28 December 2026. Paul approved the design that day. Not built yet. Points marked **(proposed)** were the author's choices, approved with the rest.
 
 ## What Paul asked for
 
