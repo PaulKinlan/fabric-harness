@@ -12,6 +12,8 @@ export class Model extends WorkerEntrypoint {
     const lines = calls
       ? [...calls.map(({ name, ...args }, index) => chunk({ tool_calls: [{ index, id: `call-${from}-${index}-${crypto.randomUUID().slice(0, 8)}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] })), chunk({}, "tool_calls")]
       : [...step.split(/(?<= )/).map((content) => chunk({ content })), chunk({}, "stop")];
+    // "Take 1000 tokens" makes an answer that long, for the count of the cost.
+    lines.push(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, prompt_tokens_details: { cached_tokens: 50 }, completion_tokens: Number(/^Take (\d+) tokens/.exec(text)?.[1] ?? 10) } })}\n\n`);
     return new Blob([...lines, "data: [DONE]\n\n"]).stream();
   }
 }

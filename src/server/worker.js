@@ -61,7 +61,7 @@ async function ownPage(env, url, name) {
       "content-security-policy": ownPolicy(env),
       "referrer-policy": "strict-origin",
       "x-content-type-options": "nosniff",
-      "cache-control": "no-cache",
+      "cache-control": "no-cache, no-transform", // Or Cloudflare may add its own script, which the policy then blocks.
     },
   });
 }
@@ -159,6 +159,7 @@ function shown(body, { status, headers }, env) {
   kept.set("referrer-policy", "same-origin");
   const response = new Response([101, 204, 205, 304].includes(status) ? null : body, { status: status === 101 ? 500 : status, headers: kept });
   if (!/^text\/html/i.test(kept.get("content-type") ?? "")) return response;
+  response.headers.append("cache-control", "no-transform"); // As in ownPage.
   return new HTMLRewriter()
     .onDocument({ end: (end) => void end.append(TAIL, { html: true }) })
     .transform(response);

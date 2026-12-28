@@ -120,12 +120,16 @@ export class Accounts extends DurableObject {
 
 /** Counts, for a day, what one visitor or everyone together has done. */
 export class Meter extends DurableObject {
+  async today() {
+    const day = new Date().toISOString().slice(0, 10),
+      kept = await this.ctx.storage.get("day");
+    return kept?.day === day ? kept : { day, counts: {} };
+  }
+  /** `names` is [[name, most, by = 1], ...]. Counts them all, or none when one is full. */
   async take(names) {
-    const day = new Date().toISOString().slice(0, 10);
-    let kept = (await this.ctx.storage.get("day")) ?? {};
-    if (kept.day !== day) kept = { day, counts: {} };
+    const kept = await this.today();
     for (const [name, most] of names) if ((kept.counts[name] ?? 0) >= most) return { full: name };
-    for (const [name] of names) kept.counts[name] = (kept.counts[name] ?? 0) + 1;
+    for (const [name, , by = 1] of names) kept.counts[name] = (kept.counts[name] ?? 0) + by;
     await this.ctx.storage.put("day", kept);
     return {};
   }
