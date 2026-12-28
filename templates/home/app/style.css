@@ -111,3 +111,11 @@ a {
   justify-content: flex-end;
   margin-top: 14px;
 }
+.version {
+  grid-row: 2;
+  justify-self: end;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
