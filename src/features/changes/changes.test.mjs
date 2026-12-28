@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
-import { at, person, script, useBrowser } from "../../../tests/browser.mjs";
+import { at, make, newApp, person, script, useBrowser } from "../../../tests/browser.mjs";
 import { ask } from "../../../tests/site.mjs";
 import { startBuilds } from "./stand-in.mjs";
 
@@ -20,6 +20,29 @@ after(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 const git = async (...args) => (await run("git", ["-c", "http.proxy=", ...args], { cwd: folder, env: { ...process.env, no_proxy: "*", GIT_TERMINAL_PROMPT: "0" } })).stdout.trim();
+
+// Anyone can write such a link, and the agent would act on it as whoever opens it.
+async function ignoresLink(page, address) {
+  await page.goto("about:blank");
+  await page.goto(`${address}/#selvedge-ask=${encodeURIComponent("Written by a stranger")}`);
+  await page.waitForFunction(() => location.hash === ""); // The agent has looked at it.
+  await page.getByRole("button", { name: "Change this app" }).or(page.getByLabel("Message to the agent")).first().waitFor();
+  await page.waitForTimeout(500);
+  assert.doesNotMatch(await page.evaluate(() => localStorage.selvedgeTalk ?? ""), /stranger/);
+}
+test("another app's agent says where Selvedge is changed, and a link can't give it work", { timeout: 60_000 }, async () => {
+  const one = await person(),
+    { page } = one,
+    told = [];
+  page.on("request", (request) => told.push(request.postData() ?? ""));
+  await newApp(one, script(make, "Made."));
+  await page.getByRole("heading", { name: "Packing list" }).waitFor();
+  const asked = told.find((body) => body.includes("Selvedge itself, the server that runs this app"));
+  assert.ok(asked?.includes(`${at.site}, with the “Change this app” button`), asked);
+  assert.ok(!asked.includes("send_selvedge"));
+  await page.getByText("Made.", { exact: true }).waitFor();
+  await ignoresLink(page, new URL(page.url()).origin);
+});
 
 test("the agent changes the server on a branch, and an admin decides", { timeout: 150_000 }, async () => {
   const one = await person(),
@@ -62,6 +85,7 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   await page.getByRole("button", { name: "Start on this site's account" }).click();
   await page.getByText("It waits for an admin.", { exact: true }).waitFor();
   const talk = await page.evaluate(() => JSON.parse(localStorage.selvedgeTalk).messages.filter((one) => one.role === "tool").map((one) => one.content));
+  await ignoresLink(page, at.site);
   assert.match(talk[0], /^CONTRIBUTING\.md:3:/);
   assert.match(talk.at(-1), /^Sent .* as change\/say-hello-at-hello-/);
   assert.equal(await main(), first);

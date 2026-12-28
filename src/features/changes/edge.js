@@ -12,6 +12,11 @@ const NOTES = `You can also change Selvedge itself, which is the server and ever
 - When the tests of a change failed, list_selvedge gives the end of their log. Open that change, mend it, and send it again.
 - Never weaken or remove a test to make it pass.`;
 
+// Any other app's agent has none of this. It says so, and where to go.
+const ELSEWHERE = (site) => `Your files are only this app's. Selvedge itself, the server that runs this app, can't be changed from here, and neither can its files, such as those in src/ and docs/. When the person asks for that, change nothing, and tell them this: ${
+  site ? `an admin of the site can ask for it at ${site}, with the “Change this app” button in the corner. The box in the middle of that page makes a new app instead.` : "whoever runs this server changes it in its git repository."
+}`;
+
 async function call(path, body) {
   const response = await fetch(`/api/changes${path}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
@@ -110,4 +115,5 @@ function makeTools() {
 export default [
   { home: true, for: "owner", in: "links", place: 90, show: ({ state, make }) => state.id === "home" && make("a", { href: "/admin/changes" }, "Changes to Selvedge") },
   { home: true, agent: () => ({ tools: makeTools(), notes: NOTES }) },
+  { agent: ({ state }) => ({ notes: ELSEWHERE(!state.one && state.signIn && new URL(state.signIn, location.href).origin) }) },
 ];

@@ -38,7 +38,7 @@ To go back, disconnect Artifacts and connect GitHub again.
 
 Paul decided on 28 December 2026 that the site's own agent may change the server's code, that each change goes live only after an admin approves it, and that the tests of a change run on Cloudflare. The code is in `src/features/changes/`.
 
-1. An admin asks the agent on the homepage for a change to Selvedge itself. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
+1. An admin asks for a change to Selvedge itself under **Change this app** on the homepage. The box in the middle of that page makes a new app, whose agent has only that app's files, and says so. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
 2. Cloudflare builds that branch with `npm run build:live`, which runs the tests that need no browser.
 3. At `/admin/changes` the admin sees each file that changed and how the tests went. **Approve** is there only when they passed for exactly that version. It merges the branch into `main`, which is then tested again and deployed like any other push. **Discard** deletes the branch.
 
