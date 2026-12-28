@@ -57,7 +57,8 @@ export async function startSite({ port, vars = {}, root = here, keep } = {}) {
       } catch {
         // It has stopped.
       }
-      if (!keep) await rm(folder, { recursive: true, force: true });
+      // It may still write for a moment.
+      if (!keep) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       await rm(`${root}.wrangler-test-${port}.json`, { force: true });
     },
   };
