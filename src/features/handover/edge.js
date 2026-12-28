@@ -21,6 +21,7 @@ let parts;
 const partsOf = (tools) => (parts ??= makeParts(tools));
 function makeParts({ make, link, say, ask, refresh, shared, instead }) {
   let agents = [],
+    others = 0, // Agents that this person has paired, but not with this app.
     requests = [],
     pairingUntil = 0,
     known = null, // The ids of the agents that were here before.
@@ -74,14 +75,14 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
   }
 
   function draw() {
-    const now = JSON.stringify([agents.map((one) => [one.id, doingNow(one)]), requests.map((one) => [one.id, one.started && ago(one.started), one.finished && ago(one.finished)]), pairingUntil > Date.now()]);
+    const now = JSON.stringify([others, agents.map((one) => [one.id, doingNow(one)]), requests.map((one) => [one.id, one.started && ago(one.started), one.finished && ago(one.finished)]), pairingUntil > Date.now()]);
     if (now === drawn) return; // So that nobody loses their place.
     drawn = now;
     const [first] = [...agents].sort((a, b) => (a.state === "away") - (b.state === "away")),
       waits = pairingUntil > Date.now();
-    pairs.textContent = agents.length ? "Pair another" : "Pair an agent";
+    pairs.textContent = agents.length ? "Pair another" : others ? "Use one here" : "Pair an agent";
     line.show(
-      waits ? [dot("away"), "Waiting for the agent to pair…"] : first ? [dot(first.state), first.name, make("span", { class: "faint" }, agents.length > 1 ? ` and ${agents.length - 1} more` : `, ${doingNow(first)}`)] : [make("span", { class: "faint" }, "No agent is paired yet")],
+      waits ? [dot("away"), "Waiting for the agent to pair…"] : first ? [dot(first.state), first.name, make("span", { class: "faint" }, agents.length > 1 ? ` and ${agents.length - 1} more` : `, ${doingNow(first)}`)] : [make("span", { class: "faint" }, others ? `You have ${others === 1 ? "an agent" : `${others} agents`}, but not here yet` : "No agent is paired yet")],
       agents.length
         ? agents.map((agent) =>
             make(
@@ -104,14 +105,14 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
   }
   const look = keepLooking(
     async () => {
-      ({ agents, requests } = await call());
+      ({ agents, others, requests } = await call());
       const added = known && agents.filter(({ id }) => !known.has(id));
       known = new Set(agents.map(({ id }) => id));
       if (added?.length) {
         pairingUntil = 0;
         picks.value = "";
         localStorage[PICKED] = added[0].id;
-        say(`${added[0].name} is paired`);
+        say(`${added[0].name} can work here now`);
       }
       draw();
     },

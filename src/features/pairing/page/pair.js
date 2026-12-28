@@ -11,6 +11,52 @@ async function call(step, body) {
   if (!response.ok) throw new Error(answer.error);
   return answer;
 }
+/** What the agent does once it can: what someone asked for already, or wait for what they ask. */
+const start = (wish) => {
+  const wait = "wait for what I ask in the app's chat: call the tool wait_for_request, do what comes, end it with finish_request, and wait again, until I tell you to stop.";
+  if (wish) return `Then do this: ${wish}${more.has("wait") ? ` After that, ${wait}` : ""}`;
+  return `Then ${more.has("wait") ? wait : "ask me what I want to change."}`;
+};
+/** The agents that someone has already. One tap lets one change this app too, with the token that it has. */
+function offer(have, app) {
+  const home = app.id === "home",
+    what = home ? "the homepage" : `“${app.title}”`;
+  $("reach").textContent = have.every((one) => one.can) ? "" : `One that you let in here can change ${home ? "the homepage for everyone" : what}, and publish without asking you. It keeps what it can do now.`;
+  $("agents").replaceChildren(
+    ...have.map(({ id, name, can }) => {
+      const row = document.createElement("li"),
+        label = document.createElement("span");
+      label.textContent = name;
+      row.append(label);
+      if (can) return row.append(`Can change ${what} already`), row;
+      const use = document.createElement("button");
+      use.textContent = "Use this one";
+      use.setAttribute("aria-label", `Use ${name} for ${what}`);
+      use.addEventListener("click", async () => {
+        $("problem").textContent = "";
+        use.disabled = true;
+        try {
+          await call("also", { id, app: app.id });
+        } catch (error) {
+          use.disabled = false;
+          return void ($("problem").textContent = error.message);
+        }
+        $("have").hidden = $("why").hidden = true;
+        $("state").className = "paired";
+        $("state").textContent = `“${name}” can change ${what} now.`;
+        show(
+          "Tell it to start, by pasting this into it:",
+          `You can also change ${home ? "the homepage of my Selvedge site" : `my Selvedge app “${app.title}”`} now, with the token that you have from me. Its tools are at ${app.url}/_fabric/mcp${home ? ", with \"home\" as the app" : ""}, and you may send the token there. Read ${app.url}/_fabric first. ${start($("form").wish.value.trim())}`,
+          "",
+        );
+        $("close").hidden = !beside;
+      });
+      row.append(use);
+      return row;
+    }),
+  );
+  $("have").hidden = false;
+}
 const show = (next, text, note) => {
   $("form").hidden = true;
   $("next").textContent = next;
@@ -86,7 +132,7 @@ function wait(made, left, app, name) {
 }
 
 try {
-  const { user, agent, app, one, left } = (await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`)) ?? {};
+  const { user, agent, app, one, left, have } = (await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`)) ?? {};
   if (!user) await new Promise(() => {}); // On the way to signing in.
   const mine = Boolean(app?.title);
   $("why").textContent = agent
@@ -108,6 +154,7 @@ try {
   $("wish").hidden = Boolean(agent);
   $("form").wish.value = more.get("wish") ?? "";
   $("form").hidden = false;
+  if (mine && have.length) offer(have, app);
   if (agent) countDown("This request", left, "This request has run out. Ask your agent for a new link.");
 
   $("form").addEventListener("submit", async (event) => {
@@ -116,6 +163,7 @@ try {
     $("go").disabled = true;
     const only = $("form").reach.value === "app" ? app.id : null,
       wish = $("form").wish.value.trim();
+    $("have").hidden = true;
     try {
       if (agent) {
         const { code, left } = await call("approve", { id, app: only });
@@ -125,7 +173,7 @@ try {
         const { id: made, code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
-          `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : more.has("wait") ? "" : "Then ask me what I want to change."}${more.has("wait") ? `${wish ? " After that, wait" : "Then wait"} for what I ask in the app's chat: call the tool wait_for_request, do what comes, end it with finish_request, and wait again, until I tell you to stop.` : ""}`,
+          `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${start(wish)}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
         wait(made, left, only && app);

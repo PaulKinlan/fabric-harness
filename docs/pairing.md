@@ -16,6 +16,8 @@ Written on 28 December 2026. Paul approved the design that day. Not built yet. P
 
 **Pairing, started by the agent.** The agent reads `/_fabric`, asks to pair, and gives you a link. You sign in with your passkey, and the page shows the agent's name and what it will be able to do. You choose **this app** or **all my apps**, and press Approve. The page gives you a code to pass back to the agent. The code is there so that a stranger who sends you a link can't get in with your click alone.
 
+**An agent that you have paired already.** The page lists your agents, and "Use this one" lets one into this app too, or into the homepage. It keeps its token. Paul asked on 28 December 2026 why an earlier agent wasn't used.
+
 **Afterwards.** The app's history shows which agent made each change, and Undo works on it as on any other. The dashboard lists your agents, with when each was last used, and Disconnect.
 
 **Messages and suggestions.** The app's menu shows how many are waiting, and opens `/_fabric/inbox`. There you answer a message, or read what a suggestion changes and then accept it, decline it, or try it.

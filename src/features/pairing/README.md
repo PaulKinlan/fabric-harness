@@ -18,6 +18,7 @@ It needs no settings.
 
 **Rules to keep**
 
+- An agent that is paired with all of someone's apps doesn't get the homepage, because that isn't theirs alone. They can let it in on `/_fabric/pair`, as they can let one for a single app into another (`paired_also`). `reaches()` in `where.js` decides, so use it for every check.
 - A token never works for an address that a signed-in person uses, so an agent can't pair another one or stay after Disconnect.
 - Pairing starts on the main site and not in an app, because an app's own code could otherwise pair an agent in its owner's name. On a site with one app, both share an address, so there the app's code can do that. The owner sees every pairing in `GET /_fabric/agents`.
 - A paired agent doesn't use the working copy. There is one, and the built-in agent has it.

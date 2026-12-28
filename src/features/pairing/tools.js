@@ -2,7 +2,7 @@
 import { Refused, unwrap } from "../../core/core.js";
 import { ADMINS } from "../../core/shared/home.js";
 import { ID, json, Visit } from "../../core/visit.js";
-import { addressOf, HOMEPAGE } from "./where.js";
+import { addressOf, HOMEPAGE, reaches, siteOf } from "./where.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const text = { type: "string" };
@@ -94,9 +94,11 @@ const ACCOUNT_TOOLS = {
     inputSchema: object(),
     annotations: reads,
     async run({ visit, me, paired }) {
-      if (paired.app === HOMEPAGE) return [{ app: HOMEPAGE, title: "The homepage", url: `${visit.home}/` }];
       const apps = await visit.accounts.appsOf(me.id);
-      return apps.filter(({ id }) => !paired.app || paired.app === id).map(({ id, title }) => ({ app: id, title, url: `${visit.appAt(id)}/` }));
+      return [
+        ...(reaches(paired, HOMEPAGE) ? [{ app: HOMEPAGE, title: "The homepage", url: `${visit.home}/` }] : []),
+        ...apps.filter(({ id }) => reaches(paired, id)).map(({ id, title }) => ({ app: id, title, url: `${visit.appAt(id)}/` })),
+      ];
     },
   },
   make_app: {
@@ -117,8 +119,9 @@ const ACCOUNT_TOOLS = {
 };
 const withApp = (tool) => ({ ...tool, inputSchema: object({ app: { type: "string", description: "The app's id, from list_apps" }, ...tool.inputSchema.properties }, ["app", ...tool.inputSchema.required]) });
 /** The homepage, for an agent that an admin paired with it. One that is paired with all of someone's apps doesn't get it. */
-async function homepageFor({ homepage, home }, { app, admin, person }) {
-  if (app !== HOMEPAGE) throw new Refused(403, "Changing the homepage needs a pairing with the homepage. An admin starts that in its menu");
+async function homepageFor({ homepage, home }, paired) {
+  const { admin, person } = paired;
+  if (!reaches(paired, HOMEPAGE)) throw new Refused(403, "Changing the homepage needs a pairing with the homepage. An admin starts that in its menu");
   if (!admin) throw new Refused(403, `${person.name} isn't an admin any more, so you can't change the homepage`);
   unwrap(await homepage.state(ADMINS)); // This takes in the last deploy first.
   return { app: homepage, address: home, me: { id: ADMINS, name: person.name } };
@@ -144,7 +147,7 @@ export async function mcp(visit, paired) {
           protocolVersion: VERSIONS.includes(message.params?.protocolVersion) ? message.params.protocolVersion : VERSIONS[1],
           capabilities: { tools: {} },
           serverInfo: { name: "selvedge", version: "0.1.0" },
-          instructions: `You are here as ${paired.agent}, for ${me.name}, and ${paired.app === HOMEPAGE ? "can change app/ of this site's homepage, for everyone who opens it" : `can do what the owner of ${paired.app ? "this app" : "their apps"} can`}. What you publish is live at once. Every step can be undone. ${visit.url.origin}/_fabric says more.`,
+          instructions: `You are here as ${paired.agent}, for ${me.name}, and ${paired.app === HOMEPAGE ? "can change app/ of this site's homepage, for everyone who opens it" : `can do what the owner of ${paired.app ? "this app" : "their apps"} can`}. What you publish is live at once. Every step can be undone.${paired.also.length ? ` Your person let you into more since: list_apps at ${siteOf(visit)}/_fabric/mcp has all of it.` : ""} ${visit.url.origin}/_fabric says more.`,
         },
       });
     case "ping":
@@ -164,7 +167,7 @@ export async function mcp(visit, paired) {
     if (!Object.hasOwn(ACCOUNT_TOOLS, name) && !tools[name].anywhere) {
       const id = visit.id ?? String(given?.app ?? paired.app ?? "");
       if (!visit.id && id !== HOMEPAGE && !ID.test(id)) throw new Refused(404, "There is no app with that id");
-      if (paired.app && paired.app !== id) throw new Refused(403, "You are paired with another app");
+      if (id !== HOMEPAGE && !reaches(paired, id)) throw new Refused(403, "You are paired with another app");
       Object.assign(about, id === HOMEPAGE && !visit.id ? await homepageFor(visit, paired) : { app: visit.env.APPS.getByName(id), address: addressOf(visit, id) });
     }
     return said((await tools[name].run(about, given ?? {})) ?? "Done");
