@@ -7,7 +7,7 @@ There are two versions of the agent, on the same base, to find out which is the 
 - **DeepSeek:** plugins on [Cordis](https://github.com/cordiverse/cordis), the framework under DeepSeek Harness, with our own loop.
 - **pi:** [pi-agent-core](https://www.npmjs.com/package/@earendil-works/pi-agent-core), with its loop.
 
-It works on your own computer. It isn't deployed anywhere, and hasn't been tried with a real model yet.
+It runs at https://fabric.codes, and on your own computer.
 
 ## Try it
 
@@ -33,8 +33,8 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 
 ## The live site
 
-It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Cloudflare builds a push to `main` with `npm run build` and `npx wrangler deploy --env live`. It needs:
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothing deploys it by itself. To deploy: `npm run build && npx wrangler deploy --env live`. It needs:
 
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
-- An AI Gateway called `selvedge` with a spending limit, for people who start on the site's own account. To turn that off, set `SITE_MODEL` to `off`.
+- An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at `SITE_DOLLARS` a day. To turn it off, set `SITE_MODEL` to `off`.

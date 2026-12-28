@@ -95,11 +95,27 @@ Then the same five requests go to both, with the same model, and we write down: 
 
 Both versions are built, and run on one computer. These pass with a scripted model, in a real browser: 1 to 5 of "Ready when" for both agents, a broken agent being replaced by the built-in one, and the connection to a local copy of the router. Of 6, tests cover the network and the owner's cookie. That a new plugin works in the same request is tested for the DeepSeek version.
 
-Not done: anything with a real model, the comparison, and a deployment.
+It is live at https://fabric.codes since that day. On the live site, these passed for both agents: making an app with a real model, saving it with a passkey, copying it as someone else, cloning and pushing with git, and `/_fabric/edit`. A connection to someone's own account on the live site isn't tested, nor is a real phone.
+
+## The comparison
+
+The same five requests to each agent, three times, on the live site with DeepSeek V4.1 Flash: make a packing list, group it by person, add three things, change your own chat, and add a button that asks the model.
+
+| | DeepSeek version (Cordis) | pi version |
+| --- | --- | --- |
+| Requests that ended with a working app | 15 of 15 | 15 of 15 |
+| Time for all five | 190, 125 and 124 seconds | 157, 148 and 119 seconds |
+| Cost for all five | $0.076, $0.054 and $0.046 | $0.076, $0.058 and $0.040 |
+| Code of ours in the agent, besides what both share | 236 lines | 177 lines |
+| Library that the browser loads | 37 KB | 77 KB |
+
+"Working" means that the agent finished and the page showed what was asked. In the first two rounds, each agent once put the last button in its chat and not on the page. The instructions now say what "the app" means, and in the third round both put it on the page. Three rounds are too few to call a winner on time or cost.
+
+The AI Gateway's spending limit didn't stop questions within a few minutes of being lowered, so the Worker counts the dollars itself. That limit was seen to work on the live site.
 
 ## Checked first
 
-Run on 28 December 2026 against local copies of Artifacts and the router, with a scripted model. Not yet with a real model, or deployed.
+Run on 28 December 2026 against local copies of Artifacts and the router, with a scripted model, before it was live.
 
 - A Worker can commit and push to Artifacts. A push from outside goes through our own address for git, so the server knows about it at once and needs no event subscription.
 - Cordis runs in a browser page, and loads and unloads a plugin that arrives as text.
