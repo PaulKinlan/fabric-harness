@@ -10,7 +10,7 @@ const storeOf = (far) => ({ get: (key) => far.get(key), put: (key, value) => far
 export class Run extends WorkerEntrypoint {
   async fetchApp({ url, method, headers, body }, user, store, mine) {
     const request = new Request(url, { method, headers, body: method === "GET" || method === "HEAD" ? undefined : body });
-    const answer = await app.fetch(request, { store: storeOf(store), mine: storeOf(mine), user });
+    const answer = await app.fetch(request, { store: storeOf(store), mine: mine && storeOf(mine), user });
     if (!(answer instanceof Response)) throw new Error("fetch() in app/index.js has to return a Response");
     return { status: answer.status, headers: [...answer.headers], body: await answer.arrayBuffer() };
   }
@@ -61,7 +61,7 @@ export async function load(env, files) {
 
 export async function runApp(env, files, log, asked, user, by) {
   const app = await load(env, files);
-  const answer = await within(10_000, app.fetchApp(asked, user, new Store(log, "", by), new Store(log, user ? `user:${user.id}` : "guest", by)), "The app took too long");
+  const answer = await within(10_000, app.fetchApp(asked, user, new Store(log, "", by), user ? new Store(log, `user:${user.id}`, by) : null), "The app took too long");
   if (answer.body.byteLength > 5_000_000) throw new Error("The app's answer is too large");
   return answer;
 }

@@ -1,0 +1,205 @@
+/* A selvedge is the edge that a loom leaves on a cloth, with the maker's threads in it. Here it is the one part an app can't change. */
+:host {
+  all: initial;
+  color-scheme: light dark;
+  font: 16px/1.45 "Avenir Next", Seravek, "Segoe UI", Roboto, system-ui, sans-serif;
+  --panel: light-dark(#fff, #1b2438);
+  --cloth: light-dark(#eef1f6, #131a2b);
+  --ink: light-dark(#1a2340, #e6eaf4);
+  --faint: light-dark(#56607c, #a3aec8);
+  --line: light-dark(#d3d9e6, #303c58);
+  --indigo: light-dark(#2f3f9e, #a9b8ff);
+  --on-indigo: light-dark(#fff, #131a2b);
+  --madder: light-dark(#a8263a, #ff9da8);
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+}
+#tab {
+  position: fixed;
+  z-index: 2147483646;
+  left: 0;
+  bottom: 28px;
+  width: 24px;
+  height: 60px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+#tab::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  border-radius: 0 5px 5px 0;
+  background: linear-gradient(#2f3f9e 0 50%, #e9b93a 50% 70%, #a8263a 70%);
+  box-shadow: 0 0 0 1.5px light-dark(#fff, #0008);
+  transition: width 0.12s;
+}
+#tab:hover::before,
+#tab:focus-visible::before {
+  width: 16px;
+}
+#menu {
+  inset: auto auto 28px 28px;
+  width: min(330px, calc(100vw - 44px));
+  max-height: calc(100dvh - 56px);
+  overflow: auto;
+}
+#menu,
+dialog {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 10px 36px #0a102433;
+}
+dialog {
+  margin: auto;
+  width: min(420px, calc(100vw - 32px));
+}
+dialog::backdrop {
+  background: #131a2b80;
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+h3 {
+  margin: 18px 0 4px;
+  font-size: 15px;
+}
+p {
+  margin: 0 0 12px;
+}
+.faint {
+  color: var(--faint);
+  font-size: 14px;
+}
+.note {
+  margin: 14px 0 0;
+}
+.warn {
+  color: var(--madder);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.row button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+}
+.row .primary {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--on-indigo);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+li span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+li.undone span {
+  text-decoration: line-through;
+  color: var(--faint);
+}
+li button,
+.link {
+  flex: none;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.links {
+  display: grid;
+  justify-items: start;
+  margin-top: 12px;
+}
+a {
+  color: var(--indigo);
+}
+code {
+  display: block;
+  margin: 6px 0 12px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--cloth);
+  font: 13px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#status {
+  position: fixed;
+  z-index: 2147483647;
+  left: 50%;
+  top: 16px;
+  max-width: min(520px, calc(100vw - 40px));
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: #1a2340;
+  color: #fff;
+  translate: -50%;
+}
+#status:empty {
+  display: none;
+}
+/* The chat takes the bottom of a small screen. */
+@media (max-width: 640px) {
+  #tab {
+    top: 72px;
+    bottom: auto;
+  }
+  #menu {
+    inset: 20px auto auto 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tab::before {
+    transition: none;
+  }
+}

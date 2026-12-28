@@ -42,7 +42,7 @@ async function enter(made) {
   return { app, cookie, api, change, page: async (path = "/") => (await ask(app + path, { cookie })).text };
 }
 const start = async (files) => {
-  const app = await enter((await ask(`${at.site}/api/new`, { body: { harness: "cordis" } })).json);
+  const app = await enter((await ask(`${at.site}/api/start`, { body: { harness: "cordis" } })).json);
   if (files) await app.change("Make notes", files);
   return app;
 };
@@ -57,7 +57,7 @@ test("a new app is a blank page with the agent's script, at its own address", as
   assert.equal((await ask(`${app.app}/_fabric/api/state`)).json.owner, false);
 });
 test("a ticket works once", async () => {
-  const made = (await ask(`${at.site}/api/new`, { body: { harness: "pi" } })).json;
+  const made = (await ask(`${at.site}/api/start`, { body: { harness: "pi" } })).json;
   assert.equal((await ask(made.enter)).status, 302);
   assert.equal((await ask(made.enter)).status, 400);
 });
@@ -105,6 +105,21 @@ test("undo takes back one request's code and data, and leaves what someone chang
   assert.match(await app.page(), /<h1>Notes<\/h1><p>note:a=first,note:b=visitor/);
   await app.api("undo", { step: step.n });
   assert.match(await app.page(), /<h1>Tidy<\/h1><p>note:a=agent,note:b=visitor/);
+});
+test("a change to lines that changed in the meantime is refused, and one to other lines goes in", async () => {
+  const app = await start({ "app/index.js": NOTES, "notes.txt": "one\ntwo\nthree\nfour" });
+  await app.change("Change the first line", { "notes.txt": "ONE\ntwo\nthree\nfour" });
+  const { n } = (await app.api("history"))[0];
+  await app.api("begin", { message: "Change the last line" });
+  await app.api("undo", { step: n }); // Someone else changes the app while the agent works.
+  await app.api("edit", { path: "notes.txt", text: "ONE\ntwo\nthree\nFOUR" });
+  await app.api("finish", {});
+  assert.equal((await app.api("files"))["notes.txt"], "one\ntwo\nthree\nFOUR");
+  await app.api("begin", { message: "Change the first line too" });
+  await app.api("undo", { step: n });
+  await app.api("edit", { path: "notes.txt", text: "1\ntwo\nthree\nFOUR" });
+  assert.match((await app.api("finish", {}, 409)).error, /same lines in notes\.txt/);
+  assert.equal((await app.api("files"))["notes.txt"], "ONE\ntwo\nthree\nFOUR");
 });
 test("a request that only changed data can be undone", async () => {
   const app = await start({ "app/index.js": NOTES });

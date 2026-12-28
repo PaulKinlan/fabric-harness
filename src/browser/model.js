@@ -1,10 +1,13 @@
-// The connection to a model. The person's own account goes through the router, which keeps the key. The site's own goes through /api/model.
+// The connection to a model. The person's own account goes through the router, which keeps the key. The site's own goes through /_fabric/api/model.
 // The agent gets one allowance, and each app that asks gets another, smaller one, after a yes.
 const AGENT = { requests: 300, budget: 3 },
   APP = { requests: 20, budget: 0.25 };
+// The router refuses more than this, and gives 600 when nothing is said. Leave it out once
+// https://github.com/PaulKinlan/port-authority/pull/39 is live.
+const ANSWER = 4000;
 
 export function makeModel({ router, siteModel, dialog, changed }) {
-  let kind = localStorage.model === "site" && siteModel ? "site" : localStorage.model === "own" ? "own" : null,
+  let kind = localStorage.selvedgeModel === "site" && siteModel ? "site" : localStorage.selvedgeModel === "own" ? "own" : null,
     ai = null,
     connecting = null;
   const lent = { agent: null, app: null };
@@ -22,23 +25,28 @@ export function makeModel({ router, siteModel, dialog, changed }) {
     }));
 
   const ready = () => kind === "site" || (kind === "own" && Boolean(ai?.ready));
-  const name = () => (kind === "site" ? "The site's model" : ready() ? [ai.model?.name ?? ai.model?.model ?? ai.model?.id ?? "Your account"].join("") : null);
+  const name = () => {
+    if (kind === "site") return "The site's model";
+    if (!ready()) return null;
+    const { model } = ai;
+    return String((typeof model === "string" ? model : (model?.name ?? model?.id ?? model?.model)) ?? "Your account");
+  };
 
   // The router opens a window, and a browser only allows that during a click. So this waits for one.
   async function choose() {
     const own = connect().catch(() => null); // Asked for early, so that the click can open the window at once.
     const picked = await dialog({
       title: "Connect a model",
-      text: "The agent needs a model to think with. Your key stays with the router, and this site never sees it.",
+      text: "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
       buttons: [
         { label: "Use my own account", value: "own", primary: true, act: async () => (await own) && ai.choose() },
         ...(siteModel ? [{ label: "Start on this site's account", value: "site", act: () => true }] : []),
       ],
-      note: siteModel ? "The site's account has a small limit for each day." : `Your account needs a provider such as OpenRouter. The agent can spend up to $${AGENT.budget} before it asks again.`,
+      note: siteModel ? "The site's account has a small limit for each day." : `Your account needs a provider, such as DeepSeek or OpenRouter. The agent can spend up to $${AGENT.budget} before it asks again.`,
     });
     if (!picked) return ready();
     kind = picked;
-    localStorage.model = kind;
+    localStorage.selvedgeModel = kind;
     lent.agent = lent.app = null;
     changed();
     return ready();
@@ -84,7 +92,7 @@ export function makeModel({ router, siteModel, dialog, changed }) {
       ...(who === "agent" && body.tools?.length && { tools: body.tools, tool_choice: "auto" }),
       stream: true,
       stream_options: { include_usage: true },
-      max_completion_tokens: 4000,
+      ...(kind === "own" && { max_completion_tokens: ANSWER }),
     };
     if (!allowance.port) return askSite(question, { part, signal });
     try {
@@ -96,7 +104,7 @@ export function makeModel({ router, siteModel, dialog, changed }) {
     }
   }
   async function askSite(question, { part, signal }) {
-    const response = await fetch("/api/model", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question), signal });
+    const response = await fetch("/_fabric/api/model", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question), signal });
     if (!response.ok) {
       const { error } = await response.json().catch(() => ({}));
       throw new Error(error ?? `The model answered ${response.status}`);

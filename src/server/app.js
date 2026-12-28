@@ -8,6 +8,7 @@ import { outcome, random, Refused, sha256, within } from "./core.js";
 import { createRepo, passGit, withDraft, withRepo } from "./git.js";
 import { load, runApp, Store, whyNot } from "./run.js";
 
+export const UNNAMED = "A new app";
 const KEEP = 20_000, // Entries in the log.
   WEEK = 7 * 86_400_000,
   MONTH = 30 * 86_400_000,
@@ -326,6 +327,8 @@ export class App extends DurableObject {
       this.check(files);
       try {
         const done = await this.inTurn(() => this.commit(who, { base, files, message, turn: id }));
+        const about = this.need();
+        if (about.title === UNNAMED && !done.same) this.write("about", { ...about, title: message.slice(0, 60) });
         return { head: done.head, live: done.live, problem: done.problem, same: Boolean(done.same) };
       } finally {
         // Also when it is refused: the agent then starts from the newest version.

@@ -4,6 +4,7 @@
 import cordisFiles from "../../dist/templates/cordis.json";
 import piFiles from "../../dist/templates/pi.json";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
+import { UNNAMED } from "./app.js";
 import { about } from "./fabric.js";
 import { askSiteModel, siteModel } from "./model.js";
 export { Accounts, Meter } from "./accounts.js";
@@ -31,7 +32,7 @@ const ownPolicy = (env) =>
   `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 // An app's pages. They load only from the app itself. The router is there for the agent, and brings its own hidden frame.
 const appPolicy = (env) =>
-  `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; webrtc 'block'`;
+  `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'`;
 
 export default {
   async fetch(request, env) {
@@ -100,10 +101,10 @@ async function home(request, env, url) {
   }
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
-  if (step === "new") {
+  if (step === "start") {
     const { harness } = await readJson(request, 1000);
     if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
-    return json(await makeApp(request, env, url, { harness, title: "A new app", files: templates[harness] }));
+    return json(await makeApp(request, env, url, { harness, title: UNNAMED, files: templates[harness] }));
   }
   if (step === "sign-out") {
     await accounts.signOut(secret);
@@ -148,7 +149,9 @@ async function askedOf(request, url) {
 
 const OWN_HEADERS =
   /^(set-cookie|clear-site-data|service-worker-allowed|strict-transport-security|content-security-policy.*|access-control-.*|link|refresh|report-to|reporting-endpoints|nel|document-policy.*|.*-authenticate|alt-svc|content-length|content-encoding|transfer-encoding)$/;
-// The app's answer. A page gets the policy, and one script at its end, which brings the agent.
+// The agent's script takes a moment to come. Until then, what the app asks of `selvedge` waits for it.
+const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js"></script>`;
+// The app's answer. A page gets the policy, and at its end the script that brings the agent.
 function shown(body, { status, headers }, env) {
   const kept = new Headers(headers.filter(([name]) => !OWN_HEADERS.test(name.toLowerCase())));
   kept.set("content-security-policy", appPolicy(env));
@@ -157,7 +160,7 @@ function shown(body, { status, headers }, env) {
   const response = new Response([101, 204, 205, 304].includes(status) ? null : body, { status: status === 101 ? 500 : status, headers: kept });
   if (!/^text\/html/i.test(kept.get("content-type") ?? "")) return response;
   return new HTMLRewriter()
-    .onDocument({ end: (end) => void end.append('<script type="module" src="/_fabric/agent.js"></script>', { html: true }) })
+    .onDocument({ end: (end) => void end.append(TAIL, { html: true }) })
     .transform(response);
 }
 

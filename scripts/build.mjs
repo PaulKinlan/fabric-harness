@@ -19,18 +19,21 @@ const fabric = `${root}dist/public/_fabric`;
 const common = await read("templates/common");
 for (const name of ["cordis", "pi"]) {
   const files = { ...common, ...(await read(`templates/${name}`)) };
+  const agent = Object.entries(files).filter(([path]) => path.startsWith("agent/"));
+  await mkdir(`${fabric}/built-in/${name}/agent`, { recursive: true });
+  await writeFile(`${fabric}/built-in/${name}/agent/files.json`, JSON.stringify(Object.fromEntries(agent)));
   await writeFile(`${root}dist/templates/${name}.json`, JSON.stringify(files));
-  for (const [path, text] of Object.entries(files))
-    if (path.startsWith("agent/")) {
-      const to = `${fabric}/built-in/${name}/${path}`;
-      await mkdir(to.slice(0, to.lastIndexOf("/")), { recursive: true });
-      await writeFile(to, text);
-    }
+  for (const [path, text] of agent) {
+    const to = `${fabric}/built-in/${name}/${path}`;
+    await mkdir(to.slice(0, to.lastIndexOf("/")), { recursive: true });
+    await writeFile(to, text);
+  }
 }
 await cp(`${root}src/page`, `${root}dist/public`, { recursive: true });
+for (const name of ["own.css", "edit.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
 await Promise.all([
-  build({ ...options, entryPoints: [`${root}src/browser/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"] }),
+  build({ ...options, entryPoints: [`${root}src/browser/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   build({ ...options, stdin: { contents: 'export * from "cordis";', resolveDir: root }, outfile: `${fabric}/lib/cordis.js` }),
   build({
     ...options,

@@ -27,12 +27,12 @@ There is no iframe around the app. The server runs the app's code and sends its 
 | The app | Yes, all of it | Its pages, its chat, its agent and its tools are files in its repository |
 | The agent's script | Its contents, yes. Whether it is there, no | The server adds one script to each page the owner opens. It loads after the app, and draws the agent on top in a shadow root, which the app's styles don't reach |
 | `/_fabric/` on every app | No | The server's own pages. `/_fabric/edit` opens the app's files with the built-in agent, so there is always a way back. `/_fabric` tells people and outside agents how to read, fork and change the app |
-| The server | No | Runs apps with no network, keeps their data and the undo log |
+| The server | No | Runs apps with no network, keeps their data and the undo log. It is written new, and not a copy of the starter kit's kernel, which holds one app. The app's shape is the same: `fetch`, `share`, `seed`, `store` and `mine`. The kit's `tell`, pull requests and pairing aren't there |
 | The app's repository | Through commits | A repository in [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/), and the real copy of the app's code |
 
 **Each app has an address of its own**, such as `packing.example.com`. A browser keeps addresses apart, so an app can't reach another app, or the site where you sign in. Locally that is `packing.localhost:8787`. Going live needs a domain with a wildcard, because `workers.dev` has no addresses under a Worker's own.
 
-**What we give up.** The agent shares a page with the app's code, so that code could use the model connection up to its cap, or change that one app. It never gets the key, which stays with the router. Paul chose this over an agent that is only at `/_fabric/edit`.
+**What we give up.** The agent shares a page with the app's code, so that code could use the model connection up to its cap, or change that one app. It could also send what it shows to another site, by sending the browser there. It never gets the key, which stays with the router. Paul chose this over an agent that is only at `/_fabric/edit`.
 
 ## Approaches considered
 
@@ -59,7 +59,7 @@ Code undo comes from git. Data undo comes from a log on the server, which the ap
 - A record that someone else has changed since is left as it is, and Undo says so.
 - Going back to old code never removes newer data by itself.
 
-In the DeepSeek version, Cordis events let plugins watch, stop or react to a write or an undo. In the pi version we add the same events ourselves, and note how much work that was.
+In the DeepSeek version, Cordis events let the agent's plugins stop a tool, and hear about a file or a record that the agent changed. They don't hear what visitors do in the app, because that happens on the server. pi has one function that can stop a tool.
 
 ## Models and money
 
@@ -90,6 +90,12 @@ For each version, with a real model:
 6. A test app that tries to read the key, reach another app or change the log fails.
 
 Then the same five requests go to both, with the same model, and we write down: whether each worked, time, cost, the size of the agent, how often a rewrite broke the harness, and how much code we had to write.
+
+## State on 28 December 2026
+
+Both versions are built, and run on one computer. These pass with a scripted model, in a real browser: 1 to 5 of "Ready when" for both agents, a broken agent being replaced by the built-in one, and the connection to a local copy of the router. Of 6, tests cover the network and the owner's cookie. That a new plugin works in the same request is tested for the DeepSeek version.
+
+Not done: anything with a real model, the comparison, and a deployment.
 
 ## Checked first
 

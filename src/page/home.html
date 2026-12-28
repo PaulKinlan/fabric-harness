@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/own.css" />
+    <title>Selvedge</title>
+    <script type="module" src="/home.js"></script>
+  </head>
+  <body class="blank">
+    <form id="start">
+      <label for="wish">What should this page be?</label>
+      <textarea id="wish" name="wish" rows="2" placeholder="A packing list I can share with friends" required autofocus></textarea>
+      <div class="under">
+        <fieldset>
+          <legend>Agent</legend>
+          <label><input type="radio" name="harness" value="cordis" checked /> DeepSeek</label>
+          <label><input type="radio" name="harness" value="pi" /> pi</label>
+        </fieldset>
+        <button>Make it</button>
+      </div>
+      <p id="problem" role="alert"></p>
+    </form>
+    <nav id="yours" hidden></nav>
+    <noscript>Selvedge needs JavaScript.</noscript>
+  </body>
+</html>

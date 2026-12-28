@@ -10,8 +10,9 @@
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
   // Runs the apps' code, with no network. Needs the Workers Paid plan when deployed.
   "worker_loaders": [{ "binding": "LOADER" }],
-  // The site's own model. SITE_MODEL below is the switch. Give the gateway a spending limit in the dashboard before turning it on.
-  "ai": { "binding": "AI" },
+  // The site's own model. To offer it, put this back, set SITE_MODEL below to "on", and give the gateway a spending limit in the dashboard.
+  // `wrangler dev` then needs a Cloudflare sign-in, and what it asks the model costs money.
+  // "ai": { "binding": "AI" },
   "durable_objects": {
     "bindings": [
       { "name": "APPS", "class_name": "App" },
