@@ -8,5 +8,5 @@ You don't need an account or a token for these. They follow the [Fabric protocol
 
   The answer has \`statusUrl\`, where you can read the decision later. \`GET ${site}/_fabric/pull-requests\` lists what was accepted.
 
-Both addresses are private, so keep them to yourself. The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
+The conversation and `statusUrl` are private addresses, so keep them to yourself. A suggestion becomes public when it is accepted. The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
 `;
