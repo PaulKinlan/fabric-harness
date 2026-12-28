@@ -1,0 +1,40 @@
+// The answer of an app's own code, as a browser gets it.
+import { readBytes } from "./core.js";
+
+/** `user` is who asks, as the app is told. A page gets the `policy`, and the `tail` at its end. */
+export async function serve({ request, url }, app, user, { isOwner, policy, tail }) {
+  const got = await app.run(await askedOf(request, url), user);
+  if (got.error) {
+    const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>This app failed</title><h1>This app failed</h1><p>${escape((await isOwner()) ? got.error : "Its owner can put this right.")}</p>`;
+    return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, { policy, tail });
+  }
+  return shown(got.ok.body, got.ok, { policy, tail });
+}
+const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+
+async function askedOf(request, url) {
+  const headers = [...request.headers].filter(([name]) => !/^(cookie|authorization|cf-.*|x-forwarded-.*|x-real-ip)$/.test(name));
+  return { url: url.href, method: request.method, headers, body: /^(GET|HEAD)$/.test(request.method) ? null : (await readBytes(request, 5_000_000)).buffer };
+}
+
+// An app's pages. They load only from the app itself. The router is there for the agent, and brings its own hidden frame.
+export const appPolicy = (env) =>
+  `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'`;
+
+const OWN_HEADERS =
+  /^(set-cookie|clear-site-data|service-worker-allowed|strict-transport-security|content-security-policy.*|access-control-.*|link|refresh|report-to|reporting-endpoints|nel|document-policy.*|.*-authenticate|alt-svc|content-length|content-encoding|transfer-encoding)$/;
+// The agent's script takes a moment to come. Until then, what the app asks of `selvedge` waits for it.
+export const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js"></script>`;
+// The app's answer. A page gets the policy, and at its end the script that brings the agent.
+function shown(body, { status, headers }, { policy, tail }) {
+  const kept = new Headers(headers.filter(([name]) => !OWN_HEADERS.test(name.toLowerCase())));
+  kept.set("content-security-policy", policy);
+  kept.set("x-content-type-options", "nosniff");
+  kept.set("referrer-policy", "same-origin");
+  const response = new Response([101, 204, 205, 304].includes(status) ? null : body, { status: status === 101 ? 500 : status, headers: kept });
+  if (!/^text\/html/i.test(kept.get("content-type") ?? "")) return response;
+  response.headers.append("cache-control", "no-transform"); // As in Visit.page().
+  return new HTMLRewriter()
+    .onDocument({ end: (end) => void end.append(tail, { html: true }) })
+    .transform(response);
+}

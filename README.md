@@ -24,16 +24,17 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/server/` | The Worker, and one Durable Object for each app |
-| `src/browser/` | The script that the server adds to an app's pages: the tab at the edge, the model connection, and the start of the agent |
-| `src/page/` | Signing in, `/admin`, and `/_fabric/edit` |
-| `src/shared/` | Merging files, and the log behind Undo |
+| `src/core/` | The Worker, one Durable Object for each app, and the tab at the edge of an app's pages |
+| `src/features/` | Everything else that the server does, with a folder for each: its addresses, pages, tables and tests |
 | `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent. `home/` is the start page, which is an app that anyone can copy |
-| `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and [the design](docs/design.md) |
+| `tests/` | The core's tests, and what all tests use |
+| `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and the designs |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to add a feature.
 
 ## The live site
 
-It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothing deploys it by itself. To deploy: `npm run build && npx wrangler deploy --env live`. It needs:
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every push to `main` deploys it: Cloudflare builds the repository with `npm run build`, and then runs `npx wrangler deploy --env live`. It doesn't run the tests, so run them before a merge. The site needs:
 
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
@@ -42,11 +43,7 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothi
 
 The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
 
-### Admins
-
-https://fabric.codes/admin shows every account and app, and what the site's model costs by day, account and app. Admins choose the model, turn it off, set its limits, and make other accounts admins. The `SITE_` settings in `wrangler.jsonc` count only until an admin changes them.
-
-To become the first admin, make a code of at least 20 characters, for example with `openssl rand -hex 16`, and save it with `npx wrangler secret put ADMIN_CODE --env live`. Then sign in, open `/admin` and enter it. A code works once. If every admin loses their passkey, save a new one.
+[Admins](src/features/admin/README.md) have a page of their own, and can change [the homepage](src/features/homepage/README.md).
 
 ## On your own Cloudflare
 
