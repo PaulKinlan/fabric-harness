@@ -68,6 +68,12 @@ const own = (work) => async (visit) => {
   return unwrap(answer);
 };
 
+const asked = own(({ accounts, secret, url }) => accounts.pairAsking(secret, url.searchParams.get("agent"), url.searchParams.get("app")));
+async function asking(visit) {
+  const answer = await asked(visit);
+  return { ...answer, app: answer.app && { ...answer.app, url: addressOf(visit, answer.app.id) } };
+}
+
 const forAgents = {
   "POST /_fabric/agents/register": { outside: true, run: register },
   "POST /_fabric/agents/confirm": { outside: true, run: confirm },
@@ -78,7 +84,7 @@ const forPeople = {
   "GET /_fabric/pair": (visit) => visit.page("pairing/pair"),
   "GET /_fabric/agents": own(({ accounts, secret }) => accounts.pairedOf(secret)),
   "POST /_fabric/agents/revoke": own(({ accounts, secret }, { id }) => accounts.unpair(secret, String(id))),
-  "GET /_fabric/agents/asking": own(({ accounts, secret, url }) => accounts.pairAsking(secret, url.searchParams.get("agent"), url.searchParams.get("app"))),
+  "GET /_fabric/agents/asking": asking,
   "POST /_fabric/agents/approve": own(({ accounts, secret }, { id, app }) => accounts.pairApprove(secret, String(id), app ? String(app) : null)),
   "POST /_fabric/agents/code": own(({ accounts, secret }, { app }) => accounts.pairCode(secret, app ? String(app) : null)),
 };
