@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "selvedge",
+  "main": "src/server/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "dist/public", "binding": "ASSETS", "run_worker_first": true },
+  "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
+  // Runs the apps' code, with no network. Needs the Workers Paid plan when deployed.
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // The site's own model. SITE_MODEL below is the switch. Give the gateway a spending limit in the dashboard before turning it on.
+  "ai": { "binding": "AI" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "APPS", "class_name": "App" },
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "METER", "class_name": "Meter" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] }],
+  "vars": {
+    "HOME": "localhost", // The main site's host. Each app is at <id>.HOME, so a deployed site needs a domain with a wildcard.
+    "ROUTER": "https://llmchannel.dev",
+    "SITE_MODEL": "off", // "on" lets people start on the site's Cloudflare account.
+    "SITE_MODEL_ID": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+    "SITE_GATEWAY": "selvedge",
+    "SITE_MODEL_EACH": "60", // Questions to the model for each visitor in a day.
+    "SITE_MODEL_ALL": "1000", // And for everyone together.
+  },
+  "observability": { "enabled": true },
+}

@@ -1,0 +1,130 @@
+// An app's repository in Cloudflare Artifacts. The binding makes and reads repositories. A commit goes in through git itself, so this
+// clones into memory, commits there and pushes.
+import git from "isomorphic-git";
+import http from "isomorphic-git/http/web";
+import { changedPaths } from "../shared/merge.js";
+import { MemFS } from "./memfs.js";
+
+const DIR = "/app",
+  REF = "main",
+  AUTHOR = { name: "Selvedge", email: "agent@selvedge.invalid" };
+const password = (token) => token.split("?expires=")[0];
+
+export async function createRepo(env, name) {
+  try {
+    await env.ARTIFACTS.create(name, { setDefaultBranch: REF });
+  } catch (error) {
+    if (error.code !== "ALREADY_EXISTS") throw error;
+  }
+}
+
+/** Opens the repository `name` in memory. `use` gets { files, head, commit, push }. */
+export async function withRepo(env, name, use) {
+  const repo = await env.ARTIFACTS.get(name),
+    { remote } = await repo.info(),
+    token = await repo.createToken("write", 300);
+  const fs = new MemFS(),
+    base = { fs, dir: DIR },
+    net = { http, url: remote, onAuth: () => ({ username: "x", password: password(token.plaintext) }) };
+  try {
+    const empty = !(await repo.log({ limit: 1 })).length;
+    if (empty) {
+      await fs.promises.mkdir(DIR);
+      await git.init({ ...base, defaultBranch: REF });
+    } else await git.clone({ ...base, ...net, ref: REF, singleBranch: true, noTags: true });
+    return await use({
+      head: () => git.resolveRef({ ...base, ref: REF }).catch(() => null),
+      has: (oid) => git.readCommit({ ...base, oid }).then(() => true, () => false),
+      parentOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.parent[0] ?? null,
+      files: (oid) => readFiles(base, oid),
+      // Changes only the paths that differ, so a picture that someone pushed stays as it is.
+      async commit(before, after, message) {
+        for (const path of changedPaths(before, after)) {
+          if (after[path] === undefined) {
+            await fs.promises.unlink(`${DIR}/${path}`);
+            await git.remove({ ...base, filepath: path });
+            continue;
+          }
+          let folder = DIR;
+          for (const part of path.split("/").slice(0, -1)) {
+            folder += `/${part}`;
+            await fs.promises.mkdir(folder).catch((error) => {
+              if (error.code !== "EEXIST") throw error;
+            });
+          }
+          await fs.promises.writeFile(`${DIR}/${path}`, after[path]);
+          await git.add({ ...base, filepath: path });
+        }
+        return git.commit({ ...base, message, author: AUTHOR });
+      },
+      /** False when someone else pushed first. */
+      async push() {
+        try {
+          return (await git.push({ ...base, ...net, ref: REF })).ok;
+        } catch (error) {
+          if (error.code === "PushRejectedError" || error.code === "GitPushError") return false;
+          throw error;
+        }
+      },
+    });
+  } finally {
+    await repo.revokeToken(token.id ?? token.plaintext).catch(() => {});
+  }
+}
+
+/** The same questions for a draft, whose versions are rows in `sql`. */
+export async function withDraft(sql, use) {
+  const row = (oid) => sql.exec("SELECT * FROM drafts WHERE oid = ?", oid).toArray()[0];
+  const head = async () => sql.exec("SELECT oid FROM drafts ORDER BY n DESC LIMIT 1").toArray()[0]?.oid ?? null;
+  return use({
+    head,
+    has: async (oid) => Boolean(row(oid)),
+    parentOf: async (oid) => row(oid).parent,
+    files: async (oid) => JSON.parse(row(oid).files),
+    async commit(_before, after, message) {
+      const oid = `draft-${crypto.randomUUID()}`;
+      sql.exec("INSERT INTO drafts (oid, parent, files, message) VALUES (?, ?, ?, ?)", oid, await head(), JSON.stringify(after), message);
+      return oid;
+    },
+    push: async () => true,
+  });
+}
+
+// Text files only. What isn't text stays in the repository, and the app doesn't see it.
+async function readFiles(base, oid) {
+  const files = {},
+    decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  await git.walk({
+    ...base,
+    trees: [git.TREE({ ref: oid })],
+    async map(path, [entry]) {
+      if (path === "." || (await entry.type()) !== "blob") return;
+      try {
+        const text = decoder.decode(await entry.content());
+        if (!text.includes("\0")) files[path] = text;
+      } catch {
+        // Not text.
+      }
+    },
+  });
+  return files;
+}
+
+/** Passes a git client on to the repository, with a token that lasts for this one question. */
+export async function passGit(env, name, path, request) {
+  const url = new URL(request.url),
+    writes = path === "git-receive-pack" || url.searchParams.get("service") === "git-receive-pack";
+  const repo = await env.ARTIFACTS.get(name),
+    { remote } = await repo.info(),
+    token = await repo.createToken(writes ? "write" : "read", 300);
+  const headers = new Headers();
+  for (const name of ["accept", "content-type", "content-encoding", "git-protocol", "user-agent"])
+    if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+  headers.set("authorization", `Basic ${btoa(`x:${password(token.plaintext)}`)}`);
+  const response = await fetch(`${remote}/${path}${url.search}`, { method: request.method, headers, body: request.body });
+  // The whole answer, because a push is only done at its end.
+  const body = await response.arrayBuffer(),
+    out = new Headers({ "cache-control": "no-store" });
+  for (const name of ["content-type"]) if (response.headers.has(name)) out.set(name, response.headers.get(name));
+  return { pushed: path === "git-receive-pack" && response.ok, response: new Response(body, { status: response.status, headers: out }) };
+}

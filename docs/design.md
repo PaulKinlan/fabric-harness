@@ -1,6 +1,6 @@
 # Design: two versions of Selvedge
 
-Written on 28 December 2026, from Paul's answers in [open-questions.md](open-questions.md). Nothing is built. Points marked **(proposed)** are the author's choices, not yet confirmed.
+Written on 28 December 2026, from Paul's answers in [open-questions.md](open-questions.md). **Changed the same day:** Paul asked for no iframe, so the app is now an ordinary page. Points marked **(proposed)** are the author's choices, not yet confirmed.
 
 ## What we are making
 
@@ -16,18 +16,23 @@ We make it twice, with the same everything except the agent inside:
 
 **The aim** is to learn which one is the better base for an app that rewrites itself.
 
-**Not in this version:** DeepSeek's own loop packages or its whole harness, shell commands, real folders, and pairing with outside coding agents **(proposed)**.
+**Not in this version:** DeepSeek's own loop packages or its whole harness, shell commands and real folders.
 
 ## The parts
 
+There is no iframe around the app. The server runs the app's code and sends its pages, as the starter kit does.
+
 | Part | Can the app rewrite it? | What it does |
 | --- | --- | --- |
-| The app | Yes, all of it | Its pages, its chat, its agent and its tools are files in its repository. It runs in a sealed frame with no network |
-| The outer page | No | Holds the model connection, passes on data, and shows the small button: Undo, Bring back the chat, Share |
-| The server | No | A copy of the [starter kit](https://github.com/PaulKinlan/fabric-starter-kit)'s kernel, changed to hold many apps. It runs apps, keeps their data and serves the Fabric protocol |
+| The app | Yes, all of it | Its pages, its chat, its agent and its tools are files in its repository |
+| The agent's script | Its contents, yes. Whether it is there, no | The server adds one script to each page the owner opens. It loads after the app, and draws the agent on top in a shadow root, which the app's styles don't reach |
+| `/_fabric/` on every app | No | The server's own pages. `/_fabric/edit` opens the app's files with the built-in agent, so there is always a way back. `/_fabric` tells people and outside agents how to read, fork and change the app |
+| The server | No | Runs apps with no network, keeps their data and the undo log |
 | The app's repository | Through commits | A repository in [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/), and the real copy of the app's code |
 
-Every app has an edit address outside the app, which always opens it with a working chat, even when the app has removed its own.
+**Each app has an address of its own**, such as `packing.example.com`. A browser keeps addresses apart, so an app can't reach another app, or the site where you sign in. Locally that is `packing.localhost:8787`. Going live needs a domain with a wildcard, because `workers.dev` has no addresses under a Worker's own.
+
+**What we give up.** The agent shares a page with the app's code, so that code could use the model connection up to its cap, or change that one app. It never gets the key, which stays with the router. Paul chose this over an agent that is only at `/_fabric/edit`.
 
 ## Approaches considered
 
@@ -37,12 +42,12 @@ Every app has an edit address outside the app, which always opens it with a work
 
 ## Changing the app
 
-1. You ask for something. The agent reads and writes the app's files with tools, and tries the result in the frame.
-2. Each request that changes files becomes one commit, with your request as its message.
+1. You ask for something. The agent reads and writes a working copy with tools, and tries it on the server before anyone sees it.
+2. Each request that changes files becomes one commit, with your request as its message, and the page loads again with the agent still open.
 3. The owner can also clone, edit and push. The site checks what was pushed and makes it live. If it doesn't start, the last working version stays live and the owner is told why.
 4. If the agent and a push change the same lines, the later one is refused and shown, never overwritten.
 
-**Before you sign in (proposed):** a new app lives in your browser. Signing in with a passkey, which Share asks for, creates its repository and pushes the steps so far. This stops strangers from filling the account with repositories.
+**Before you sign in (proposed):** a new app gets an address at once, and only your browser can change it. It has no repository yet, and is deleted after seven days. Signing in with a passkey, which Share asks for, makes the repository and pushes the steps so far. This stops strangers from filling the account with repositories.
 
 ## Data and undo
 
@@ -58,9 +63,9 @@ In the DeepSeek version, Cordis events let plugins watch, stop or react to a wri
 
 ## Models and money
 
-- **Your own account.** The outer page connects to [llmchannel.dev](https://llmchannel.dev/), the AI router in port-authority. It keeps your key encrypted in your browser, and the harness gets a connection with a spending cap. DeepSeek's models work through an OpenRouter account, and through DeepSeek's own API once the router offers it, which is being added separately.
+- **Your own account.** The agent connects to [llmchannel.dev](https://llmchannel.dev/), the AI router in port-authority. It keeps your key encrypted in your browser, and the harness gets a connection with a spending cap. DeepSeek's models work through DeepSeek's own API, which the router now offers, or through an OpenRouter account.
 - **The site's Cloudflare.** A second choice at the start. A small service answers in the same Chat Completions shape through one AI Gateway. It has a spending limit, a limit for each visitor and one off switch. When a limit is reached, you are asked to connect your own account.
-- **Apps can use the model too.** The outer page lends an app a connection with a cap of its own. Opening someone's app spends nothing until you agree to an allowance for it.
+- **Apps can use the model too.** The app asks the agent's script, which lends it a connection with a cap of its own. Opening someone's app spends nothing until you agree to an allowance for it.
 
 ## Sharing and forking
 
@@ -68,7 +73,7 @@ Share gives a link to the app as it is now. People who open it use the same data
 
 ## Order of work
 
-1. The shared base: server, repositories, outer page, model connection, data log.
+1. The shared base: server, repositories, `/_fabric`, model connection, data log.
 2. The DeepSeek version.
 3. The pi version.
 4. The comparison.
@@ -82,14 +87,15 @@ For each version, with a real model:
 3. The app removes its own chat, and the edit address brings it back.
 4. The owner pushes a change with git, and it goes live. A broken push does not.
 5. Undoing one request takes back its code and its data, and leaves a record that someone else changed since.
-6. A test app that tries to read the key, reach the network or change the log fails.
+6. A test app that tries to read the key, reach another app or change the log fails.
 
 Then the same five requests go to both, with the same model, and we write down: whether each worked, time, cost, the size of the agent, how often a rewrite broke the harness, and how much code we had to write.
 
-## To check first
+## Checked first
 
-These could change the design, so they come before the rest:
+Run on 28 December 2026 against local copies of Artifacts and the router, with a scripted model. Not yet with a real model, or deployed.
 
-- Pushing from the server to Artifacts, and hearing about a push from outside.
-- Cordis running inside a sealed frame. In ExtensibleWebApps it runs in a shared worker, which a sealed frame can't use.
-- A connection lent by llmchannel.dev, passed into a sealed frame, with tool calls.
+- A Worker can commit and push to Artifacts. A push from outside goes through our own address for git, so the server knows about it at once and needs no event subscription.
+- Cordis runs in a browser page, and loads and unloads a plugin that arrives as text.
+- A connection lent by the router works with tool calls, for our own loop and for pi's.
+- The router stopped an answer at 4,000 tokens on that day. That limit is being removed, so nothing here depends on it. The agent can still change part of a file.

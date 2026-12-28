@@ -1,0 +1,84 @@
+// Starts the site on this computer, with local copies of everything from Cloudflare and a scripted model.
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import { tmpdir } from "node:os";
+
+const root = new URL("../", import.meta.url).pathname;
+
+export async function startSite({ port, vars = {} }) {
+  const folder = await mkdtemp(`${tmpdir()}/selvedge-`);
+  // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
+  const text = (await readFile(`${root}wrangler.jsonc`, "utf8")).replace(/^\s*\/\/.*$/gm, "").replace(/(["\d\]}],?)\s*\/\/ .*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1");
+  const config = JSON.parse(text);
+  delete config.ai;
+  delete config.$schema;
+  config.main = `${root}${config.main}`;
+  config.assets.directory = `${root}${config.assets.directory}`;
+  config.services = [{ binding: "AI", service: "scripted-model", entrypoint: "Model" }];
+  Object.assign(config.vars, vars);
+  const model = { name: "scripted-model", main: `${root}tests/model-worker.js`, compatibility_date: config.compatibility_date };
+  await writeFile(`${root}.wrangler-test-${port}.json`, JSON.stringify(config));
+  await writeFile(`${folder}/model.json`, JSON.stringify(model));
+  const child = spawn(
+    `${root}node_modules/.bin/wrangler`,
+    ["dev", "-c", `${root}.wrangler-test-${port}.json`, "-c", `${folder}/model.json`, "--port", String(port), "--persist-to", folder, "--show-interactive-dev-session=false"],
+    { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, detached: true },
+  );
+  let log = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (log += data));
+  const site = `http://localhost:${port}`;
+  for (let i = 0; ; i++) {
+    if (child.exitCode !== null || i > 240) throw new Error(`The site didn't start:\n${log}`);
+    if (await ask(`${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
+    await new Promise((next) => setTimeout(next, 250));
+  }
+  return {
+    site,
+    port,
+    log: () => log,
+    async stop() {
+      try {
+        process.kill(-child.pid);
+      } catch {
+        // It has stopped.
+      }
+      await rm(folder, { recursive: true, force: true });
+      await rm(`${root}.wrangler-test-${port}.json`, { force: true });
+    },
+  };
+}
+
+/** fetch() that finds <id>.localhost, which Node doesn't look up by itself. A body that isn't text goes as JSON. */
+export function ask(address, { method, headers = {}, body, cookie } = {}) {
+  const url = new URL(address),
+    sent = body === undefined || typeof body === "string" ? body : JSON.stringify(body);
+  return new Promise((yes, no) => {
+    const request = http.request(
+      {
+        host: "127.0.0.1",
+        port: url.port,
+        path: url.pathname + url.search,
+        method: method ?? (sent === undefined ? "GET" : "POST"),
+        headers: { host: url.host, origin: url.origin, ...(typeof body === "object" && { "content-type": "application/json" }), ...(cookie && { cookie }), ...headers },
+      },
+      (response) => {
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (data) => (text += data));
+        response.on("end", () =>
+          yes({
+            status: response.statusCode,
+            headers: response.headers,
+            text,
+            get json() {
+              return JSON.parse(text);
+            },
+          }),
+        );
+      },
+    );
+    request.on("error", no);
+    request.end(sent);
+  });
+}

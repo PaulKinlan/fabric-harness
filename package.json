@@ -1,0 +1,23 @@
+{
+  "name": "selvedge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "cordis": "4.0.0-rc.16",
+    "isomorphic-git": "^1.46.0",
+    "node-diff3": "^3.1.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.177.0"
+  }
+}
