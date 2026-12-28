@@ -12,6 +12,8 @@ Written on 28 December 2026. Paul approved the design that day. Not built yet. P
 
 **Pairing, started by you.** "Pair an agent" in an app's menu, or on your dashboard, gives you a short text to paste into your agent. It holds the address and a code that works once, for ten minutes. The agent is then paired.
 
+**Pairing, when the agent in the page needs a model.** Pairing is the first choice there, and connecting a model account the second (Paul, 28 December 2026). This is in a copy, and when the site's free questions run out. What you asked for goes along into the text for your agent. An app that isn't saved yet is saved on the way, because a pairing belongs to an account.
+
 **Pairing, started by the agent.** The agent reads `/_fabric`, asks to pair, and gives you a link. You sign in with your passkey, and the page shows the agent's name and what it will be able to do. You choose **this app** or **all my apps**, and press Approve. The page gives you a code to pass back to the agent. The code is there so that a stranger who sends you a link can't get in with your click alone.
 
 **Afterwards.** The app's history shows which agent made each change, and Undo works on it as on any other. The dashboard lists your agents, with when each was last used, and Disconnect.

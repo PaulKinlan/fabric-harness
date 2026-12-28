@@ -101,7 +101,7 @@ export default {
     async "POST /_fabric/api/model"(visit) {
       const me = await visit.me();
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
-      if (unwrap(await visit.app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Connect your own");
+      if (unwrap(await visit.app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
       return askSiteModel(visit.env, await visit.body(), { visitor: await visit.visitor(), person: visit.payer ?? (me?.startsWith("draft-") ? "" : (me ?? "")), app: visit.id });
     },
   },

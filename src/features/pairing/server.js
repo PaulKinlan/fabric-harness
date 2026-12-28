@@ -1,6 +1,6 @@
 // Pairs outside agents with someone's account, or with one of their apps. A paired agent then does what the owner can, with the tools in tools.js.
 import { Refused, unwrap } from "../../core/core.js";
-import { json } from "../../core/visit.js";
+import { json, redirect } from "../../core/visit.js";
 import { aboutPairing } from "./about.js";
 import { accounts } from "./accounts.js";
 import { app } from "./app.js";
@@ -80,8 +80,10 @@ const forAgents = {
   "POST /_fabric/agents/claim": { outside: true, run: claim },
   "POST /_fabric/mcp": { outside: true, run: tools },
 };
+const page = (visit) => visit.page("pairing/pair"),
+  /** From an app with an address of its own to the main site. What comes after the # goes along by itself. */
+  toPage = (visit) => (visit.env.HOME ? redirect(`${siteOf(visit)}/_fabric/pair?app=${visit.id}`) : page(visit));
 const forPeople = {
-  "GET /_fabric/pair": (visit) => visit.page("pairing/pair"),
   "GET /_fabric/agents": own(({ accounts, secret }) => accounts.pairedOf(secret)),
   "POST /_fabric/agents/revoke": own(({ accounts, secret }, { id }) => accounts.unpair(secret, String(id))),
   "GET /_fabric/agents/asking": asking,
@@ -91,8 +93,8 @@ const forPeople = {
 
 export default {
   // People sign in on the main site, so they pair there. On a site with one app, that is the app's address.
-  site: { ...forAgents, ...forPeople },
-  app: forAgents,
+  site: { ...forAgents, ...forPeople, "GET /_fabric/pair": page },
+  app: { ...forAgents, "GET /_fabric/pair": toPage },
   one: forPeople,
   objects: { Accounts: accounts, App: app },
   about: [{ on: ["app", "site"], in: "sections", place: 40, text: ({ url }) => aboutPairing(url.origin) }],
