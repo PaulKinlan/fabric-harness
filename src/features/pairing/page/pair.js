@@ -93,10 +93,14 @@ try {
   $("every").hidden = one; // Here, there is only the one app.
   $("one").querySelector("span").textContent = mine ? `Only “${app.title}”` : "Only this app, which isn't saved in your account";
   $("one").querySelector("input").disabled = !mine;
+  const say = () => ($("can").textContent = $("form").reach.value === "app" && app.id === "home" ? "It can change the homepage for everyone, and publish without asking you. It can't change Selvedge's server code. You can undo each step, and disconnect it at any time." : usual),
+    usual = $("can").textContent;
+  $("form").addEventListener("change", say);
   // Nothing is chosen for someone when an agent asked about an app that isn't theirs.
   if (mine) $("form").reach.value = "app";
   else if (!app) $("form").reach.value = "all";
   for (const input of $("form").reach) input.required = true;
+  say();
   $("go").textContent = agent ? "Approve" : "Make a code";
   $("wish").hidden = Boolean(agent);
   $("form").wish.value = new URLSearchParams(location.hash.slice(1)).get("wish") ?? "";
@@ -118,7 +122,7 @@ try {
         const { id: made, code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
-          `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
+          `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
         wait(made, left, only && app);

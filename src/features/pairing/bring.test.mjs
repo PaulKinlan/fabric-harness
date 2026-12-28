@@ -70,12 +70,27 @@ test("someone who isn't signed in on the main site any more keeps the request", 
   await page.context().clearCookies({ name: main.name, domain: main.domain });
   await page.getByLabel("Message to the agent").fill("Add a clock");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  // The site's own account comes first where it is offered, because it needs nothing.
+  // Pairing comes first here too.
   await page.getByRole("button", { name: "Start on this site's account" }).waitFor();
-  assert.deepEqual((await buttons(page)).slice(0, 2), ["Start on this site's account", "Pair my own agent"]);
+  assert.deepEqual((await buttons(page)).slice(0, 2), ["Pair my own agent", "Start on this site's account"]);
   await page.getByRole("button", { name: "Pair my own agent" }).click();
   await page.getByRole("button", { name: "Use a passkey I have here" }).click();
   await page.getByRole("button", { name: "Make a code" }).waitFor();
   assert.equal(await page.getByLabel("What should it do first?").inputValue(), "Add a clock");
   assert.equal(new URL(page.url()).searchParams.get("app"), new URL(app).hostname.split(".")[0]);
+});
+
+test("a new blank app offers pairing first, from its ribbon too", { timeout: 60_000 }, async () => {
+  const one = await visitor(),
+    { page } = one;
+  await page.goto((await ask(`${at.site}/_fabric/start`, { body: {} })).json.enter);
+  await one.menu();
+  await page.getByRole("button", { name: "Connect a model" }).click();
+  await page.getByRole("heading", { name: "Bring your own agent" }).waitFor();
+  assert.deepEqual(await buttons(page), ["Pair my own agent", "Start on this site's account", "Connect a model account", "Cancel"]);
+  await one.shot("bring-6-blank");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await one.menu();
+  await page.getByRole("button", { name: "Pair an agent" }).click();
+  await page.getByText("After that, you pair your agent with it.").waitFor();
 });

@@ -2,7 +2,7 @@
 // HOME_FOLDER, so a clone of Selvedge has them. Only its app/ can change here. The agent is the one that came with the server,
 // because it runs at the address where people sign in.
 import homeFiles from "../../../dist/templates/home.json";
-import { HOME_FOLDER } from "../../core/shared/home.js";
+import { ADMINS, HOME_FOLDER } from "../../core/shared/home.js";
 import { App } from "../../core/app.js";
 import { outcome, Refused, unwrap } from "../../core/core.js";
 import { withRepo } from "../../core/git.js";
@@ -10,7 +10,6 @@ import { bringProject, PROJECT, projectCommit } from "../../core/project.js";
 import { runApp } from "../../core/run.js";
 import { blank } from "../../core/templates.js";
 
-const ADMINS = "admins";
 const isOwn = (path) => path.startsWith("app/"),
   only = (files, keep) => Object.fromEntries(Object.entries(files).filter(([path]) => keep(path)));
 const kit = only(blank, (path) => !isOwn(path)), // What a copy of the homepage has besides app/.

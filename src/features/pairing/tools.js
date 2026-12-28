@@ -1,7 +1,8 @@
 // The tools of a paired agent: MCP over HTTP, one JSON-RPC message at a time. After fabric-starter-kit's kernel/mcp.ts (Apache-2.0).
 import { Refused, unwrap } from "../../core/core.js";
+import { ADMINS } from "../../core/shared/home.js";
 import { ID, json, Visit } from "../../core/visit.js";
-import { addressOf } from "./where.js";
+import { addressOf, HOMEPAGE } from "./where.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const text = { type: "string" };
@@ -93,6 +94,7 @@ const ACCOUNT_TOOLS = {
     inputSchema: object(),
     annotations: reads,
     async run({ visit, me, paired }) {
+      if (paired.app === HOMEPAGE) return [{ app: HOMEPAGE, title: "The homepage", url: `${visit.home}/` }];
       const apps = await visit.accounts.appsOf(me.id);
       return apps.filter(({ id }) => !paired.app || paired.app === id).map(({ id, title }) => ({ app: id, title, url: `${visit.appAt(id)}/` }));
     },
@@ -114,6 +116,13 @@ const ACCOUNT_TOOLS = {
   },
 };
 const withApp = (tool) => ({ ...tool, inputSchema: object({ app: { type: "string", description: "The app's id, from list_apps" }, ...tool.inputSchema.properties }, ["app", ...tool.inputSchema.required]) });
+/** The homepage, for an agent that an admin paired with it. One that is paired with all of someone's apps doesn't get it. */
+async function homepageFor({ homepage, home }, { app, admin, person }) {
+  if (app !== HOMEPAGE) throw new Refused(403, "Changing the homepage needs a pairing with the homepage. An admin starts that in its menu");
+  if (!admin) throw new Refused(403, `${person.name} isn't an admin any more, so you can't change the homepage`);
+  unwrap(await homepage.state(ADMINS)); // This takes in the last deploy first.
+  return { app: homepage, address: home, me: { id: ADMINS, name: person.name } };
+}
 /** These, and those that other features give. */
 function toolsFor({ id, site }) {
   const all = { ...TOOLS, ...Object.fromEntries(site.given("tools").map(({ name, ...tool }) => [name, tool])) };
@@ -134,7 +143,7 @@ export async function mcp(visit, paired) {
           protocolVersion: VERSIONS.includes(message.params?.protocolVersion) ? message.params.protocolVersion : VERSIONS[1],
           capabilities: { tools: {} },
           serverInfo: { name: "selvedge", version: "0.1.0" },
-          instructions: `You are here as ${paired.agent}, for ${me.name}, and can do what the owner of ${paired.app ? "this app" : "their apps"} can. What you publish is live at once. Every step can be undone. ${visit.url.origin}/_fabric says more.`,
+          instructions: `You are here as ${paired.agent}, for ${me.name}, and ${paired.app === HOMEPAGE ? "can change app/ of this site's homepage, for everyone who opens it" : `can do what the owner of ${paired.app ? "this app" : "their apps"} can`}. What you publish is live at once. Every step can be undone. ${visit.url.origin}/_fabric says more.`,
         },
       });
     case "ping":
@@ -152,10 +161,10 @@ export async function mcp(visit, paired) {
   try {
     const about = { visit, me, paired, agent: paired.agent };
     if (!Object.hasOwn(ACCOUNT_TOOLS, name)) {
-      const id = visit.id ?? String(given?.app ?? "");
-      if (!visit.id && !ID.test(id)) throw new Refused(404, "There is no app with that id");
+      const id = visit.id ?? String(given?.app ?? paired.app ?? "");
+      if (!visit.id && id !== HOMEPAGE && !ID.test(id)) throw new Refused(404, "There is no app with that id");
       if (paired.app && paired.app !== id) throw new Refused(403, "You are paired with another app");
-      Object.assign(about, { app: visit.env.APPS.getByName(id), address: addressOf(visit, id) });
+      Object.assign(about, id === HOMEPAGE && !visit.id ? await homepageFor(visit, paired) : { app: visit.env.APPS.getByName(id), address: addressOf(visit, id) });
     }
     return said((await tools[name].run(about, given ?? {})) ?? "Done");
   } catch (error) {
