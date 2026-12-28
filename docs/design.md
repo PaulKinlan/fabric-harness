@@ -104,4 +104,4 @@ Run on 28 December 2026 against local copies of Artifacts and the router, with a
 - A Worker can commit and push to Artifacts. A push from outside goes through our own address for git, so the server knows about it at once and needs no event subscription.
 - Cordis runs in a browser page, and loads and unloads a plugin that arrives as text.
 - A connection lent by the router works with tool calls, for our own loop and for pi's.
-- The router stopped an answer at 4,000 tokens on that day. That limit is being removed, so nothing here depends on it. The agent can still change part of a file.
+- The router stopped an answer at 4,000 tokens on that day. That limit is gone since, and the agent asks for no limit. The agent can still change part of a file.

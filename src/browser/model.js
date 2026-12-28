@@ -2,9 +2,6 @@
 // The agent gets one allowance, and each app that asks gets another, smaller one, after a yes.
 const AGENT = { requests: 300, budget: 3 },
   APP = { requests: 20, budget: 0.25 };
-// The router refuses more than this, and gives 600 when nothing is said. Leave it out once
-// https://github.com/PaulKinlan/port-authority/pull/39 is live.
-const ANSWER = 4000;
 
 export function makeModel({ router, siteModel, dialog, changed }) {
   let kind = localStorage.selvedgeModel === "site" && siteModel ? "site" : localStorage.selvedgeModel === "own" ? "own" : null,
@@ -39,8 +36,8 @@ export function makeModel({ router, siteModel, dialog, changed }) {
       title: "Connect a model",
       text: "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
       buttons: [
-        { label: "Use my own account", value: "own", primary: true, act: async () => (await own) && ai.choose() },
-        ...(siteModel ? [{ label: "Start on this site's account", value: "site", act: () => true }] : []),
+        ...(siteModel ? [{ label: "Start on this site's account", value: "site", primary: true, act: () => true }] : []),
+        { label: "Use my own account", value: "own", primary: !siteModel, act: async () => (await own) && ai.choose() },
       ],
       note: siteModel ? "The site's account has a small limit for each day." : `Your account needs a provider, such as DeepSeek or OpenRouter. The agent can spend up to $${AGENT.budget} before it asks again.`,
     });
@@ -92,7 +89,6 @@ export function makeModel({ router, siteModel, dialog, changed }) {
       ...(who === "agent" && body.tools?.length && { tools: body.tools, tool_choice: "auto" }),
       stream: true,
       stream_options: { include_usage: true },
-      ...(kind === "own" && { max_completion_tokens: ANSWER }),
     };
     if (!allowance.port) return askSite(question, { part, signal });
     try {
