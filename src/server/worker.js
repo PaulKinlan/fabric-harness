@@ -2,16 +2,19 @@
 //   selvedge.example          the blank page, and signing in
 //   <id>.selvedge.example     an app. Its /_fabric/ belongs to the server, and the rest to the app's own code
 import cordisFiles from "../../dist/templates/cordis.json";
+import homeFiles from "../../dist/templates/home.json";
 import piFiles from "../../dist/templates/pi.json";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
-import { about } from "./fabric.js";
+import { about, aboutHome } from "./fabric.js";
 import { askSiteModel, siteModel } from "./model.js";
 export { Accounts, Meter } from "./accounts.js";
 export { App } from "./app.js";
 
 const ID = /^[a-z0-9]{16}$/;
 const templates = { cordis: cordisFiles, pi: piFiles };
+// The main site's first page, as an app: its own app/, and the agent.
+const homeApp = { title: "A copy of Selvedge", harness: "cordis", files: { ...Object.fromEntries(Object.entries(cordisFiles).filter(([path]) => !path.startsWith("app/"))), ...homeFiles } };
 
 const json = (value, init = {}) => Response.json(value ?? null, { ...init, headers: { "cache-control": "no-store", ...init.headers } });
 const redirect = (to, headers = {}) => new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", ...headers } });
@@ -78,6 +81,22 @@ async function makeApp(request, env, url, given) {
   return { id, url: `${at}/`, enter: `${at}/_fabric/in?ticket=${ticket}`, problem };
 }
 
+/** A new blank app, asked for from the first page or a copy of it. */
+async function startApp(request, env, url) {
+  fromHere(request, url);
+  const { harness } = await readJson(request, 1000);
+  if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
+  return json(await makeApp(request, env, url, { harness, title: UNNAMED, files: templates[harness] }));
+}
+/** A copy of an app, with the files that the asker sent in place of its own. */
+async function forkApp(request, env, url, copy, from) {
+  // An outside agent has no Origin, and gets nothing here that depends on who it is.
+  if (request.headers.has("origin")) fromHere(request, url);
+  const given = await readJson(request),
+    { files, title, ...rest } = await copy();
+  return json(await makeApp(request, env, url, { ...rest, files: given.files ?? files, title: String(given.title ?? title), from }));
+}
+
 const fromHere = (request, url) => {
   if (request.headers.get("origin") !== url.origin) throw new Refused(403, "Only this site's own pages can do that");
 };
@@ -87,6 +106,14 @@ const fromHere = (request, url) => {
 async function home(request, env, url) {
   const [what, step, ...more] = url.pathname.split("/").filter(Boolean),
     accounts = env.ACCOUNTS.getByName("all");
+  if (what === "_fabric") {
+    if (request.method === "POST" && url.pathname === "/_fabric/start") return startApp(request, env, url);
+    if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, () => homeApp, "home");
+    if (request.method === "GET" && url.pathname === "/_fabric/source")
+      return json({ id: "home", title: "Selvedge", from: null, files: homeApp.files }, { headers: { "access-control-allow-origin": "*" } });
+    if (request.method === "GET" && url.pathname === "/_fabric")
+      return new Response(aboutHome(url.origin, homeApp), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+  }
   if (what !== "api") {
     if (request.method !== "GET" && request.method !== "HEAD") throw new Refused(405, "Not here");
     if (!what) return ownPage(env, url, "home");
@@ -101,11 +128,6 @@ async function home(request, env, url) {
   }
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
-  if (step === "start") {
-    const { harness } = await readJson(request, 1000);
-    if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
-    return json(await makeApp(request, env, url, { harness, title: UNNAMED, files: templates[harness] }));
-  }
   if (step === "sign-out") {
     await accounts.signOut(secret);
     return json({}, { headers: { "set-cookie": cookie("", url, 0) } });
@@ -202,22 +224,24 @@ async function fabric(request, env, url, id, app) {
     return new Response(text, { headers: { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   }
 
-  if (path === "/_fabric/fork" && request.method === "POST") {
-    // An outside agent has no Origin, and gets nothing here that depends on who it is.
-    if (request.headers.has("origin")) fromHere(request, url);
-    const given = await readJson(request),
-      copy = unwrap(await app.copy());
-    return json(await makeApp(request, env, url, { ...copy, files: given.files ?? copy.files, title: String(given.title ?? copy.title), from: id }));
-  }
+  if (path === "/_fabric/start" && request.method === "POST") return startApp(request, env, url);
+  if (path === "/_fabric/fork" && request.method === "POST") return forkApp(request, env, url, async () => unwrap(await app.copy()), id);
 
   const action = /^\/_fabric\/api\/([a-z-]+)$/.exec(path)?.[1];
   if (!action) throw new Refused(404, "Not found");
-  if (action === "state") return json({ ...unwrap(await app.state(me)), user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: siteModel(env) });
+  if (action === "state") {
+    const state = unwrap(await app.state(me));
+    return json({ ...state, user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: siteModel(env) && !state.from });
+  }
   if (action === "history") return json(unwrap(await app.history(me)));
   if (action === "files") return json(unwrap(await app.work(me)));
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
-  if (action === "model") return askSiteModel(env, request, await readJson(request));
+  if (action === "model") {
+    // The site pays for new apps. Whoever makes a copy brings an account of their own.
+    if (unwrap(await app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Connect your own");
+    return askSiteModel(env, request, await readJson(request));
+  }
   if (action === "undo-last") return json(unwrap(await app.undoLast(me)));
   const body = await readJson(request);
   if (action === "begin") return json(unwrap(await app.begin(me, body.message)));
