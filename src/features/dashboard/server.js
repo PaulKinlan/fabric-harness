@@ -86,6 +86,7 @@ const inAccounts = {
   async dropApp(person, id) {
     this.sql.exec("DELETE FROM made WHERE id IN (SELECT id FROM apps WHERE id = ? AND person = ?)", id, person); // Or the admin page takes it for a draft.
     this.sql.exec("DELETE FROM apps WHERE id = ? AND person = ?", id, person);
+    await this.unpairApp?.(person, id); // From pairing, when the site has it.
   },
 };
 
