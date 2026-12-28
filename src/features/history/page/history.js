@@ -1,6 +1,6 @@
 // Other people wrote much of what this page shows, so all of it goes in as text.
 import { ask, make } from "../../../core/edge/ui.js";
-import { undoStep, whatOf } from "../undo.js";
+import { short, undoStep, whatOf } from "../undo.js";
 import { diff } from "../../../core/shared/diff.js";
 
 const $ = (id) => document.querySelector(`#${id}`);
@@ -106,7 +106,7 @@ async function undo(version) {
   $("said").textContent = said;
   $("said").scrollIntoView({ block: "nearest" });
 }
-const undoButton = (version) => make("button", { type: "button", "aria-label": `${version.undone ? "Redo" : "Undo"}: ${version.message}`, click: doing(() => undo(version)) }, version.undone ? "Redo this change" : "Undo only this change");
+const undoButton = (version) => make("button", { type: "button", "aria-label": `${version.undone ? "Redo" : "Undo"}: ${short(version.message)}`, click: doing(() => undo(version)) }, version.undone ? "Redo this change" : "Undo only this change");
 const when = (at) => make("time", { datetime: new Date(at).toISOString() }, new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
 function row(version) {
   const { n, oid, message, at, undone, undoes, undoneIn } = version,

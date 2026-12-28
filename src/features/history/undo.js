@@ -8,6 +8,8 @@ export const get = async (address, body) => {
   return answer;
 };
 const records = (n) => `${n} saved ${n === 1 ? "record" : "records"}`;
+/** A message is what the person asked for, which can be long. */
+export const short = (text) => (text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text);
 /** Such as "Code and 2 saved records". */
 export const whatOf = ({ oid, records: n }) => (oid ? `Code${n ? ` and ${records(n)}` : ""}` : n ? records(n) : "Saved data");
 
@@ -27,7 +29,7 @@ export async function undoStep(ask, step) {
       .catch(() => files.replaceChildren(make("a", { href: `/_fabric/history#v${step.n}` }, "See the change")));
   let done;
   await ask({
-    title: `${name} “${step.message}”?`,
+    title: `${name} “${short(step.message)}”?`,
     text: says(step),
     field: step.oid && files,
     buttons: [{ label: `${name} it`, primary: true, act: async () => ((done = await get("api/undo", { step: step.n })), true) }],
@@ -35,7 +37,7 @@ export async function undoStep(ask, step) {
   if (!done) return null;
   const { kept } = done.data;
   return [
-    `${step.undone ? "Put back" : "Took back"} “${step.message}”.`,
+    `${step.undone ? "Put back" : "Took back"} “${short(step.message)}”.`,
     kept.length && `${records(kept.length)} stayed as ${kept.length === 1 ? "it is" : "they are"}, because of a change since.`,
     done.problem && `But the app doesn't start like this: ${done.problem}`,
   ]

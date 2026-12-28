@@ -1,5 +1,5 @@
 // In the menu: the newest changes to the app, each with its commit and Undo, and the way to the page with all of them.
-import { lastSave, undoSave, undoStep, whatOf } from "./undo.js";
+import { lastSave, short, undoSave, undoStep, whatOf } from "./undo.js";
 
 const FEW = 5;
 const at = ({ make }, n, text) => make("a", { href: `/_fabric/history#v${n}` }, text);
@@ -20,7 +20,7 @@ function row(tools, step) {
       make("span", { title: message }, message),
       make("small", {}, whatOf(step), oid && !tools.state.draft && [" · ", at(tools, n, oid.slice(0, 7))], undone ? [" · undone", undoneIn && [" in ", at(tools, undoneIn.n, tools.state.draft ? "a later version" : undoneIn.oid.slice(0, 7))]] : ""),
     ),
-    undoable && make("button", { type: "button", "aria-label": `${undone ? "Redo" : "Undo"}: ${message}`, click: doing(undo) }, undone ? "Redo" : "Undo"),
+    undoable && make("button", { type: "button", "aria-label": `${undone ? "Redo" : "Undo"}: ${short(message)}`, click: doing(undo) }, undone ? "Redo" : "Undo"),
   );
 }
 function steps(tools) {
