@@ -4,7 +4,7 @@ import { newId, outcome, Refused, unwrap, within } from "../../core/core.js";
 import { askSite, siteOf } from "../../core/other-site.js";
 import { load, Store } from "../../core/run.js";
 import { blank } from "../../core/templates.js";
-import { forAnyone, json } from "../../core/visit.js";
+import { forAnyone, json, plain } from "../../core/visit.js";
 
 async function makeApp(visit, given) {
   const { env } = visit,
@@ -90,14 +90,18 @@ A fork is a draft for seven days. Its owner keeps it by choosing Save in it.
 This site holds one app. To fork it, host a clone yourself.
 `;
 
+const howToFork = ({ env, url }) => (env.HOME ? forking(url.origin) : forkingElsewhere(url.origin, env.COPIES_AT));
+
 export default {
   site: {
+    "GET /_fabric/fork": (visit) => plain(howToFork(visit), forAnyone.headers),
     "POST /_fabric/start": start,
     "POST /_fabric/fork": fork(() => "home", async ({ homepage }) => unwrap(await homepage.copy())),
     "GET /_fabric/copy": (visit) => visit.page("copies/copy"),
     "POST /_fabric/copy": { outside: true, run: copyFrom },
   },
   app: {
+    "GET /_fabric/fork": (visit) => plain(howToFork(visit), forAnyone.headers),
     "POST /_fabric/start": start,
     "POST /_fabric/fork": fork(({ id }) => id, async ({ app }) => unwrap(await app.copy())),
     /** What another site makes a copy from. */
@@ -107,5 +111,6 @@ export default {
     },
   },
   objects: { App: { methods } },
-  about: [{ on: ["app", "site"], in: "sections", place: 10, text: ({ env, url }) => (env.HOME ? forking(url.origin) : forkingElsewhere(url.origin, env.COPIES_AT)) }],
+  about: [{ on: ["app", "site"], in: "sections", place: 10, text: howToFork }],
+  names: [{ on: ["app", "site"], names: () => ({ fork: "/_fabric/fork" }) }],
 };

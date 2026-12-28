@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/inbox/inbox.css" />
+    <title>Answers by mail · Selvedge</title>
+    <script type="module" src="/_fabric/page/inbox/mail.js"></script>
+  </head>
+  <body class="inbox">
+    <main>
+      <h1>Answers by mail</h1>
+      <p id="problem" role="alert"></p>
+      <p id="said" role="status"></p>
+      <div id="ask" hidden>
+        <p>Someone, or their agent, wrote to this app's owner and asked for the answer at <strong id="mail"></strong>.</p>
+        <p>Do you want answers from this app there?</p>
+        <div class="row">
+          <button type="button" class="primary" id="yes">Yes, send them</button>
+          <button type="button" id="no">No, and never ask again</button>
+        </div>
+      </div>
+      <noscript>This page needs JavaScript.</noscript>
+    </main>
+  </body>
+</html>

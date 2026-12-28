@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/inbox/inbox.css" />
+    <title>Messages and suggestions · Selvedge</title>
+    <script type="module" src="/_fabric/page/inbox/inbox.js"></script>
+  </head>
+  <body class="inbox">
+    <main>
+      <header>
+        <h1>Messages and suggestions</h1>
+        <a href="/">Back to the app</a>
+      </header>
+      <p id="problem" role="alert"></p>
+      <p id="said" role="status"></p>
+      <div id="all" hidden>
+        <section aria-labelledby="waiting-title">
+          <h2 id="waiting-title">Waiting</h2>
+          <ul id="waiting"></ul>
+        </section>
+        <section id="done-part" aria-labelledby="done-title">
+          <h2 id="done-title">Answered</h2>
+          <ul id="done"></ul>
+        </section>
+        <label id="on"><input type="checkbox" /> Let anyone's agent write to me and suggest changes</label>
+      </div>
+      <noscript>This page needs JavaScript.</noscript>
+    </main>
+  </body>
+</html>

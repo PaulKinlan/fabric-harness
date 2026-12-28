@@ -1,9 +1,18 @@
 // The addresses of the core: what an app is made of, and how its owner's agent changes it. It has the same shape as a feature.
 import { writeAbout } from "./about.js";
 import { Refused, unwrap } from "./core.js";
-import { forAnyone, json, markdown, redirect } from "./visit.js";
+import { forAnyone, json, plain, redirect } from "./visit.js";
 
+const PROTOCOL = "https://fabric.stevekrouse.com/protocol";
 const TYPES = { js: "text/javascript", css: "text/css", json: "application/json" };
+
+/** /_fabric, in words, or in JSON for a program that asks for it: https://fabric.stevekrouse.com/protocol */
+function about(visit, source, site, on) {
+  const help = writeAbout(visit, source, site.about(on, visit, source)),
+    headers = { ...forAnyone.headers, vary: "accept" };
+  if (!/\bapplication\/json\b/i.test(visit.request.headers.get("accept") ?? "")) return plain(help, headers);
+  return json({ app: `${visit.url.origin}/`, version: source.version, protocol: PROTOCOL, ...site.names(on, visit, source), help }, { headers });
+}
 
 /** `site` gives the whole site, once it is put together. */
 export const routes = (site) => ({
@@ -14,7 +23,7 @@ export const routes = (site) => ({
     },
     async "GET /_fabric"(visit) {
       const source = unwrap(await visit.homepage.source());
-      return markdown(writeAbout(visit, source, site().about("site", visit, source)));
+      return about(visit, source, site(), "site");
     },
     "GET /_fabric/source": async ({ homepage }) => json(unwrap(await homepage.source()), forAnyone),
     async "ANY /api/*"() {
@@ -24,7 +33,7 @@ export const routes = (site) => ({
   app: {
     async "GET /_fabric"(visit) {
       const source = unwrap(await visit.app.source());
-      return markdown(writeAbout(visit, source, site().about("app", visit, source)));
+      return about(visit, source, site(), "app");
     },
     "GET /_fabric/source": async ({ app }) => json(unwrap(await app.source()), forAnyone),
     "GET /_fabric/edit": (visit) => visit.page("core/edit"),

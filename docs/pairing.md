@@ -62,8 +62,8 @@ It is two features, in `src/features/pairing/` and `src/features/inbox/`, as `la
 
 **Messages and suggestions (proposed)**
 
-- `POST /_fabric/inbox` with text, and `POST /_fabric/suggestions` with `{ note, base, changes }`. Neither needs an account, because reading and forking don't either. If the sender has a token on the same site, the owner sees whose agent it is.
-- The answer has a private address, where the sender can read the reply or the decision later.
+- `POST /_fabric/inbox` with text, and `POST /_fabric/pull-requests` with `{ note, base, changes }`, as in the [Fabric protocol](https://fabric.stevekrouse.com/protocol). Neither needs an account, because reading and forking don't either. If the sender has a token on the same site, the owner sees whose agent it is.
+- The answer has a private address, where the sender can read the reply or the decision later. With `Reply-To`, it also goes to their webhook or mail address, once that has agreed.
 - Limits: 20 a day from one sender to one app, 200 waiting in one app, and 1 MB for a suggestion. The owner can turn the inbox off for an app.
 - A suggestion can change `app/`, `agent/` and `AGENTS.md` only.
 
@@ -77,7 +77,6 @@ It is two features, in `src/features/pairing/` and `src/features/inbox/`, as `la
 ## Not in this version
 
 - Talking in words to an app's built-in agent. It runs in the owner's browser, so nothing answers when no page is open.
-- Telling a sender about a reply by webhook or email. They look at the private address.
 - Tokens that end by themselves, or that may do only some of these things.
 
 ## Approaches considered

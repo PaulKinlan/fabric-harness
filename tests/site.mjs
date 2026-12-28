@@ -26,7 +26,10 @@ export async function startSite({ port, vars = {}, root = here, keep } = {}) {
   delete config.$schema;
   config.main = `${root}${config.main}`;
   config.assets.directory = `${root}${config.assets.directory}`;
-  config.services = [{ binding: "AI", service: "scripted-model", entrypoint: "Model" }];
+  config.services = [
+    { binding: "AI", service: "scripted-model", entrypoint: "Model" },
+    { binding: "EMAIL", service: "scripted-model", entrypoint: "Mail" },
+  ];
   Object.assign(config.vars, { HOME: "localhost" }, vars);
   const model = { name: "scripted-model", main: `${root}tests/model-worker.js`, compatibility_date: config.compatibility_date };
   await writeFile(`${root}.wrangler-test-${port}.json`, JSON.stringify(config));
@@ -54,7 +57,8 @@ export async function startSite({ port, vars = {}, root = here, keep } = {}) {
       } catch {
         // It has stopped.
       }
-      if (!keep) await rm(folder, { recursive: true, force: true });
+      // It may still write for a moment.
+      if (!keep) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       await rm(`${root}.wrangler-test-${port}.json`, { force: true });
     },
   };
