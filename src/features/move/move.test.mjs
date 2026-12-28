@@ -146,7 +146,7 @@ test("an app moves with git clone, and keeps its code, history and data", { time
   // The agent works there, with the owner's own model account.
   await page.goto(own.site);
   await ann.say(script({ name: "edit_file", path: "app/index.js", old: "<h1>Packing list</h1>", new: "<h1>Trip</h1>" }, "Renamed."));
-  await page.getByRole("button", { name: "Use my own account" }).click();
+  await page.getByRole("button", { name: "Connect a model account" }).click();
   await page.getByRole("heading", { name: "Trip" }).waitFor();
   assert.match((await ask(first)).text, /Packing list/);
 
@@ -192,6 +192,7 @@ test("an app moves with git clone, and keeps its code, history and data", { time
   assert.match(copy.host, new RegExp(`^[a-z0-9]{16}\\.localhost:${many.port}$`));
   assert.equal(await cy.text("#all"), "Hat, Socks");
   assert.equal(await cy.text("#last"), "none");
+  assert.equal(await cy.page.evaluate(() => fetch("/_fabric/api/model", { method: "POST", body: "{}" }).then((answer) => answer.status)), 403); // The site doesn't pay for this copy either.
   await cy.menu();
   await cy.page.getByRole("button", { name: "Save and share" }).click();
   await cy.passkey("Cy");

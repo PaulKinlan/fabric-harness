@@ -13,7 +13,7 @@ export default [
     for: "visitor",
     in: "top",
     place: 20,
-    show: ({ state, make }) => wayTo(state) && make("p", { class: "faint" }, "To change this app, make a copy of your own, and connect your own model account in it. This one stays as it is."),
+    show: ({ state, make }) => wayTo(state) && make("p", { class: "faint" }, "To change this app, make a copy of your own. Then pair an agent of yours with it, such as Claude Code, or connect a model account. This one stays as it is."),
   },
   { for: "visitor", in: "buttons", place: 10, show: ({ state, make, doing }) => wayTo(state) && make("button", { type: "button", class: "primary", click: doing(wayTo(state)) }, "Make my own copy") },
 ];

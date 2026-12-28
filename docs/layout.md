@@ -38,7 +38,7 @@ A feature's folder holds what it needs of these, and nothing else has to know th
 | File | What it gives |
 | --- | --- |
 | `server.js` | Its addresses, its methods and tables in the `App`, `Accounts` and `Meter` objects, and its part of what `/_fabric` tells agents |
-| `edge.js` | Its lines in the menu of an app |
+| `edge.js` | Its lines in the menu of an app, and what it offers before a model account |
 | `page/` | Its pages, scripts and styles |
 | `objects.js` | Durable Object classes of its own |
 | `README.md` | What running it needs |

@@ -11,7 +11,7 @@ async function data(visit) {
   const { env, url, accounts } = visit,
     user = await mine(visit),
     about = await accounts.aboutPerson(user.id),
-    usage = await env.METER.getByName("all").usageOf(user.id, about.apps.map((app) => app.id), await visit.visitor()),
+    usage = await env.METER.getByName("all").usageOf(user.id, about.apps.map((app) => app.id)),
     used = new Map(usage.apps.map((one) => [one.app, one]));
   return {
     user,
@@ -122,13 +122,13 @@ const inApp = {
 };
 
 const inMeter = {
-  /** Today's questions of one visitor, and the last 30 days of `apps` by app, from `person` and from anyone else. */
-  async usageOf(person, apps, visitor) {
+  /** Today's questions of `person`, and the last 30 days of `apps` by app, from `person` and from anyone else. */
+  async usageOf(person, apps) {
     const { counts } = await this.today(),
       { on, each, all, dollars } = await this.settings(),
       since = dayOf(Date.now() - 29 * 86_400_000);
     return {
-      today: { on, each, questions: counts[visitor] ?? 0, usedUp: (counts.everyone ?? 0) >= all || (counts.dollars ?? 0) >= dollars },
+      today: { on, each, questions: counts[person] ?? 0, usedUp: (counts.everyone ?? 0) >= all || (counts.dollars ?? 0) >= dollars },
       apps: this.sql
         .exec(
           `SELECT app, sum(CASE WHEN person = ? THEN questions ELSE 0 END) AS yours, sum(CASE WHEN person = ? THEN 0 ELSE questions END) AS others

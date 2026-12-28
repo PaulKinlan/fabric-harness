@@ -5,7 +5,7 @@ import { forAnyone, json, plain, redirect } from "./visit.js";
 
 const PROTOCOL = "https://fabric.stevekrouse.com/protocol";
 // Where a ticket can lead, besides the app itself.
-const ENTRANCES = new Map([["edit", "/_fabric/edit"], ["history", "/_fabric/history"]]);
+const ENTRANCES = new Map([["edit", "/_fabric/edit"], ["history", "/_fabric/history"], ["pair", "/_fabric/pair"]]);
 const TYPES = { js: "text/javascript", css: "text/css", json: "application/json" };
 
 /** /_fabric, in words, or in JSON for a program that asks for it: https://fabric.stevekrouse.com/protocol */
