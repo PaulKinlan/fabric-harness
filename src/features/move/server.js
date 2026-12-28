@@ -111,6 +111,7 @@ const methods = {
 };
 
 export default {
+  site: { "GET /move": (visit) => visit.page("move/move") },
   app: {
     /** Another site asks this, with a move code. */
     "POST /_fabric/move": { outside: true, run: async (visit) => unwrap(await visit.app.leave(await visit.body(10_000))) },
