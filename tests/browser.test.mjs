@@ -6,15 +6,16 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
-import { ask, startSite } from "./site.mjs";
+import { ask, startRouter, startSite } from "./site.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const run = promisify(execFile);
 const shots = process.env.SHOTS;
-let at, browser;
+let at, router, browser;
 before(
   async () => {
-    at = await startSite({ port: 8912, vars: { SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000" } });
+    router = await startRouter();
+    at = await startSite({ port: 8912, vars: { ROUTER: router.address, SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000" } });
     browser = await chromium.launch();
     if (shots) await mkdir(shots, { recursive: true });
   },
@@ -23,6 +24,7 @@ before(
 after(async () => {
   await browser?.close();
   await at?.stop();
+  router?.stop();
 });
 
 const script = (...steps) => `Do this.\n\`\`\`script\n${JSON.stringify(steps)}\n\`\`\``;
@@ -66,6 +68,12 @@ async function person() {
   };
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   return { context, page, problems, say, menu, passkeys, shot };
+}
+/** A copy doesn't offer the site's account. */
+async function useOwn(page) {
+  await page.getByRole("button", { name: "Use my own account" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Start on this site's account" }).count(), 0);
+  await page.getByRole("button", { name: "Use my own account" }).click();
 }
 async function newApp(one, harness, wish) {
   const { page } = one;
@@ -133,7 +141,7 @@ for (const harness of ["cordis", "pi"])
     await two.page.waitForURL((url) => url.origin !== app);
     await two.page.getByRole("button", { name: "Remove Socks" }).waitFor();
     await two.say(script({ name: "edit_file", path: "app/index.js", old: "<h1>Packing list</h1>", new: "<h1>My fork</h1>" }, "Done."));
-    await two.page.getByRole("button", { name: "Start on this site's account" }).click();
+    await useOwn(two.page);
     await two.page.getByRole("heading", { name: "My fork" }).waitFor();
     await page.reload();
     await page.getByRole("heading", { name: "Packing list" }).waitFor();
@@ -218,7 +226,7 @@ test("a visitor asks the first page's agent for a change, and gets a copy that t
   await page.getByRole("button", { name: "Change this page" }).click();
   await one.shot("home-2-agent");
   await one.say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, "Changed the question."));
-  await page.getByRole("button", { name: "Start on this site's account" }).click();
+  await useOwn(page);
   await page.getByLabel("What shall we make?").waitFor();
   await page.getByText("Changed the question.", { exact: true }).waitFor();
   await one.shot("home-3-copy");

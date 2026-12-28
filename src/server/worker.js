@@ -229,12 +229,19 @@ async function fabric(request, env, url, id, app) {
 
   const action = /^\/_fabric\/api\/([a-z-]+)$/.exec(path)?.[1];
   if (!action) throw new Refused(404, "Not found");
-  if (action === "state") return json({ ...unwrap(await app.state(me)), user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: siteModel(env) });
+  if (action === "state") {
+    const state = unwrap(await app.state(me));
+    return json({ ...state, user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: siteModel(env) && !state.from });
+  }
   if (action === "history") return json(unwrap(await app.history(me)));
   if (action === "files") return json(unwrap(await app.work(me)));
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
-  if (action === "model") return askSiteModel(env, request, await readJson(request));
+  if (action === "model") {
+    // The site pays for new apps. Whoever makes a copy brings an account of their own.
+    if (unwrap(await app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Connect your own");
+    return askSiteModel(env, request, await readJson(request));
+  }
   if (action === "undo-last") return json(unwrap(await app.undoLast(me)));
   const body = await readJson(request);
   if (action === "begin") return json(unwrap(await app.begin(me, body.message)));

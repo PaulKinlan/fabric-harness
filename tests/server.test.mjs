@@ -70,9 +70,14 @@ test("the first page can be read and forked, and a fork makes new apps too", asy
   await app.change("Rename it", { "app/page.html": files["app/page.html"].replace("What should this page be?", "What do you need?") });
   assert.match(await app.page(), /What do you need\?/);
   assert.match((await ask(at.site)).text, /What should this page be\?/);
+  // The site's account doesn't pay for a copy.
+  assert.equal((await app.api("state")).siteModel, false);
+  await app.api("model", { messages: [{ role: "user", content: "Hello" }] }, 403);
   // From the copy, a new blank app. Only from its own page.
   const blank = await ask(`${app.app}/_fabric/start`, { body: { harness: "pi" } });
-  assert.match(await (await enter(blank.json)).page(), /<body><\/body>/);
+  const fresh = await enter(blank.json);
+  assert.match(await fresh.page(), /<body><\/body>/);
+  assert.equal((await fresh.api("state")).siteModel, true);
   for (const path of ["start", "fork"]) assert.equal((await ask(`${at.site}/_fabric/${path}`, { body: { harness: "pi" }, headers: { origin: app.app } })).status, 403);
 });
 test("a ticket works once", async () => {

@@ -132,7 +132,7 @@ async function fillMenu() {
   if (!state.owner) {
     fill(
       ...about,
-      make("p", { class: "faint" }, "To change this app, make a copy of your own. This one stays as it is."),
+      make("p", { class: "faint" }, "To change this app, make a copy of your own, and connect your own model account in it. This one stays as it is."),
       make("div", { class: "row" }, make("button", { type: "button", class: "primary", click: doing(fork) }, "Make my own copy")),
       make(
         "div",

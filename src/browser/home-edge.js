@@ -22,7 +22,7 @@ async function post(address, body = {}) {
 const place = make("div");
 const hello = {
   role: "assistant",
-  content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. I'll make the change there, and we can keep talking. This page stays as it is.",
+  content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. I'll make the change there with your own model account, which you connect first. This page stays as it is.",
 };
 const chat = makeChat(place.attachShadow({ mode: "open" }), { label: "Change this page", onSend: copyAndAsk, onStop() {} });
 chat.open(false);

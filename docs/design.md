@@ -64,7 +64,7 @@ In the DeepSeek version, Cordis events let the agent's plugins stop a tool, and 
 ## Models and money
 
 - **Your own account.** The agent connects to [llmchannel.dev](https://llmchannel.dev/), the AI router in port-authority. It keeps your key encrypted in your browser, and the harness gets a connection with a spending cap. DeepSeek's models work through DeepSeek's own API, which the router now offers, or through an OpenRouter account.
-- **The site's Cloudflare.** A second choice at the start. A small service answers in the same Chat Completions shape through one AI Gateway. It has a spending limit, a limit for each visitor and one off switch. When a limit is reached, you are asked to connect your own account.
+- **The site's Cloudflare.** A second choice at the start. A small service answers in the same Chat Completions shape through one AI Gateway. It has a spending limit, a limit for each visitor and one off switch. It is for new apps only. Paul decided on 28 December 2026 that whoever forks connects an account of their own, so a fork never uses the site's. When a limit is reached, you are asked to connect your own account.
 - **Apps can use the model too.** The app asks the agent's script, which lends it a connection with a cap of its own. Opening someone's app spends nothing until you agree to an allowance for it.
 
 ## Sharing and forking
