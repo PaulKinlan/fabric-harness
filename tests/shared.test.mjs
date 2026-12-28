@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DataLog, MemoryBackend } from "../src/shared/datalog.js";
-import { changedPaths, checkFiles, mergeFiles } from "../src/shared/merge.js";
+import { DataLog, MemoryBackend } from "../src/core/shared/datalog.js";
+import { changedPaths, checkFiles, mergeFiles } from "../src/core/shared/merge.js";
 
 const text = (...lines) => lines.join("\n");
 

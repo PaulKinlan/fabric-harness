@@ -23,7 +23,7 @@ An app's repository starts empty, and gets only `app/`, `agent/` and `AGENTS.md`
       └─ poll           another fork
 
 - **The project's repository** is `selvedge` in Artifacts. `https://fabric.codes/_fabric/git` serves it, for anyone to clone.
-- **The homepage is the project's own app.** Its files stay in `templates/home/`, and not in `app/` at the top: every fork puts its own files there, so each later change to the homepage would conflict in every fork that takes in updates. When an admin changes the homepage through its agent, that is a commit in the project's repository.
+- **The homepage is the project's own app.** Its files stay in `templates/home/`, because a fork that takes in a later homepage change would conflict if they were in `app/`. When an admin changes the homepage through its agent, that is a commit in the project's repository.
 - **A new app** is an Artifacts fork of `selvedge`. Its first commit puts the blank page and the chosen agent in `app/` and `agent/`. Each request to the agent is a commit on top.
 - **A copy of an app** is an Artifacts fork of that app's repository, at the version that was live.
 - **Drafts (proposed).** Until someone saves an app, it stays without a repository, as now, so that strangers can't fill the account. It keeps the repository and the commit that it started from. Saving makes the fork and puts the draft's steps on top of that commit.

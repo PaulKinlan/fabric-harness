@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // The settings up here are for a site of your own with one app: `npm run deploy`. fabric.codes is under "env".
   "name": "my-selvedge",
-  "main": "src/server/worker.js",
+  "main": "src/core/worker.js",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,

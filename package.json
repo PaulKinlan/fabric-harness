@@ -9,7 +9,7 @@
     "dev": "npm run build && wrangler dev --var HOME:localhost",
     "dev:one": "npm run build && wrangler dev",
     "deploy": "node scripts/deploy.mjs",
-    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs"
+    "test": "npm run build && node --test --test-concurrency=6 \"tests/*.test.mjs\" \"src/**/*.test.mjs\""
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.12.0",
