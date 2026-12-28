@@ -83,6 +83,13 @@ export async function withRepo(env, name, use, { folder: at = "" } = {}) {
       has: (oid) => git.readCommit({ ...base, oid }).then(() => true, () => false),
       parentOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.parent[0] ?? null,
       files: (oid) => readFiles(base, oid, at),
+      /** What differs in the whole repository, also outside the app: [{ path, before, after }]. See changedFiles(). */
+      changes: (one, other) => changedFiles(base, one, other),
+      /** The first lines of the commits that came with `oid` since `last`, newest first. */
+      async commitsSince(last, oid) {
+        const had = new Set((await git.log({ ...base, ref: last })).map((one) => one.oid));
+        return (await git.log({ ...base, ref: oid })).filter((one) => !had.has(one.oid)).map((one) => one.commit.message.split("\n")[0]);
+      },
       messageOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.message.trim(),
       /** Where two versions parted, or null. */
       parting: async (one, other) => (await git.findMergeBase({ ...base, oids: [one, other] }))[0] ?? null,
@@ -181,6 +188,44 @@ async function readFiles(base, oid, at) {
     },
   });
   return files;
+}
+
+const MOST_TEXT = 1_500_000;
+/** `before` and `after` are texts, or null where the file isn't there. A file that isn't text has `hidden` in their place, and so has
+ * what comes after a lot of text. `one` can be null, for nothing. */
+async function changedFiles(base, one, other) {
+  const changes = [],
+    decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  await git.walk({
+    ...base,
+    trees: [one ? git.TREE({ ref: one }) : null, git.TREE({ ref: other })].filter(Boolean),
+    async map(path, entries) {
+      const [a, b] = one ? entries : [null, entries[0]];
+      if (path === ".") return;
+      if ((await a?.oid()) === (await b?.oid())) return null;
+      const blobs = await Promise.all([a, b].map(async (entry) => ((await entry?.type()) === "blob" ? entry : null)));
+      if (blobs.some(Boolean)) changes.push({ path, blobs });
+    },
+  });
+  let size = 0;
+  const shown = [];
+  for (const { path, blobs } of changes.sort((a, b) => (a.path < b.path ? -1 : 1))) {
+    const sides = await Promise.all(blobs.map((entry) => entry && entry.content()));
+    size += sides.reduce((sum, bytes) => sum + (bytes?.length ?? 0), 0);
+    const gone = { isNew: !sides[0], isGone: !sides[1] };
+    if (size > MOST_TEXT) {
+      shown.push({ path, hidden: "There is too much to show here", ...gone });
+      continue;
+    }
+    try {
+      const [before, after] = sides.map((bytes) => (bytes ? decoder.decode(bytes) : null));
+      if (before?.includes("\0") || after?.includes("\0")) throw new Error("Not text");
+      shown.push({ path, before, after });
+    } catch {
+      shown.push({ path, hidden: "This file isn't text", ...gone });
+    }
+  }
+  return shown;
 }
 
 async function differsOutside(base, one, other, at) {

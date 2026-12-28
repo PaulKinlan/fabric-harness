@@ -1,7 +1,7 @@
 // The versions of an app and its git address, for its owner and for others.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { promisify } from "node:util";
@@ -108,6 +108,31 @@ test("a saved app shows its repository and versions to anyone, and its owner goe
     await rm(folder, { recursive: true, force: true });
   }
 
+  // A push that changes the server and a picture, and not the app, shows what it changed.
+  const { body: key } = await ann.page.evaluate(async () => ({ body: await (await fetch("/_fabric/api/git-key", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json() })),
+    clone = await mkdtemp(`${tmpdir()}/selvedge-history-`);
+  try {
+    const git = (...args) => run("git", ["-c", "http.proxy=", "-c", "user.name=t", "-c", "user.email=t@t.invalid", ...args], { cwd: clone, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } });
+    await git("clone", "-q", key.url.replace("//", `//owner:${key.key}@`), ".");
+    await writeFile(`${clone}/README.md`, "My own words\n");
+    await git("commit", "-qam", "Say it my way");
+    await writeFile(`${clone}/dot.bin`, Buffer.from([0, 1, 2, 255]));
+    await git("add", "dot.bin");
+    await git("commit", "-qm", "Add a dot");
+    await git("push", "-q", "origin", "HEAD:main");
+  } finally {
+    await rm(clone, { recursive: true, force: true });
+  }
+  await page.reload();
+  const pushed = page.locator(".version", { hasText: "Pushed with git" });
+  await pushed.getByText("Show changes").click();
+  await pushed.locator(".added", { hasText: "My own words" }).waitFor();
+  await pushed.getByText("This file isn't text").waitFor();
+  await pushed.getByText("2 files changed").waitFor();
+  await pushed.getByText("2 commits").click();
+  await pushed.getByText("Say it my way").waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/history-push.png`, fullPage: true });
+
   const older = page.locator(".version", { hasText: "Make notes" });
   await older.locator("summary").first().click();
   await older.getByRole("button", { name: "Go back to this version" }).click();
@@ -116,6 +141,7 @@ test("a saved app shows its repository and versions to anyone, and its owner goe
   await page.getByText("The app is back at that version.").waitFor();
   assert.match((await ask(app)).text, /Notes.*note:x=tea/);
   await page.getByRole("button", { name: "Push with git" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Make a new one" }).click();
   await page.getByRole("dialog").getByText(/git clone http:\/\/owner:/).waitFor();
 
   // A visitor sees what is in git, and not the step that only changed data.
