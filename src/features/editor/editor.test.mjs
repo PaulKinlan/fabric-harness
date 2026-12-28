@@ -77,6 +77,15 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   assert.equal(await preview.getByLabel("Message to the agent").count(), 0);
   await one.retype("<h1>Packing list", "<h1>Trip");
   await page.getByText("1 file not saved").waitFor();
+  // Each file is where it was left, and a new one starts at its start.
+  const across = () => page.evaluate(() => document.querySelector("#editor").shadowRoot.querySelector(".cm-scroller").scrollLeft);
+  await one.code.press("End");
+  await page.waitForFunction(() => document.querySelector("#editor").shadowRoot.querySelector(".cm-scroller").scrollLeft > 0);
+  await page.locator("#tree").getByRole("button", { name: "page.html" }).click();
+  await page.locator('.cm-content[aria-label="app/page.html"]').waitFor();
+  assert.equal(await across(), 0);
+  await page.locator("#tree").getByRole("button", { name: "index.js" }).click();
+  await page.waitForFunction(() => document.querySelector("#editor").shadowRoot.querySelector(".cm-scroller").scrollLeft > 0);
   await one.shot("edit-1-typed");
   await page.keyboard.press("ControlOrMeta+s");
   await one.said("Saved.");
@@ -97,6 +106,7 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   await one.said("Published.");
   assert.match(await asOther(), /<h1>Trip/);
   await one.shot("edit-2-published");
+  assert.equal(await page.locator("#links").getByRole("link", { name: "History" }).getAttribute("href"), "/_fabric/history");
 
   // It is one step, which can be undone from here.
   await one.menu();
@@ -226,6 +236,7 @@ test("the preview and the agent can be hidden, and it fits a phone", { timeout: 
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await page.locator(".cm-content").waitFor();
+  await page.getByRole("button", { name: "Agent", exact: true }).waitFor();
   await one.shot("edit-phone-code");
   const panes = page.locator("#panes");
   await panes.getByRole("button", { name: "Files" }).click();

@@ -349,7 +349,7 @@ main > section {
     flex-wrap: wrap;
   }
   .edit h1 {
-    flex: 1;
+    flex: 1 1 60%;
   }
   .edit main,
   .no-preview main {

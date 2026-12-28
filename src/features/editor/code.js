@@ -74,6 +74,7 @@ function difference(before, after) {
 /** `changed(path, text)` hears what someone types, and `moved({ line, column, kind })` where they are. */
 export function makeEditor(place, { changed, moved, canEdit }) {
   const root = place.attachShadow({ mode: "open" }),
+    scrolled = new Map(),
     states = new Map(); // path -> how the editor was left: the text, the cursor and what can be undone.
   let path = null,
     taking = false;
@@ -106,12 +107,18 @@ export function makeEditor(place, { changed, moved, canEdit }) {
   return {
     /** Shows a file. With null, it shows none. */
     show(next, text) {
-      if (path !== null && states.has(path)) states.set(path, view.state);
+      if (next === path && next !== null) return;
+      if (path !== null && states.has(path)) {
+        states.set(path, view.state);
+        scrolled.set(path, view.scrollSnapshot());
+      }
       path = next;
       view.dom.hidden = next === null;
       if (next === null) return;
       if (!states.has(next)) states.set(next, stateFor(next, text));
       view.setState(states.get(next));
+      view.scrollDOM.scrollTo(0, 0); // Or it stays where the file before was.
+      if (scrolled.has(next)) view.dispatch({ effects: scrolled.get(next) });
       tell(kindOf(next).name);
     },
     /** Another text for a file, which nobody typed here. */
@@ -119,6 +126,7 @@ export function makeEditor(place, { changed, moved, canEdit }) {
       const state = at === path ? view.state : states.get(at);
       if (!state || state.doc.toString() === text) return;
       const changes = { changes: difference(state.doc.toString(), text) };
+      scrolled.delete(at);
       if (at !== path) return void states.set(at, state.update(changes).state);
       taking = true;
       view.dispatch(changes);
@@ -126,8 +134,13 @@ export function makeEditor(place, { changed, moved, canEdit }) {
     },
     forget(at) {
       states.delete(at);
+      scrolled.delete(at);
       if (at === path) this.show(null);
     },
-    focus: () => view.focus(),
+    focus() {
+      const { scrollLeft, scrollTop } = view.scrollDOM;
+      view.focus(); // CodeMirror goes back to where it last heard a scroll, which can be in the file before.
+      view.scrollDOM.scrollTo(scrollLeft, scrollTop);
+    },
   };
 }
