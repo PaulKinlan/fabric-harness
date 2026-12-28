@@ -76,6 +76,9 @@ export async function withRepo(env, name, use, { folder: at = "" } = {}) {
       await git.init({ ...base, defaultBranch: REF });
     } else await git.clone({ ...base, ...net, ref: REF, singleBranch: true, noTags: true });
     return await use({
+      /** Any other command of isomorphic-git, in this clone and with its remote. */
+      git: (command, given) => git[command]({ ...base, ...net, ...given }),
+      tree: (oid) => git.TREE({ ref: oid }),
       head: () => git.resolveRef({ ...base, ref: REF }).catch(() => null),
       has: (oid) => git.readCommit({ ...base, oid }).then(() => true, () => false),
       parentOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.parent[0] ?? null,
