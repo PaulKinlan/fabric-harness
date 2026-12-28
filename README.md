@@ -1,13 +1,40 @@
 # Selvedge
 
-An LLM harness that turns into the app you ask for. Everyone starts with the same small chat. It rewrites itself as you talk until it is your app, and anyone can fork the result and carry on. Sharing and forking follow the [Fabric protocol](https://fabric.stevekrouse.com/protocol).
+A blank page with an agent built in. Ask for an app, and the page becomes it. You can keep changing the app by talking to it, or by pushing to its git repository, and anyone can make a copy of their own.
 
-A selvedge is the edge of a cloth that finishes itself. The repository is still called `fabric-harness`.
+There are two versions of the agent, on the same base, to find out which is the better one for an app that rewrites itself:
 
-Nothing is built yet. Start here:
+- **DeepSeek:** plugins on [Cordis](https://github.com/cordiverse/cordis), the framework under DeepSeek Harness, with our own loop.
+- **pi:** [pi-agent-core](https://www.npmjs.com/package/@earendil-works/pi-agent-core), with its loop.
 
-- [The brief](docs/brief.md): what people would see, how pi and DeepSeek Harness compare, and a first version
-- [Open questions](docs/open-questions.md): what was asked before building, and the answers
-- [The design](docs/design.md): two versions on one base, one with Cordis and one with pi
+It runs at https://fabric.codes, and on your own computer.
 
-This project is separate from the [Fabric starter kit](https://github.com/PaulKinlan/fabric-starter-kit), and leaves out pairing with outside agents.
+## Try it
+
+You need Node 22 or newer.
+
+    npm install
+    npm run dev
+
+Open http://localhost:8787, say what you want, and connect a model when it asks. Your key stays in [llmchannel.dev](https://llmchannel.dev/), which works with DeepSeek, OpenRouter and others. Each app gets an address such as `http://<id>.localhost:8787`. Chrome and Firefox find those by themselves.
+
+`npm test` runs everything in local copies of Cloudflare's services, with a scripted model. The browser tests need Playwright and its Chromium.
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `src/server/` | The Worker, and one Durable Object for each app |
+| `src/browser/` | The script that the server adds to an app's pages: the tab at the edge, the model connection, and the start of the agent |
+| `src/page/` | The start page, signing in, and `/_fabric/edit` |
+| `src/shared/` | Merging files, and the log behind Undo |
+| `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent |
+| `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and [the design](docs/design.md) |
+
+## The live site
+
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothing deploys it by itself. To deploy: `npm run build && npx wrangler deploy --env live`. It needs:
+
+- A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
+- The Workers Paid plan, which running the apps' code needs.
+- An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at `SITE_DOLLARS` a day. To turn it off, set `SITE_MODEL` to `off`.

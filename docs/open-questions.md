@@ -19,7 +19,7 @@ Paul answered these on 28 December 2026, and [design.md](design.md) follows from
 
 ## 3. How much can the app rewrite?
 
-**Answer:** Everything but the outer page. As with Fabric, there is always a way back in to edit.
+**Answer:** Everything but the outer page. As with Fabric, there is always a way back in to edit. Later the same day: no iframe, so the server's own `/_fabric/` pages take the place of the outer page.
 
 - **Everything but the outer page (recommended).** The chat itself can go away. A small button with Undo, Bring back the chat and Share always stays, so that a bad rewrite locks nobody out.
 - **The app, but not the chat.** Simpler, but the harness never fully becomes the app.
