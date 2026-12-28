@@ -37,6 +37,7 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every
 - The Workers Paid plan, which running the apps' code needs.
 - An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at a number of dollars a day, which admins set.
 - A secret called `ADMIN_CODE`, for the first admin.
+- The domain set up for Email Sending in Cloudflare, for [answers by mail](src/features/inbox/README.md).
 
 The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
 
