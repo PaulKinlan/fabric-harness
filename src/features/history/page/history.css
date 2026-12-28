@@ -1,0 +1,170 @@
+main {
+  max-width: 860px;
+  padding: 40px 24px 60px 38px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+h1,
+#origin,
+.message {
+  overflow-wrap: anywhere;
+}
+h2 {
+  margin: 32px 0 8px;
+  font-size: 1.2rem;
+}
+section p {
+  max-width: 70ch;
+  margin: 0 0 10px;
+}
+.note {
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+.warn {
+  color: var(--madder);
+}
+.row,
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+section > .row,
+.copy {
+  margin-bottom: 10px;
+}
+code {
+  font: 14px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.copy code,
+dialog code {
+  flex: 1 1 300px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+#versions {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+#versions > li {
+  border-bottom: 1px solid var(--line);
+}
+.version details {
+  border: 0;
+}
+.version summary,
+.data-only {
+  display: grid;
+  gap: 2px;
+  padding: 14px 0;
+}
+.version summary {
+  position: relative;
+  padding-inline-start: 24px;
+}
+.data-only {
+  padding-inline-start: 24px;
+}
+/* A grid has no marker of its own. */
+.version summary::before {
+  content: "";
+  position: absolute;
+  inset: 22px auto auto 4px;
+  border: 5px solid #0000;
+  border-inline-start: 7px solid var(--faint);
+}
+.version details[open] > summary::before {
+  rotate: 90deg;
+}
+.message {
+  font-weight: 600;
+}
+.live {
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--indigo);
+  color: var(--on-indigo);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.inside {
+  padding: 0 0 18px 24px;
+}
+.inside > .row {
+  margin-bottom: 12px;
+}
+.inside details summary {
+  display: list-item;
+  padding-inline-start: 0;
+}
+.inside details summary::before {
+  content: none;
+}
+.inside ul {
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+
+.file {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.file h3 {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 600 14px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.lines {
+  max-height: 60vh;
+  margin: 0;
+}
+.lines div {
+  min-width: max-content;
+  padding: 0 12px;
+  white-space: pre;
+}
+.lines .added {
+  background: light-dark(#e0f3e4, #17382a);
+}
+.lines .gone {
+  background: light-dark(#fbe3e5, #43202a);
+}
+.lines .same {
+  color: var(--faint);
+}
+
+dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cloth);
+  color: var(--ink);
+}
+dialog h2 {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+dialog code {
+  display: block;
+  margin-bottom: 12px;
+}
+dialog .row {
+  justify-content: end;
+}
