@@ -110,7 +110,11 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   await refused("", { title: "x", base: change.commit, files: { "a.txt": "x" } }, 400, /isn't a version/);
   // Nor anything while a branch would be built with the token that deploys.
   cloudflare.settings.previews_base_config.build_token_uuid = "deploys";
-  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /token that deploys/);
+  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /can deploy/);
+  await page.goto(`${at.site}/admin/changes`);
+  await page.getByText(/^Still missing: .*can deploy/).waitFor();
+  await page.getByRole("heading", { name: "This isn't switched on yet" }).waitFor();
+  await shot("changes-setup");
   cloudflare.settings.previews_base_config.build_token_uuid = "reads";
   assert.equal([...(await refs()).keys()].filter((ref) => ref.startsWith("refs/heads/")).length, 2);
 
@@ -120,6 +124,7 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
     clash = await other("Another title", files["CONTRIBUTING.md"].replace("# Working on", "# Changing")),
     fits = await other("Another end", `${files["CONTRIBUTING.md"]}\nThe end.\n`);
   await page.goto(`${at.site}/admin/changes`);
+  assert.equal(await page.locator("#setup").isVisible(), false);
   const card = page.getByRole("article", { name: "Say hello to all" });
   await card.getByText(/^Its tests passed/).waitFor();
   await card.getByText(/^Read these closely.*tests\/hello\.test\.mjs$/).waitFor();
