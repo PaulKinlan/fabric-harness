@@ -9,7 +9,9 @@ header {
   align-items: baseline;
   justify-content: space-between;
 }
-main > p {
+main > p,
+#setup p,
+#setup li {
   max-width: 70ch;
 }
 .note {
@@ -19,6 +21,19 @@ main > p {
 }
 .warn {
   color: var(--madder);
+}
+#setup {
+  margin: 24px 0;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#setup li {
+  margin-bottom: 10px;
+}
+code {
+  font: 14px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 article {
   margin-top: 28px;

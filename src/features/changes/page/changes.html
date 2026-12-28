@@ -15,8 +15,21 @@
         <h1>Changes to Selvedge</h1>
         <a href="/admin">Admin</a>
       </header>
-      <p>Ask the agent on <a href="/">the homepage</a> to change Selvedge itself. What it prepares waits here. Nothing goes live until you approve it.</p>
-      <p id="setup" class="warn" hidden></p>
+      <p>Selvedge is the software that runs this site. You can ask the agent on <a href="/">the homepage</a> to change it, for example to add a page or fix a bug. The agent doesn't touch the live site. It leaves each change here, with its tests, and you approve or discard it.</p>
+      <p class="note">This is only about Selvedge itself. Apps and copies that people make never come here, and nothing of theirs is built or tested. Changes to the homepage don't come here either. They go live as soon as the agent makes them.</p>
+      <section id="setup" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title">This isn't switched on yet</h2>
+        <p>Until the setup is finished, the agent can't send any changes here. The rest of the site works as usual.</p>
+        <p id="missing" class="warn"></p>
+        <p>Cloudflare tests each change to Selvedge before you can approve it. For that, it needs a key that can read but can't put anything live, so that a change can't go live by itself. You do this once, in Cloudflare:</p>
+        <ol>
+          <li><a href="https://dash.cloudflare.com/profile/api-tokens">Make an API token</a>. Choose a custom token, for this site's account only, with one permission: <b>Workers Builds Configuration: Read</b>.</li>
+          <li>Open this site's Worker in <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages">Workers &amp; Pages</a>. Under <b>Settings</b>, <b>Variables and Secrets</b>, add two secrets: <code>BUILDS_TOKEN</code> is that token, and <code>BUILDS_ACCOUNT</code> is your account ID.</li>
+          <li>Under <b>Settings</b>, <b>Builds</b>, <b>Previews Base</b>, choose that same token. Set the build command to <code>npm run build:live</code>, and the Preview command to <code>echo Tested</code>.</li>
+          <li>After that, and not before, turn on <b>Builds for Preview branches</b> in the same place.</li>
+        </ol>
+        <p class="note">Then load this page again. It checks the settings, and says what is still missing.</p>
+      </section>
       <p id="problem" class="warn" role="alert"></p>
       <p id="said" role="status">Reading the repository…</p>
       <div id="list"></div>

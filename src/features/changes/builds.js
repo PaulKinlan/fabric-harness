@@ -11,14 +11,17 @@ async function ask({ BUILDS_API = "https://api.cloudflare.com/client/v4", BUILDS
   return answer.result;
 }
 
+/** Whether the site was given what it needs to ask Cloudflare. */
+export const canSee = (env) => Boolean(env.BUILDS_ACCOUNT && env.BUILDS_TOKEN && env.BUILDS_WORKER);
+
 /** Why a branch can't be tested now, or null. A build runs the branch's own scripts, so nothing is pushed while such a build would get
  * the token that deploys. */
 export async function whyNoTests(env) {
-  if (!env.BUILDS_ACCOUNT || !env.BUILDS_TOKEN || !env.BUILDS_WORKER) return "The site can't see Cloudflare's builds yet. docs/self-hosting.md says how to set that up";
+  if (!canSee(env)) return "The setup isn't finished, so the site can't see how the tests of a change go. An admin finds the steps at /admin/changes";
   const { previews_enabled: on, previews_base_config: branches, production_settings: live } = await ask(env, `workers/${env.BUILDS_WORKER}`);
-  if (!on || !branches) return "Builds for Preview branches are off in Cloudflare, so nothing would test the change";
-  if (!branches.build_token_uuid || !live?.build_token_uuid || branches.build_token_uuid === live.build_token_uuid) return "In Cloudflare, Preview branches still build with the token that deploys. They need one that can't";
-  if (!TESTS.test(branches.build_command)) return "In Cloudflare, the build command for Preview branches doesn't run the tests. It has to be npm run build:live";
+  if (!on || !branches) return "“Builds for Preview branches” is off in Cloudflare, so nothing would test a change";
+  if (!branches.build_token_uuid || !live?.build_token_uuid || branches.build_token_uuid === live.build_token_uuid) return "In Cloudflare, the token under Previews Base is still the one that can deploy. Choose the one that can only read";
+  if (!TESTS.test(branches.build_command)) return "In Cloudflare, the build command under Previews Base doesn't run the tests. It has to be npm run build:live";
   return null;
 }
 
