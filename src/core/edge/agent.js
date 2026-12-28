@@ -5,6 +5,7 @@
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
 import features from "../../../dist/edge.js";
+import { inEditor } from "./framed.js";
 import { makeModel } from "./model.js";
 import { fromPi } from "./pi-talk.js";
 import css from "./style.css";
@@ -33,9 +34,21 @@ const say = (text) => {
 };
 // What to say once the page has loaded again.
 const sayAfter = (text) => (sessionStorage.selvedgeSay = text);
+function sayKept() {
+  if (!sessionStorage.selvedgeSay) return;
+  say(sessionStorage.selvedgeSay);
+  delete sessionStorage.selvedgeSay;
+}
 
 // The page starts again where it was. An address that only took a POST is asked with GET.
-const again = () => location.replace(location.pathname + location.search);
+// The edit page stays, because it may have changes that aren't saved. It takes in the new version by itself.
+const again = () => (safe ? changedHere() : location.replace(location.pathname + location.search));
+function changedHere() {
+  if (menu.matches(":popover-open")) menu.hidePopover();
+  sayKept();
+  api("state").then((now) => Object.assign(state, now), console.error);
+  document.dispatchEvent(new Event("selvedge-changed"));
+}
 
 const state = await api("state");
 const changed = new Set();
@@ -109,8 +122,15 @@ async function undoStep(step) {
   );
   again();
 }
+// The edit page is open in another tab, or was when the browser stopped.
+const seesEdits = !safe && !inEditor && state.owner && state.unpublished && /(?:^|;\s*)selvedge-edits=1/.test(document.cookie);
+function leaveEdits() {
+  document.cookie = "selvedge-edits=; Path=/; Max-Age=0";
+  again();
+}
 /** The core's own lines in the menu. */
 const LINES = [
+  { for: "owner", in: "top", place: 8, show: () => seesEdits && make("p", {}, "You see your changes from the edit page. They aren't published, so others don't. ", link("Show the published app", leaveEdits)) },
   { for: "visitor", in: "links", place: 10, show: () => state.user && link("Undo my last change", async () => ((await undoLast()).undone ? again() : say("There is nothing of yours to undo"))) },
   { for: "owner", in: "top", place: 10, show: () => state.problem && make("p", { class: "warn" }, `The newest version doesn't start, so people still get the one before. ${state.problem}`) },
   {
@@ -127,7 +147,7 @@ const LINES = [
   },
   { for: "owner", in: "buttons", place: 30, show: () => safe && make("button", { type: "button", click: () => location.assign("/") }, "Open the app") },
   { for: "owner", in: "links", place: 10, show: () => link("Undo my last change in the app", async () => ((await undoLast()).undone ? again() : say("There is nothing of yours to undo"))) },
-  { for: "owner", in: "links", place: 20, show: () => !safe && make("a", { href: "/_fabric/edit" }, "Open with the built-in agent") },
+  { for: "owner", in: "links", place: 20, show: () => !safe && make("a", { href: "/_fabric/edit" }, "Edit the files") },
   { for: "owner", in: "links", place: 30, show: () => safe && link("Put the built-in agent back into the app", restoreAgent) },
   { for: "owner", in: "links", place: 40, show: () => link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())) },
   { for: "both", in: "links", place: 100, show: () => make("a", { href: "/_fabric" }, "For agents and developers") },
@@ -207,9 +227,13 @@ function apiFor({ builtInFiles, notice }) {
       put: (key, value) => api("data", { op: "put", key, value }),
       delete: (key) => api("data", { op: "delete", key }),
     },
-    /** One request from the person. Everything until finish() is one step, and Undo takes it back whole. */
-    begin: (message) => api("begin", { message }),
-    finish: () => api("finish", {}),
+    /** One request from the person. Everything until finish() is one step, and Undo takes it back whole. On the edit page it waits there until it is published. */
+    begin: (message) => api(safe ? "editor/begin" : "begin", { message }),
+    async finish() {
+      const done = await api(safe ? "editor/finish" : "finish", {});
+      if (safe) changedHere();
+      return done;
+    },
     /** Asks the model, in the shape of Chat Completions, and yields its chunks. */
     ask: (body, options) => chunks("agent", body, options),
     /** The talk, which stays in this browser when the page loads again. */
@@ -249,13 +273,13 @@ async function startAgent() {
   await start(apiFor({ builtInFiles: true, notice }));
 }
 
-root.append(place, tab, menu, status);
+root.append(...(inEditor ? [status] : [place, tab, menu, status]));
 document.documentElement.append(host);
 // An app that empties its page doesn't take the way back with it.
 new MutationObserver(() => host.isConnected || document.documentElement.append(host)).observe(document, { childList: true, subtree: true });
-if (sessionStorage.selvedgeSay) {
-  say(sessionStorage.selvedgeSay);
-  delete sessionStorage.selvedgeSay;
-}
-if (state.owner) startAgent().catch((error) => say(`The agent didn't start: ${error.message}`));
+if (!inEditor) sayKept();
+if (seesEdits) say("You see changes that aren't published yet");
+if (inEditor) {
+  // Nothing more.
+} else if (state.owner) startAgent().catch((error) => say(`The agent didn't start: ${error.message}`));
 else if (safe) say("Only this app's owner can edit it. You can make a copy of your own");

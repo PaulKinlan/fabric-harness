@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/editor/edit.css" />
+    <title>Edit</title>
+    <script type="module" src="/_fabric/agent.js"></script>
+    <script type="module" src="/_fabric/page/editor/edit.js"></script>
+  </head>
+  <body class="edit" data-pane="code">
+    <header>
+      <h1 id="title">Edit</h1>
+      <p id="unsaved"></p>
+      <nav id="links" aria-label="More about this app"></nav>
+      <button id="show-preview" type="button" aria-pressed="false">Preview</button>
+      <button id="show-agent" type="button" aria-pressed="false" hidden>Agent</button>
+      <button id="discard" type="button" hidden>Discard</button>
+      <button id="save" type="button" disabled hidden>Save</button>
+      <button id="publish" type="button" class="primary" disabled hidden>Publish</button>
+    </header>
+    <nav id="panes" aria-label="What to show">
+      <button type="button" data-pane="files">Files</button>
+      <button type="button" data-pane="code">Code</button>
+      <button type="button" data-pane="preview">Preview</button>
+    </nav>
+    <div id="notes">
+      <p id="problem" role="alert" hidden></p>
+      <p id="live-clash" hidden></p>
+      <div id="clash" role="alert" hidden>
+        <p></p>
+        <button id="keep-mine" type="button">Keep mine</button>
+        <button id="take-saved" type="button">Use the other one</button>
+      </div>
+    </div>
+    <div id="room">
+      <main>
+        <section id="files" aria-labelledby="files-title">
+          <div class="bar">
+            <h2 id="files-title">Files</h2>
+            <button id="add" type="button" hidden>New file</button>
+          </div>
+          <div id="tree"></div>
+        </section>
+        <div id="size-files" class="split" role="separator" aria-orientation="vertical" aria-label="Width of the files" tabindex="0"></div>
+        <section id="code" aria-label="Code">
+          <ul id="tabs" aria-label="Open files"></ul>
+          <div id="file" class="bar" hidden>
+            <span id="path"></span>
+            <button id="revert" type="button">Put back</button>
+            <button id="rename" type="button">Rename</button>
+            <button id="delete" type="button">Delete</button>
+          </div>
+          <p id="empty">Pick a file to see its code.</p>
+          <div id="editor"></div>
+        </section>
+        <div id="size-preview" class="split" role="separator" aria-orientation="vertical" aria-label="Width of the preview" tabindex="0"></div>
+        <section id="preview" aria-label="Preview">
+          <form id="go" class="bar">
+            <button id="reload" type="button">Reload</button>
+            <input id="address" aria-label="Address in the app" value="/" autocomplete="off" spellcheck="false" />
+            <a id="open" href="/" target="_blank">Open</a>
+          </form>
+          <p id="paused" hidden>The preview didn't close properly last time, so the app may have stopped this page. <button id="resume" type="button">Load it again</button></p>
+        </section>
+      </main>
+    </div>
+    <footer>
+      <p id="said" role="status"></p>
+      <span id="where"></span>
+      <span id="kind"></span>
+    </footer>
+  </body>
+</html>

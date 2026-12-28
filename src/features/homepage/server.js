@@ -5,7 +5,7 @@ import { ownPolicy, personOf } from "../../core/visit.js";
 import { Homepage } from "./objects.js";
 
 // People sign in at this address, so a page here can't have scripts in its HTML.
-const policy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'"),
+const policy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
   TAIL = `<script type="module" src="/_fabric/page/homepage/edge.js"></script>`;
 
 async function page(visit) {
@@ -14,7 +14,7 @@ async function page(visit) {
 }
 
 // What the homepage has of an app's own addresses. People sign in here in another way, and its repository can't be pushed to.
-const AGENT = /^\/_fabric\/(edit|files\/.+|api\/(state|history|files|model|begin|edit|try|finish|undo|undo-last|data))$/;
+const AGENT = /^\/_fabric\/(edit|files\/.+|api\/(state|history|editor(\/(save|discard|publish|begin|finish))?|files|model|begin|edit|try|finish|undo|undo-last|data))$/;
 
 const HISTORY = /^\/_fabric\/history(\/|$)/;
 

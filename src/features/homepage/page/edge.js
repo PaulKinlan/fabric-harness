@@ -2,6 +2,7 @@
 // (templates/home), and this isn't part of a copy. For a visitor, the agent changes nothing here. A request makes a copy, and the agent in
 // that takes it up. An admin gets the real agent, and changes the homepage itself.
 import { makeChat } from "../../../../templates/blank/agent/chat.js";
+import { inEditor } from "../../../core/edge/framed.js";
 import css from "./edge.css";
 import { make } from "../../../core/edge/ui.js";
 
@@ -62,7 +63,8 @@ const doing = (work) => async (event) => {
   }
 };
 const { user, links } = await (await fetch("/api/me")).json();
-if (user?.admin) import("/_fabric/agent.js").catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
+if (inEditor) place.remove();
+else if (user?.admin) import("/_fabric/agent.js").catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
 else visitorsChat();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else

@@ -67,15 +67,12 @@ a {
   display: none !important;
 }
 
-.card main,
-.edit {
-  max-width: 760px;
-  padding: 40px 24px 40px 38px;
-}
 .card main {
   max-width: 480px;
   margin: 8dvh auto 0;
+  padding: 40px 24px 40px 38px;
 }
+
 h1 {
   margin: 0 0 8px;
   font-size: 1.8rem;
