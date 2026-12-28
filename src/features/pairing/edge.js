@@ -14,16 +14,18 @@ async function address({ state, api }, wish) {
 
 export default [
   {
+    home: true,
     for: "owner",
     in: "links",
     place: 55,
     show: (tools) => (tools.state.draft ? tools.link("Pair an agent", async () => location.assign(await address(tools))) : tools.make("a", { href: pairAt(tools.state) }, "Pair an agent")),
   },
   {
+    home: true,
     for: "owner",
     instead: (tools) => ({
       label: "Pair my own agent",
-      text: `Pair an agent that you have, such as Claude Code or Codex. You get a prompt for it, and it changes this app through Fabric.${tools.state.draft ? " This saves the app first, with a passkey." : ""}`,
+      text: `Pair an agent that you have, such as Claude Code or Codex. You get a prompt for it, and it changes ${tools.state.id === "home" ? "the homepage" : "this app"} through Fabric.${tools.state.draft ? " This saves the app first, with a passkey." : ""}`,
       address: (wish) => address(tools, wish),
     }),
   },

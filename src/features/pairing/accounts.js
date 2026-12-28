@@ -1,6 +1,7 @@
 // The pairings, in the Accounts object. `asked_to_pair` has those under way, and `paired` those that work. Only hashes of tokens and codes are kept.
 import { outcome, random, Refused, sha256 } from "../../core/core.js";
 import { ID } from "../../core/visit.js";
+import { HOMEPAGE } from "./where.js";
 
 const MINUTE = 60_000,
   TRIES = 5;
@@ -35,6 +36,10 @@ const methods = {
     if (!app) {
       if (!this.env.HOME) throw new Refused(400, "This site has one app. Pair with that");
       return null;
+    }
+    if (app === HOMEPAGE && this.env.HOME) {
+      if (!(await this.person(person))?.admin) throw new Refused(403, "Only admins can change the homepage");
+      return { id: HOMEPAGE, title: "The homepage" };
     }
     const { ok } = isApp(app, this.env) ? await this.env.APPS.getByName(app).state(person) : {};
     if (!ok?.owner) throw new Refused(403, "That app isn't saved in your account");
@@ -135,10 +140,10 @@ const methods = {
   async pairedAs(token) {
     if (!token.startsWith("selvedge_agent_")) return null;
     const row = this.one(
-      "UPDATE paired SET used = ? WHERE hash = ? AND person IN (SELECT id FROM people) RETURNING id, app, name, person, (SELECT name FROM people WHERE id = person) AS called",
+      "UPDATE paired SET used = ? WHERE hash = ? AND person IN (SELECT id FROM people) RETURNING id, app, name, person, (SELECT name FROM people WHERE id = person) AS called, person IN (SELECT person FROM admins) AS admin",
       ...[Date.now(), await sha256(token)],
     );
-    return row ? { id: row.id, agent: row.name, app: row.app, person: { id: row.person, name: row.called } } : null;
+    return row ? { id: row.id, agent: row.name, app: row.app, person: { id: row.person, name: row.called }, admin: Boolean(row.admin) } : null;
   },
   pairedOf(secret) {
     return outcome(async () => {

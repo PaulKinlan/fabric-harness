@@ -70,9 +70,9 @@ test("someone who isn't signed in on the main site any more keeps the request", 
   await page.context().clearCookies({ name: main.name, domain: main.domain });
   await page.getByLabel("Message to the agent").fill("Add a clock");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  // The site's own account comes first where it is offered, because it needs nothing.
+  // Pairing comes first here too.
   await page.getByRole("button", { name: "Start on this site's account" }).waitFor();
-  assert.deepEqual((await buttons(page)).slice(0, 2), ["Start on this site's account", "Pair my own agent"]);
+  assert.deepEqual((await buttons(page)).slice(0, 2), ["Pair my own agent", "Start on this site's account"]);
   await page.getByRole("button", { name: "Pair my own agent" }).click();
   await page.getByRole("button", { name: "Use a passkey I have here" }).click();
   await page.getByRole("button", { name: "Make a code" }).waitFor();

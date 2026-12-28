@@ -42,10 +42,10 @@ export function makeModel({ router, siteModel, dialog, changed, instead, leave }
     let to;
     const picked = await dialog({
       title: usedUp ? "The free questions are used up" : other ? "Bring your own agent" : "Connect a model",
-      text: other ? `${other.text} Or connect a model account, and use the agent in this page.` : "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
+      text: other ? `${other.text} Or use the agent in this page, ${site ? "on this site's account or " : ""}with a model account of yours.` : "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
       buttons: [
-        ...(site ? [{ label: "Start on this site's account", value: "site", primary: true }] : []),
-        ...(other ? [{ label: other.label, value: "other", primary: !site, act: async () => (to = await other.address(wish)) }] : []),
+        ...(other ? [{ label: other.label, value: "other", primary: true, act: async () => (to = await other.address(wish)) }] : []),
+        ...(site ? [{ label: "Start on this site's account", value: "site", primary: !other }] : []),
         { label: "Connect a model account", value: "own", primary: !site && !other, act: async () => (await own) && ai.choose() },
       ],
       note: site

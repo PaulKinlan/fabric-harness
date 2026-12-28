@@ -12,7 +12,7 @@ Written on 28 December 2026. Paul approved the design that day. Not built yet. P
 
 **Pairing, started by you.** "Pair an agent" in an app's menu, or on your dashboard, gives you a short text to paste into your agent. It holds the address and a code that works once, for ten minutes. The agent is then paired.
 
-**Pairing, when the agent in the page needs a model.** Pairing is the first choice there, and connecting a model account the second (Paul, 28 December 2026). This is in a copy, and when the site's free questions run out. What you asked for goes along into the text for your agent. An app that isn't saved yet is saved on the way, because a pairing belongs to an account.
+**Pairing, when the agent in the page needs a model.** Pairing is the first choice there, and the site's account or a model account comes after it (Paul, 28 December 2026). This is in new apps, in copies, on the homepage for an admin, and when the site's free questions run out. What you asked for goes along into the text for your agent. An app that isn't saved yet is saved on the way, because a pairing belongs to an account.
 
 **Pairing, started by the agent.** The agent reads `/_fabric`, asks to pair, and gives you a link. You sign in with your passkey, and the page shows the agent's name and what it will be able to do. You choose **this app** or **all my apps**, and press Approve. The page gives you a code to pass back to the agent. The code is there so that a stranger who sends you a link can't get in with your click alone.
 
@@ -30,9 +30,11 @@ Written on 28 December 2026. Paul approved the design that day. Not built yet. P
 | Read and change the app's shared data | No | That app | All your apps |
 | Answer messages, accept suggestions | No | That app | All your apps |
 | Make a new app that is yours at once | No | No | Yes |
-| Passkeys, pairing other agents, deleting an app or the account, admin pages, the real homepage | No | No | No |
+| Passkeys, pairing other agents, deleting an app or the account, admin pages | No | No | No |
 
 The last row is **(proposed)**. It is less than the owner can do, on purpose: these can't be undone, or would let an agent keep its access after you disconnect it.
+
+**The main site's homepage** is an app that its admins own together. An admin pairs an agent with it from its menu. Such an agent changes only its `app/`, through the tools and not with git, and only while the person is an admin. "All my apps" doesn't include it. Selvedge's server code stays out of reach.
 
 ## How it works
 

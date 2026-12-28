@@ -149,7 +149,7 @@ function passkeyRow(passkey, only) {
   );
 }
 function agentRow(agent, apps) {
-  const reach = agent.app ? `Can change ${apps.find((app) => app.id === agent.app)?.title ?? "an app that is gone"}` : "Can change all your apps";
+  const reach = agent.app === "home" ? "Can change the site's homepage, while you are an admin" : agent.app ? `Can change ${apps.find((app) => app.id === agent.app)?.title ?? "an app that is gone"}` : "Can change all your apps";
   const disconnect = () =>
     dialog({
       title: `Disconnect ${agent.name}?`,

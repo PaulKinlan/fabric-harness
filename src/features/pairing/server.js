@@ -5,7 +5,7 @@ import { aboutPairing } from "./about.js";
 import { accounts } from "./accounts.js";
 import { app } from "./app.js";
 import { mcp } from "./tools.js";
-import { addressOf, siteOf } from "./where.js";
+import { addressOf, HOMEPAGE, siteOf } from "./where.js";
 
 const tokenOf = (request) => /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
 
@@ -25,7 +25,7 @@ function given({ token, agent, person, app }, visit) {
     person: person.name,
     app,
     mcp: `${at}/_fabric/mcp`,
-    how: `Keep the token secret, and send it only to ${app ? at : `${at} and the addresses of its apps`}. Send it as "Authorization: Bearer <token>" to the MCP address, or use it as the password for git. ${visit.url.origin}/_fabric says more.`,
+    how: `Keep the token secret, and send it only to ${app ? at : `${at} and the addresses of its apps`}. Send it as "Authorization: Bearer <token>" to the MCP address${app === HOMEPAGE ? "" : ", or use it as the password for git"}. ${visit.url.origin}/_fabric says more.`,
   };
 }
 
