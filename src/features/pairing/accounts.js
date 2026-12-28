@@ -51,16 +51,18 @@ const methods = {
       return { id, agent, until };
     });
   },
+  // `left` is how many milliseconds something still works. A time would depend on the clock of the person's computer.
   /** What the page shows: who asks, if someone does, and which app it is about. */
   pairAsking(secret, id, app) {
     return outcome(async () => {
       const user = await this.signedIn(secret),
-        row = id && this.one("SELECT name, app, person FROM asked_to_pair WHERE id = ? AND until > ?", id, Date.now());
+        row = id && this.one("SELECT name, app, person, until FROM asked_to_pair WHERE id = ? AND until > ?", id, Date.now());
       if (id && (!row || row.person)) throw new Refused(404, "This link has been used, or is too old. Ask your agent for a new one");
       const about = (row ? row.app : app) || (this.env.HOME ? null : "own");
       return {
         user: { name: user.name },
         agent: row?.name ?? null,
+        left: row ? row.until - Date.now() : null,
         app: about && (await this.ownApp(user.id, about).catch(() => ({ id: about, title: null }))),
         one: !this.env.HOME,
       };
@@ -78,7 +80,7 @@ const methods = {
         ...[user.id, app, hash, Date.now() + 10 * MINUTE, id, Date.now()],
       );
       if (!row) throw new Refused(404, "This link has been used, or is too old. Ask your agent for a new one");
-      return { code, agent: row.name };
+      return { code, agent: row.name, left: 10 * MINUTE };
     });
   },
   pairConfirm(id, code) {
@@ -106,7 +108,7 @@ const methods = {
       const about = await this.ownApp(user.id, app);
       this.sql.exec("DELETE FROM asked_to_pair WHERE until < ?", Date.now());
       this.sql.exec("INSERT INTO asked_to_pair (id, app, person, hash, until) VALUES (?, ?, ?, ?, ?)", `code:${crypto.randomUUID()}`, about?.id ?? null, user.id, hash, until);
-      return { code, until, app: about };
+      return { code, left: 10 * MINUTE, app: about };
     });
   },
   pairClaim(code, name) {

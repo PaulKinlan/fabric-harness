@@ -17,10 +17,32 @@ const show = (next, text, note) => {
   $("done").hidden = false;
   $("copy").focus();
 };
-const minutes = "It works once, for ten minutes.";
+let ticking;
+/** Counts down for `left` milliseconds, and then puts `over` in place of what has run out. */
+function countDown(what, left, over) {
+  const end = Date.now() + left,
+    time = $("left").querySelector("time");
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000)),
+      [m, s] = [Math.floor(seconds / 60), seconds % 60];
+    time.dateTime = `PT${m}M${s}S`;
+    time.textContent = `${m}:${String(s).padStart(2, "0")}`;
+    if (seconds) return;
+    clearInterval(ticking);
+    $("form").hidden = $("done").hidden = $("left").hidden = true;
+    $("text").textContent = "";
+    $("problem").textContent = over;
+    $("again").hidden = Boolean(id); // An agent that asked has to ask again itself.
+  };
+  clearInterval(ticking);
+  $("left").querySelector("span").textContent = `${what} runs out in`;
+  $("left").hidden = false;
+  ticking = setInterval(tick, 1000);
+  tick();
+}
 
 try {
-  const { user, agent, app, one } = (await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`)) ?? {};
+  const { user, agent, app, one, left } = (await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`)) ?? {};
   if (!user) await new Promise(() => {}); // On the way to signing in.
   const mine = Boolean(app?.title);
   $("why").textContent = agent
@@ -36,6 +58,7 @@ try {
   for (const input of $("form").reach) input.required = true;
   $("go").textContent = agent ? "Approve" : "Make a code";
   $("form").hidden = false;
+  if (agent) countDown("This request", left, "This request has run out. Ask your agent for a new link.");
 
   $("form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -44,15 +67,17 @@ try {
     const only = $("form").reach.value === "app" ? app.id : null;
     try {
       if (agent) {
-        const { code } = await call("approve", { id, app: only });
-        show(`Now give this code to “${agent}”. It isn't paired until you do.`, code, minutes);
+        const { code, left } = await call("approve", { id, app: only });
+        show(`Now give this code to “${agent}”. It isn't paired until you do.`, code, "It works once.");
+        countDown("The code", left, "The code has run out. Ask your agent for a new link.");
       } else {
-        const { code } = await call("code", { app: only });
+        const { code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
           `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${location.origin}/_fabric to see what you can do.`,
-          `${minutes} Whoever has the code can act for you, so give it only to your agent.`,
+          `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
+        countDown("The code", left, "The code has run out.");
       }
     } catch (error) {
       $("problem").textContent = error.message;
@@ -62,6 +87,7 @@ try {
 } catch (error) {
   $("problem").textContent = error.message;
 }
+$("again").addEventListener("click", () => location.reload());
 $("copy").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText($("text").textContent);

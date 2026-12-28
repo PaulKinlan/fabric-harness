@@ -32,6 +32,9 @@ input[type="radio"] {
 span {
   overflow-wrap: anywhere;
 }
+time {
+  font-variant-numeric: tabular-nums;
+}
 #text {
   padding: 14px;
   border: 1px solid var(--line);

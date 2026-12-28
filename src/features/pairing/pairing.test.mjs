@@ -96,6 +96,33 @@ test("a person starts from the app's menu, and the agent publishes with no page 
   assert.doesNotMatch((await ask(`${cy.app}/seen`, { headers: { authorization: `Bearer ${token}` } })).text, /authorization/);
 });
 
+test("the page counts down until a request or a code runs out", async () => {
+  const cat = await owner("Cat"),
+    { page } = cat,
+    time = page.locator("#left time");
+  await page.goto(at.site);
+  await page.clock.install();
+  const { verifyUrl } = (await ask(`${cat.app}/_fabric/agents/register`, { body: { name: "Claude" } })).json;
+  await page.goto(verifyUrl);
+  await page.getByText(/This request runs out in (30:00|29:\d\d)/).waitFor();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByText(/The code runs out in (10:00|9:\d\d)/).waitFor();
+  assert.match(await time.getAttribute("datetime"), /^PT(10M0|9M\d+)S$/);
+  if (shots) await page.screenshot({ path: `${shots}/pair-countdown.png` });
+  await page.clock.fastForward("10:01");
+  await page.getByText("The code has run out. Ask your agent for a new link.").waitFor();
+  assert.equal(await page.locator("#text").textContent(), "");
+  assert.ok(await page.getByRole("button", { name: "Make a new code" }).isHidden());
+
+  await page.goto(`${at.site}/_fabric/pair?app=${cat.id}`);
+  await page.getByRole("button", { name: "Make a code" }).click();
+  await time.waitFor();
+  await page.clock.fastForward("10:01");
+  await page.getByRole("button", { name: "Make a new code" }).click();
+  await page.getByRole("button", { name: "Make a code" }).waitFor();
+  assert.deepEqual(cat.problems, []);
+});
+
 test("a token for one app doesn't work anywhere else, and no token reaches the account", async () => {
   const [dee, eli] = [await owner("Dee"), await owner("Eli")],
     one = await pair(dee, dee.id),
