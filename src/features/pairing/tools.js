@@ -115,7 +115,8 @@ const ACCOUNT_TOOLS = {
     },
   },
 };
-const withApp = (tool) => ({ ...tool, inputSchema: object({ app: { type: "string", description: "The app's id, from list_apps. Leave it out if you are paired with only one" }, ...tool.inputSchema.properties }, tool.inputSchema.required) });
+// An agent that is paired with one app can leave the app out.
+const withApp = (tool, only) => ({ ...tool, inputSchema: object({ app: { type: "string", description: "The app's id, from list_apps" }, ...tool.inputSchema.properties }, [...(only ? [] : ["app"]), ...tool.inputSchema.required]) });
 /** The homepage, for an agent that an admin paired with it. One that is paired with all of someone's apps doesn't get it. */
 async function homepageFor({ homepage, home }, { app, admin, person }) {
   if (app !== HOMEPAGE) throw new Refused(403, "Changing the homepage needs a pairing with the homepage. An admin starts that in its menu");
@@ -124,9 +125,9 @@ async function homepageFor({ homepage, home }, { app, admin, person }) {
   return { app: homepage, address: home, me: { id: ADMINS, name: person.name } };
 }
 /** These, and those that other features give. */
-function toolsFor({ id, site }) {
+function toolsFor({ id, site }, { app }) {
   const all = { ...TOOLS, ...Object.fromEntries(site.given("tools").map(({ name, ...tool }) => [name, tool])) };
-  return id ? all : { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(all).map(([name, tool]) => [name, withApp(tool)])) };
+  return id ? all : { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(all).map(([name, tool]) => [name, withApp(tool, app)])) };
 }
 
 export async function mcp(visit, paired) {
@@ -135,7 +136,7 @@ export async function mcp(visit, paired) {
   if (Array.isArray(message) || typeof message !== "object" || !message) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one message at a time" } }, { status: 400 });
   if (message.id === undefined) return new Response(null, { status: 202 });
   const answer = (part) => json({ jsonrpc: "2.0", id: message.id, ...part }),
-    tools = toolsFor(visit);
+    tools = toolsFor(visit, paired);
   switch (message.method) {
     case "initialize":
       return answer({
