@@ -32,6 +32,7 @@ for (const name of ["cordis", "pi"]) {
   }
 }
 await cp(`${root}src/page`, `${root}dist/public`, { recursive: true });
+for (const name of ["page.html", "page.js", "page.css"]) await cp(`${root}src/features/pairing/${name}`, `${fabric}/pair/${name}`);
 // The main site's first page is an app like any other, so that people can copy it. The site shows the same files.
 const home = await read("templates/home");
 for (const name of ["own.css", "favicon.svg"]) home[`app/${name}`] = await readFile(`${root}src/page/${name}`, "utf8");

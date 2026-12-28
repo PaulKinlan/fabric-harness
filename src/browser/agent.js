@@ -175,6 +175,7 @@ async function fillMenu() {
       safe && link("Put the built-in agent back into the app", restoreAgent),
       link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())),
       !state.draft && link("Use git", gitAddress),
+      !state.draft && make("a", { href: `${state.home}/_fabric/pair?app=${state.id}` }, "Pair an agent"),
       make("a", { href: "/_fabric" }, "For agents and developers"),
     ),
   );

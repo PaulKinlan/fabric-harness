@@ -1,6 +1,7 @@
 // People: a name and passkeys, and nothing else. After fabric-starter-kit's kernel/accounts.ts (Apache-2.0).
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { DurableObject } from "cloudflare:workers";
+import { accounts as pairing } from "../features/pairing/accounts.js";
 import { outcome, random, Refused, sha256, toBytes, toText } from "./core.js";
 
 const MONTH = 30 * 86_400_000,
@@ -19,7 +20,7 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS apps (id TEXT PRIMARY KEY, person TEXT, title TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS made (id TEXT PRIMARY KEY, harness TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS admins (person TEXT PRIMARY KEY, by TEXT, at INTEGER);
-      CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY);`);
+      CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY);${pairing.tables}`);
   }
   one(text, ...values) {
     return this.sql.exec(text, ...values).toArray()[0];
@@ -180,6 +181,7 @@ export class Accounts extends DurableObject {
     return this.sql.exec("SELECT id, title, at FROM apps WHERE person = ? ORDER BY at DESC", person).toArray();
   }
 }
+Object.assign(Accounts.prototype, pairing.methods);
 
 const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
 

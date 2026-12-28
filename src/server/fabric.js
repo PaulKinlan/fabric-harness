@@ -1,3 +1,5 @@
+import { aboutPairing } from "../features/pairing/about.js";
+
 const listing = (files) => `Its files: ${Object.keys(files)
   .map((path) => `\`${path}\``)
   .join(", ")}`;
@@ -32,7 +34,8 @@ Its owner can make a git password from the app's menu. Then:
 
 A push goes live if the app still answers its first page. If it doesn't, the last version that worked stays live.
 The owner can also open ${site}/_fabric/edit, which always has a working agent.
-`;
+
+${aboutPairing(site)}`;
 
 /** The same, for the main site's first page. */
 export const aboutHome = (site, { files }) => `# Selvedge
@@ -47,4 +50,5 @@ A blank page with an agent built in. Ask for an app, and the page becomes it. Th
 
 ${listing(files)}
 
-${forking(site)}`;
+${forking(site)}
+${aboutPairing(site)}`;

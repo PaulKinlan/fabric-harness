@@ -2,6 +2,7 @@
 // deleted after a week. After that, the repository in Artifacts is the real copy of the code. This object keeps the text of the
 // newest version ("head", which the owner edits) and of the last one that started ("live", which everyone else gets).
 import { DurableObject } from "cloudflare:workers";
+import { app as pairing } from "../features/pairing/app.js";
 import { DataLog } from "../shared/datalog.js";
 import { checkFiles, isAppFile, mergeFiles } from "../shared/merge.js";
 import { outcome, random, Refused, sha256, within } from "./core.js";
@@ -494,23 +495,23 @@ export class App extends DurableObject {
       return key;
     });
   }
-  // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push.
-  async git(key, writes, path, request) {
-    const { id, draft } = this.need();
+  // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push, or an agent that is paired with them.
+  async git(key, writes, path, request, paired = null) {
+    const { id, draft, owner } = this.need();
     if (draft) return new Response("This app is a draft, and has no repository yet", { status: 404 });
     if (writes) {
       const kept = this.read("key");
-      if (!kept || !key || (await sha256(key)) !== kept)
+      if (paired ? paired.person.id !== owner : !kept || !key || (await sha256(key)) !== kept)
         return new Response("This needs the app's git password", { status: 401, headers: { "www-authenticate": 'Basic realm="Selvedge"' } });
     }
     if (path !== "git-receive-pack") return (await passGit(this.env, id, path, request)).response;
     return this.inTurn(async () => {
       const { pushed, response } = await passGit(this.env, id, path, request);
-      if (pushed) await this.afterPush();
+      if (pushed) await this.afterPush(paired?.agent);
       return response;
     });
   }
-  async afterPush() {
+  async afterPush(agent) {
     const { owner } = this.need();
     await this.repo(async (repo) => {
       const head = await repo.head();
@@ -522,10 +523,11 @@ export class App extends DurableObject {
       } catch (error) {
         problem = error.message;
       }
-      this.step({ oid: head, message: "Pushed with git", by: owner });
+      this.step({ oid: head, message: `Pushed with git${agent ? ` (${agent})` : ""}`, by: owner });
       if (!problem) return void (await this.settle(head, files));
       this.write("head", head);
       this.write("problem", problem);
     });
   }
 }
+Object.assign(App.prototype, pairing.methods);

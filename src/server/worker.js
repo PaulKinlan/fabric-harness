@@ -4,6 +4,7 @@
 import cordisFiles from "../../dist/templates/cordis.json";
 import homeFiles from "../../dist/templates/home.json";
 import piFiles from "../../dist/templates/pi.json";
+import pairing, { pairedAs } from "../features/pairing/server.js";
 import { admin } from "./admin.js";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
@@ -105,12 +106,29 @@ const fromHere = (request, url) => {
   if (request.headers.get("origin") !== url.origin) throw new Refused(403, "Only this site's own pages can do that");
 };
 
+// What a feature gets with a request to one of its own addresses. `id` is the app, or undefined on the main site.
+const forFeature = (request, env, url, id) => ({
+  ...{ request, env, url, id },
+  home: homeAddress(url, env),
+  atApp: (app) => appAddress(url, app, env.HOME),
+  secret: cookieOf(request, url),
+  sender: senderOf(request),
+  fromHere: () => fromHere(request, url),
+  page: (name) => ownPage(env, url, name),
+  newApp(harness, title) {
+    if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
+    return makeApp(request, env, url, { harness, title, files: templates[harness] });
+  },
+});
+
 // --- The main site ---
 
 async function home(request, env, url) {
   const [what, step, ...more] = url.pathname.split("/").filter(Boolean),
     accounts = env.ACCOUNTS.getByName("all");
   if (what === "_fabric") {
+    const feature = pairing.site[`${request.method} ${url.pathname}`];
+    if (feature) return feature(forFeature(request, env, url));
     if (url.pathname.startsWith("/_fabric/git/")) return projectGit(request, env, url, url.pathname.slice("/_fabric/git/".length));
     if (request.method === "POST" && url.pathname === "/_fabric/start") return startApp(request, env, url);
     if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, () => homeApp, "home");
@@ -199,7 +217,9 @@ const BUILT_IN = /^\/_fabric\/(agent\.js|lib\/[a-z]+\.js|built-in\/(?:cordis|pi)
 async function fabric(request, env, url, id, app) {
   const path = url.pathname,
     get = request.method === "GET" || request.method === "HEAD";
-  if (path.startsWith("/_fabric/git")) return git(request, url, app, path.slice("/_fabric/git/".length));
+  const feature = pairing.app[`${request.method} ${path}`];
+  if (feature) return feature(forFeature(request, env, url, id));
+  if (path.startsWith("/_fabric/git")) return git(request, env, url, id, app, path.slice("/_fabric/git/".length));
   if (get) {
     if (path === "/_fabric") {
       const source = unwrap(await app.source());
@@ -285,7 +305,7 @@ async function projectGit(request, env, url, path) {
   return (await passGit(env, PROJECT, path, request)).response;
 }
 
-async function git(request, url, app, path) {
+async function git(request, env, url, id, app, path) {
   if (!["info/refs", "git-upload-pack", "git-receive-pack"].includes(path)) throw new Refused(404, "Not found");
   const writes = path === "git-receive-pack" || url.searchParams.get("service") === "git-receive-pack",
     given = /^Basic (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -296,5 +316,6 @@ async function git(request, url, app, path) {
     // Not a password.
   }
   if (Number(request.headers.get("content-length")) > 20_000_000) throw new Refused(413, "That is too large");
-  return app.git(key, writes, path, request);
+  const paired = await pairedAs(env, key);
+  return app.git(key, writes, path, request, paired && (!paired.app || paired.app === id) ? paired : null);
 }

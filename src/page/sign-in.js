@@ -1,7 +1,7 @@
 const $ = (id) => document.querySelector(`#${id}`),
   app = new URLSearchParams(location.search).get("app"),
   claim = new URLSearchParams(location.hash.slice(1)).get("claim") ?? undefined;
-const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : "/";
+const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : (/^\/_fabric\/[\w/-]+(\?[\w=&-]*)?$/.exec(new URLSearchParams(location.search).get("back") ?? "")?.[0] ?? "/");
 const post = async (step, body) => {
   const response = await fetch(`/api/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
