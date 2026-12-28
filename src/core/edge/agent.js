@@ -1,5 +1,5 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
-//   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
+//   { for: "owner", "visitor" or "both", in: "places", "top", "buttons" or "links", place, show: (tools) => element or nothing }
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
@@ -11,6 +11,8 @@
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
 import features from "../../../dist/edge.js";
+import { splitAttached } from "../shared/attached.js";
+import { haveFiles, useAttached, withFiles } from "./attached.js";
 import { inEditor } from "./framed.js";
 import { makeModel } from "./model.js";
 import { fromPi } from "./pi-talk.js";
@@ -67,6 +69,7 @@ let working = false; // The agent is at a request.
 const here = (all) => all.filter((one) => state.id !== "home" || one.home);
 const model = makeModel({
   router: state.router,
+  files: { has: haveFiles, put: withFiles },
   siteModel: state.siteModel,
   dialog: (given) => ask(root, given),
   changed: () => changed.forEach((one) => one()),
@@ -194,7 +197,8 @@ async function fillMenu() {
     part = (name) => lines.filter((one) => one.in === name).flatMap((one) => one.show({ ...tools, steps }) || []),
     buttons = part("buttons");
   menu.replaceChildren(
-    make("h2", {}, state.title),
+    ...part("places"),
+    make("h2", {}, state.id === "home" ? "Home" : state.title),
     ...part("top"),
     ...(buttons.length ? [make("div", { class: "row" }, buttons)] : []),
     ...(state.owner ? [make("h3", {}, "Steps"), listOf(steps)] : []),
@@ -258,7 +262,7 @@ function apiFor({ builtInFiles, notice }) {
       delete: (path) => api("edit", { path, text: null }),
     },
     /** What this site adds to the agent. */
-    tools: given.flatMap((one) => one.tools ?? []),
+    tools: [useAttached((path, text) => api("edit", { path, text })), ...given.flatMap((one) => one.tools ?? [])],
     notes: given.map((one) => one.notes),
     /** Asks the working copy for a page, before anyone else sees it: { path, method, body, type }. */
     try: (request) => api("try", request),
@@ -268,7 +272,7 @@ function apiFor({ builtInFiles, notice }) {
       delete: (key) => api("data", { op: "delete", key }),
     },
     /** One request from the person. Everything until finish() is one step, and Undo takes it back whole. On the edit page it waits there until it is published. */
-    begin: (message) => ((working = true), api(safe ? "editor/begin" : "begin", { message })),
+    begin: (message) => ((working = true), api(safe ? "editor/begin" : "begin", { message: splitAttached(message).text })),
     async finish() {
       const done = await api(safe ? "editor/finish" : "finish", {}).finally(() => (working = false));
       leave();

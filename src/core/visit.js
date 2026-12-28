@@ -16,6 +16,10 @@ const cookieName = (url) => (url.protocol === "https:" ? "__Host-selvedge" : "se
 export const ownPolicy = (env) =>
   `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 
+// What brings the bar with the site's places (src/features/places/). The edit page has the menu instead, and needs all of its height.
+const BAR = ['<link rel="stylesheet" href="/_fabric/page/places/bar.css" /><script type="module" src="/_fabric/page/places/bar.js"></script></head>', '<nav id="places" aria-label="Site"></nav>'];
+const withBar = (page) => page.replace("</head>", BAR[0]).replace(/<body[^>]*>/, (body) => body + BAR[1]);
+
 export const personOf = (user) => user && { id: user.id, name: user.name };
 
 export class Visit {
@@ -110,7 +114,7 @@ export class Visit {
   }
   /** One of our own pages: "admin/admin" is src/features/admin/page/admin.html. */
   page(name) {
-    return new Response(pages[name], {
+    return new Response(this.env.HOME && name !== "editor/edit" ? withBar(pages[name]) : pages[name], {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy": ownPolicy(this.env),

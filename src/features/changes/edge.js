@@ -137,7 +137,6 @@ function shelf({ state, make, ask, say }) {
 
 export default [
   { home: true, for: "owner", in: "shelf", place: 30, show: shelf },
-  { home: true, for: "owner", in: "links", place: 90, show: ({ state, make }) => state.id === "home" && make("a", { href: "/admin/changes" }, "Changes to Selvedge") },
   { home: true, agent: () => ({ tools: makeTools(), notes: NOTES }) },
   { agent: ({ state }) => ({ notes: ELSEWHERE(!state.one && state.signIn && new URL(state.signIn, location.href).origin) }) },
 ];

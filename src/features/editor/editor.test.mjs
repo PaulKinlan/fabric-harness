@@ -274,18 +274,18 @@ test("an admin edits the homepage in the same way, and only its app/", { timeout
   await page.getByText("Ada").first().waitFor();
   await page.goto(`${at.site}/_fabric/edit`);
   await page.locator("#tree").getByRole("button", { name: "page.html" }).click();
-  await page.locator(".cm-content", { hasText: "What should this page be?" }).click();
+  await page.locator(".cm-content", { hasText: "What do you want to make?" }).click();
   const preview = page.frameLocator("#preview iframe");
-  await preview.getByLabel("What should this page be?").waitFor();
+  await preview.getByLabel("What do you want to make?").waitFor();
   const given = await page.evaluate(async () => {
     const { at, files } = await (await fetch("/_fabric/api/editor")).json(),
       save = async (changes) => (await fetch("/_fabric/api/editor/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at, changes }) })).status;
-    return [await save({ "agent/chat.js": "x" }), await save({ "app/page.html": files["app/page.html"].replace("What should this page be?", "What shall we make?") })];
+    return [await save({ "agent/chat.js": "x" }), await save({ "app/page.html": files["app/page.html"].replace("What do you want to make?", "What shall we make?") })];
   });
   assert.deepEqual(given, [400, 200]);
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await preview.getByLabel("What shall we make?").waitFor();
-  assert.match((await ask(at.site, { cookie: "selvedge-edits=1" })).text, /What should this page be\?/);
+  assert.match((await ask(at.site, { cookie: "selvedge-edits=1" })).text, /What do you want to make\?/);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.locator("#said", { hasText: "Published." }).waitFor();
   assert.match((await ask(at.site)).text, /What shall we make\?/);

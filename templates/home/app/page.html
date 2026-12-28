@@ -10,9 +10,10 @@
   </head>
   <body class="blank">
     <form id="start">
-      <label for="wish">What should this page be?</label>
-      <textarea id="wish" name="wish" rows="2" placeholder="A packing list I can share with friends" required autofocus></textarea>
-      <div class="under">
+      <label for="wish">What do you want to make?</label>
+      <p id="about">Say it, type it, or show it. You get a new app.</p>
+      <div class="box">
+        <textarea id="wish" name="wish" rows="4" placeholder="A packing list I can share with friends" aria-describedby="about" required autofocus></textarea>
         <button>Make it</button>
       </div>
       <p id="problem" role="alert"></p>

@@ -109,7 +109,7 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await page.goto(at.site);
   admin.problems.length = 0; // The refusal at /admin, from before.
   await page.getByRole("button", { name: "Change this app" }).click();
-  await say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, { name: "edit_file", path: "agent/chat.js", old: "a", new: "b" }, { name: "try_app", path: "/" }, "Changed the question."));
+  await say(script({ name: "edit_file", path: "app/page.html", old: "What do you want to make?", new: "What shall we make?" }, { name: "edit_file", path: "agent/chat.js", old: "a", new: "b" }, { name: "try_app", path: "/" }, "Changed the question."));
   await page.getByRole("button", { name: "Start on this site's account" }).click();
   await page.getByText("Changed the question.", { exact: true }).waitFor();
   await page.getByLabel("What shall we make?").waitFor();
@@ -139,8 +139,8 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await page.getByText("goes live for everyone").waitFor();
   await shot("home-admin-2-menu");
   await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
-  await page.getByLabel("What should this page be?").waitFor();
-  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  await page.getByLabel("What do you want to make?").waitFor();
+  assert.match((await ask(at.site)).text, /What do you want to make\?/);
 
   // Its versions are at the same address as an app's, and an admin can go back to one.
   const history = `${at.site}/_fabric/history`,
@@ -151,13 +151,13 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await goBack(versions.at(-2).n);
   assert.match((await ask(at.site)).text, /What shall we make\?/);
   await goBack(versions.at(-1).n);
-  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  assert.match((await ask(at.site)).text, /What do you want to make\?/);
   assert.deepEqual(admin.problems, []);
 });
 
 test("a deploy brings its own homepage changes, and leaves the admin's", { timeout: 180_000 }, async () => {
   const { page, say } = admin;
-  await say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, "Changed it again."));
+  await say(script({ name: "edit_file", path: "app/page.html", old: "What do you want to make?", new: "What shall we make?" }, "Changed it again."));
   await page.getByText("Changed it again.", { exact: true }).waitFor();
   await page.getByLabel("What shall we make?").waitFor();
 
@@ -171,7 +171,7 @@ test("a deploy brings its own homepage changes, and leaves the admin's", { timeo
 
   // The same line. The admin's homepage stays, and the server's files are the new ones.
   await writeFile(`${copy}/README.md`, "A new README\n");
-  await deploy("Another question", "templates/home/app/page.html", "What should this page be?", "What do you need?");
+  await deploy("Another question", "templates/home/app/page.html", "What do you want to make?", "What do you need?");
   await page.goto(at.site);
   await page.getByRole("button", { name: /^Selvedge/ }).waitFor(); // The agent waits for the repository, so the deploy is in now.
   await page.getByLabel("What shall we make?").waitFor();
@@ -189,7 +189,7 @@ test("a deploy brings its own homepage changes, and leaves the admin's", { timeo
   // The admin can go on, and undo what came before the deploys.
   await page.getByRole("button", { name: /^Selvedge/ }).click();
   await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
-  await page.getByLabel("What should this page be?").waitFor();
+  await page.getByLabel("What do you want to make?").waitFor();
   assert.match((await ask(at.site)).text, /Build it/);
   // Once the homepage is taken back to GitHub, a deploy just goes on from it.
   await git("fetch", "-q", `${at.site}/_fabric/git`, "main");

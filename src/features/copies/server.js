@@ -6,7 +6,10 @@ import { load, Store } from "../../core/run.js";
 import { blank } from "../../core/templates.js";
 import { forAnyone, json, plain } from "../../core/visit.js";
 
-async function makeApp(visit, given) {
+const MOST = 11_000_000; // With attached files, in Base64.
+
+/** `attached` are files for the agent (src/features/attachments), which go with the first request. */
+async function makeApp(visit, given, attached) {
   const { env } = visit,
     { full } = await env.METER.getByName("apps").take([
       [visit.sender, 50],
@@ -17,15 +20,16 @@ async function makeApp(visit, given) {
     { ticket, problem } = unwrap(await env.APPS.getByName(id).create(id, given)),
     at = visit.appAt(id);
   await visit.accounts.madeApp(id);
-  return { id, url: `${at}/`, enter: `${at}/_fabric/in?ticket=${ticket}`, problem };
+  const files = attached?.length ? unwrap(await env.APPS.getByName(id).attach(`draft-${id}`, attached)) : [];
+  return { id, url: `${at}/`, enter: `${at}/_fabric/in?ticket=${ticket}`, problem, attached: files };
 }
 
 /** A new blank app, asked for from the first page or a copy of it. */
 async function start(visit) {
   oneOnly(visit);
-  const { title = UNNAMED } = await visit.body(1000),
+  const { title = UNNAMED, attached } = await visit.body(MOST),
     user = await visit.account(), // Null in a copy of the first page, which has no account's cookie.
-    made = await makeApp(visit, { title: String(title), files: blank });
+    made = await makeApp(visit, { title: String(title), files: blank }, attached);
   if (user) await visit.env.APPS.getByName(made.id).startedBy(user.id); // For the count of free questions.
   return made;
 }
@@ -34,9 +38,9 @@ const fork = (from, copy) => ({
   outside: true, // It gets nothing here that depends on who it is.
   async run(visit) {
     oneOnly(visit);
-    const given = await visit.body(),
+    const given = await visit.body(MOST),
       { files, title, ...rest } = await copy(visit);
-    return makeApp(visit, { ...rest, files: given.files ?? files, title: String(given.title ?? title), from: from(visit) });
+    return makeApp(visit, { ...rest, files: given.files ?? files, title: String(given.title ?? title), from: from(visit) }, given.attached);
   },
 });
 /** A copy of an app that is on a site of its own. That site has no more addresses to give, so the copy is here. */

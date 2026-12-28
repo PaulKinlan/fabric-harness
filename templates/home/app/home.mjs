@@ -1,6 +1,10 @@
+import { compose, withAttached } from "/_fabric/lib/compose.js";
+
 const form = document.querySelector("#start"),
   wish = document.querySelector("#wish"),
-  problem = document.querySelector("#problem");
+  problem = document.querySelector("#problem"),
+  make = form.querySelector("button"),
+  box = compose(form.querySelector(".box"), wish); // Adds the buttons for files and speech.
 
 wish.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -9,22 +13,22 @@ wish.addEventListener("keydown", (event) => {
 });
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const { wish: text } = Object.fromEntries(new FormData(form)),
-    button = form.querySelector("button");
   problem.textContent = "";
-  button.disabled = true;
+  make.disabled = true;
   try {
-    const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
-      { enter, error } = await response.json();
+    const files = await box.take(),
+      text = wish.value.trim() || "Make an app from the attached files.";
+    const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ attached: files }) }),
+      { enter, attached, error } = await response.json();
     if (error) throw new Error(error);
     // After the #, so that what someone asks for isn't sent to the server.
-    location.assign(`${enter}#selvedge-ask=${encodeURIComponent(text)}`);
+    location.assign(`${enter}#selvedge-ask=${encodeURIComponent(withAttached(text, attached))}`);
   } catch (error) {
     problem.textContent = error.message;
-    button.disabled = false;
+    make.disabled = false;
   }
 });
-addEventListener("pageshow", () => (form.querySelector("button").disabled = false));
+addEventListener("pageshow", () => (make.disabled = false));
 
 // The commit this site is running, which the homepage's own history knows. A copy has its own repository, so it gets its own.
 const version = document.querySelector("#version");

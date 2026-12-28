@@ -13,7 +13,7 @@ test("a visitor asks the first page's agent for a change, and gets a copy that t
   await one.shot("home-1");
   await page.getByRole("button", { name: "Change this page" }).click();
   await one.shot("home-2-agent");
-  await one.say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, "Changed the question."));
+  await one.say(script({ name: "edit_file", path: "app/page.html", old: "What do you want to make?", new: "What shall we make?" }, "Changed the question."));
   await useOwn(page);
   await page.getByLabel("What shall we make?").waitFor();
   await page.getByText("Changed the question.", { exact: true }).waitFor();
@@ -27,7 +27,7 @@ test("a visitor asks the first page's agent for a change, and gets a copy that t
   await page.getByRole("heading", { name: "Packing list" }).waitFor();
   assert.ok(![copy, at.site].includes(new URL(page.url()).origin));
   await page.goto(at.site);
-  await page.getByLabel("What should this page be?").waitFor();
+  await page.getByLabel("What do you want to make?").waitFor();
   assert.deepEqual(one.problems, []);
 });
 test("on a phone, the first page has room for its agent", async () => {
