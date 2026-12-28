@@ -7,10 +7,10 @@ Lets an outside agent, such as Claude Code or Codex, act as the owner of one app
 | `server.js` | The addresses, for agents and for signed-in people |
 | `accounts.js` | The pairings, kept in the `Accounts` object. Only hashes of tokens and codes are stored |
 | `app.js` | What a paired agent does in the `App` object |
-| `tools.js` | The tools, as MCP over HTTP. Another feature adds to them with `gives: { tools: [{ name, description, inputSchema, run }] }` |
+| `tools.js` | The tools, as MCP over HTTP. Another feature adds to them with `gives: { tools: [{ name, description, inputSchema, run }] }`. One with `anywhere: true` isn't about one app, so it needs no `app` on the main site |
 | `where.js` | The addresses of the main site and of an app |
 | `changes.js` | Puts an agent's changes into an app's files |
-| `edge.js` | The line in the owner's menu, and the offer to pair before the agent in the page asks for a model account |
+| `edge.js` | The line in the owner's menu, the small window that the chat opens, and the offer to pair before the agent in the page asks for a model account |
 | `page/` | `/_fabric/pair`, where a person approves an agent or makes a code for one. It counts down until the code runs out, and says when the agent has paired. The flow is after fabric-starter-kit's account page (Apache-2.0) |
 | `about.js` | What `/_fabric` tells agents |
 

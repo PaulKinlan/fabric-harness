@@ -151,10 +151,17 @@ const methods = {
       return this.sql.exec("SELECT id, name, app, at, used FROM paired WHERE person = ? ORDER BY at DESC", id).toArray();
     });
   },
+  /** The agents that can change this app of `person`. Those paired with all apps don't get the homepage. For other features, which check who asks. */
+  pairedWith(person, app) {
+    return this.sql.exec("SELECT id, name, app, at, used FROM paired WHERE person = ? AND (app = ? OR (app IS NULL AND ? <> ?)) ORDER BY at DESC", person, app, app, HOMEPAGE).toArray();
+  },
+  disconnect(person, id) {
+    return Boolean(this.one("DELETE FROM paired WHERE id = ? AND person = ? RETURNING id", id, person));
+  },
   unpair(secret, id) {
     return outcome(async () => {
       const user = await this.signedIn(secret);
-      if (!this.one("DELETE FROM paired WHERE id = ? AND person = ? RETURNING id", id, user.id)) throw new Refused(404, "That agent isn't paired with your account");
+      if (!this.disconnect(user.id, id)) throw new Refused(404, "That agent isn't paired with your account");
       return {};
     });
   },

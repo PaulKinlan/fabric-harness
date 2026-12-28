@@ -1,6 +1,8 @@
 const $ = (id) => document.querySelector(`#${id}`),
   query = new URLSearchParams(location.search),
-  id = query.get("agent");
+  id = query.get("agent"),
+  more = new URLSearchParams(location.hash.slice(1)),
+  beside = window.name === "selvedge-pair"; // The small window that an app's chat opens.
 
 async function call(step, body) {
   const response = await fetch(`/_fabric/agents${step && `/${step}`}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
@@ -66,7 +68,8 @@ function wait(made, left, app, name) {
     $("state").textContent = `“${paired.name}” is paired, and can change ${app ? `“${app.title}”` : "all your apps"} now.`;
     $("open").hidden = !app;
     if (app) $("open").href = `${app.url}/`;
-    $("after").hidden = false;
+    $("after").hidden = beside;
+    $("close").hidden = !beside;
     return true;
   };
   $("state").className = "waiting";
@@ -103,7 +106,7 @@ try {
   say();
   $("go").textContent = agent ? "Approve" : "Make a code";
   $("wish").hidden = Boolean(agent);
-  $("form").wish.value = new URLSearchParams(location.hash.slice(1)).get("wish") ?? "";
+  $("form").wish.value = more.get("wish") ?? "";
   $("form").hidden = false;
   if (agent) countDown("This request", left, "This request has run out. Ask your agent for a new link.");
 
@@ -122,7 +125,7 @@ try {
         const { id: made, code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
-          `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
+          `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : more.has("wait") ? "" : "Then ask me what I want to change."}${more.has("wait") ? `${wish ? " After that, wait" : "Then wait"} for what I ask in the app's chat: call the tool wait_for_request, do what comes, end it with finish_request, and wait again, until I tell you to stop.` : ""}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
         wait(made, left, only && app);
@@ -136,6 +139,7 @@ try {
   $("problem").textContent = error.message;
 }
 $("again").addEventListener("click", () => location.reload());
+$("close").addEventListener("click", () => close());
 async function copy() {
   try {
     await navigator.clipboard.writeText($("text").textContent);

@@ -123,10 +123,10 @@ async function homepageFor({ homepage, home }, { app, admin, person }) {
   unwrap(await homepage.state(ADMINS)); // This takes in the last deploy first.
   return { app: homepage, address: home, me: { id: ADMINS, name: person.name } };
 }
-/** These, and those that other features give. */
+/** These, and those that other features give. One that is `anywhere` isn't about one app. */
 function toolsFor({ id, site }) {
   const all = { ...TOOLS, ...Object.fromEntries(site.given("tools").map(({ name, ...tool }) => [name, tool])) };
-  return id ? all : { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(all).map(([name, tool]) => [name, withApp(tool)])) };
+  return id ? all : { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(all).map(([name, tool]) => [name, tool.anywhere ? tool : withApp(tool)])) };
 }
 
 export async function mcp(visit, paired) {
@@ -149,7 +149,7 @@ export async function mcp(visit, paired) {
     case "ping":
       return answer({ result: {} });
     case "tools/list":
-      return answer({ result: { tools: Object.entries(tools).map(([name, { run: _, ...tool }]) => ({ name, ...tool })) } });
+      return answer({ result: { tools: Object.entries(tools).map(([name, { run: _, anywhere: __, ...tool }]) => ({ name, ...tool })) } });
     case "tools/call":
       break;
     default:
@@ -160,7 +160,7 @@ export async function mcp(visit, paired) {
   if (!Object.hasOwn(tools, name)) return answer({ error: { code: -32602, message: "There is no such tool here" } });
   try {
     const about = { visit, me, paired, agent: paired.agent };
-    if (!Object.hasOwn(ACCOUNT_TOOLS, name)) {
+    if (!Object.hasOwn(ACCOUNT_TOOLS, name) && !tools[name].anywhere) {
       const id = visit.id ?? String(given?.app ?? paired.app ?? "");
       if (!visit.id && id !== HOMEPAGE && !ID.test(id)) throw new Refused(404, "There is no app with that id");
       if (paired.app && paired.app !== id) throw new Refused(403, "You are paired with another app");
