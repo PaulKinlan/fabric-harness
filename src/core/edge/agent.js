@@ -2,7 +2,9 @@
 //   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
 // They come in the order of `place`. `tools` is below. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
-// which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them.
+// which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. And one feature can have
+//   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://..." }) }
+// which is offered first when the agent needs a model: another way to get the work done, at that address.
 //
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
@@ -44,7 +46,7 @@ function sayKept() {
 
 // The page starts again where it was. An address that only took a POST is asked with GET.
 // The edit page stays, because it may have changes that aren't saved. It takes in the new version by itself.
-const again = () => (safe ? changedHere() : location.replace(location.pathname + location.search));
+const again = () => (leaving ? leave() : safe ? changedHere() : location.replace(location.pathname + location.search));
 function changedHere() {
   if (menu.matches(":popover-open")) menu.hidePopover();
   sayKept();
@@ -52,13 +54,24 @@ function changedHere() {
   document.dispatchEvent(new Event("selvedge-changed"));
 }
 
+// Where the page goes once the agent has put away its work.
+let leaving;
+const leave = () => leaving && location.assign(leaving);
+
 const state = await api("state");
 const changed = new Set();
+let working = false; // The agent is at a request.
+const here = (all) => all.filter((one) => state.id !== "home" || one.home);
 const model = makeModel({
   router: state.router,
   siteModel: state.siteModel,
   dialog: (given) => ask(root, given),
   changed: () => changed.forEach((one) => one()),
+  instead: () => state.owner && here(features).find((one) => one.instead)?.instead(tools),
+  leave(to) {
+    leaving = to;
+    setTimeout(leave, working ? 5000 : 0); // The agent's finish() goes there sooner.
+  },
 });
 
 /** Asks the model, and gives its chunks as they come. */
@@ -160,7 +173,7 @@ const tools = { state, api, make, link, doing, say, safe, ask: (given) => ask(ro
 async function fillMenu() {
   const steps = state.owner ? await api("history") : [],
     who = state.owner ? "owner" : "visitor",
-    lines = [...LINES, ...features.filter((one) => state.id !== "home" || one.home)].filter((one) => one.for === who || one.for === "both").sort((a, b) => a.place - b.place),
+    lines = [...LINES, ...here(features)].filter((one) => one.in && (one.for === who || one.for === "both")).sort((a, b) => a.place - b.place),
     part = (name) => lines.filter((one) => one.in === name).flatMap((one) => one.show({ ...tools, steps }) || []),
     buttons = part("buttons");
   menu.replaceChildren(
@@ -234,9 +247,10 @@ function apiFor({ builtInFiles, notice }) {
       delete: (key) => api("data", { op: "delete", key }),
     },
     /** One request from the person. Everything until finish() is one step, and Undo takes it back whole. On the edit page it waits there until it is published. */
-    begin: (message) => api(safe ? "editor/begin" : "begin", { message }),
+    begin: (message) => ((working = true), api(safe ? "editor/begin" : "begin", { message })),
     async finish() {
-      const done = await api(safe ? "editor/finish" : "finish", {});
+      const done = await api(safe ? "editor/finish" : "finish", {}).finally(() => (working = false));
+      leave();
       if (safe) changedHere();
       return done;
     },

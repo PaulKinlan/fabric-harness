@@ -69,11 +69,11 @@ export async function person() {
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   return { context, page, problems, say, menu, passkeys, shot };
 }
-/** A copy doesn't offer the site's account. */
+/** A copy offers pairing first, then a model account, and not the site's account. */
 export async function useOwn(page) {
-  await page.getByRole("button", { name: "Use my own account" }).waitFor();
+  await page.getByRole("button", { name: "Connect a model account" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Start on this site's account" }).count(), 0);
-  await page.getByRole("button", { name: "Use my own account" }).click();
+  await page.getByRole("button", { name: "Connect a model account" }).click();
 }
 export async function newApp(one, wish) {
   const { page } = one;

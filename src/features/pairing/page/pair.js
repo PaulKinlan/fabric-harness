@@ -5,7 +5,7 @@ const $ = (id) => document.querySelector(`#${id}`),
 async function call(step, body) {
   const response = await fetch(`/_fabric/agents${step && `/${step}`}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
-  if (response.status === 401) return location.replace(`${answer.signIn}?back=${encodeURIComponent(location.pathname + location.search)}`);
+  if (response.status === 401) return location.replace(`${answer.signIn}?back=${encodeURIComponent(location.pathname + location.search)}${location.hash}`);
   if (!response.ok) throw new Error(answer.error);
   return answer;
 }
@@ -99,6 +99,7 @@ try {
   for (const input of $("form").reach) input.required = true;
   $("go").textContent = agent ? "Approve" : "Make a code";
   $("wish").hidden = Boolean(agent);
+  $("form").wish.value = new URLSearchParams(location.hash.slice(1)).get("wish") ?? "";
   $("form").hidden = false;
   if (agent) countDown("This request", left, "This request has run out. Ask your agent for a new link.");
 
@@ -117,7 +118,7 @@ try {
         const { id: made, code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
-          `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric to see what you can do. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
+          `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only ? "the app" : "my apps"} in the ways it gives. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
         wait(made, left, only && app);
