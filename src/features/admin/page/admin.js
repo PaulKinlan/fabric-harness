@@ -167,6 +167,34 @@ function showApps({ apps, drafts, count, people, usage, home }) {
   );
 }
 
+async function showProject() {
+  const { url, running, newest, key } = await call("project"),
+    same = running === newest;
+  $("running").textContent = same
+    ? `The newest version is live: ${running.slice(0, 7)}.`
+    : `Version ${running.slice(0, 7)} is live. The newest in the repository is ${newest?.slice(0, 7) ?? "missing"}. It goes live when its build passes, which takes a few minutes.`;
+  $("clone").textContent = `git clone ${url} selvedge`;
+  $("new-key").textContent = key ? "Make a new git password" : "Make a git password";
+  $("drop-key").hidden = !key;
+}
+$("new-key").addEventListener(
+  "click",
+  doing($("new-key"), async () => {
+    if (!$("drop-key").hidden && !(await sure("Make a new git password?", "Your old one stops working, also where a program uses it.", "Make a new one"))) return;
+    const { key } = await call("project-key", {});
+    await showProject();
+    $("key").replaceChildren("Your password, which isn't shown again. Git asks for it when you push, and takes any user name: ", make("code", { textContent: key }));
+  }),
+);
+$("drop-key").addEventListener(
+  "click",
+  doing($("drop-key"), async () => {
+    await call("project-key-drop", {});
+    await showProject();
+    $("key").textContent = "Removed. It doesn't work any more.";
+  }),
+);
+
 async function load() {
   let all;
   try {
@@ -186,6 +214,7 @@ async function load() {
   showDays(all);
   showPeople(all);
   showApps(all);
+  showProject().catch((error) => ($("running").textContent = `The repository didn't answer: ${error.message}`));
   if (models) return;
   try {
     models = await call("admin-models");

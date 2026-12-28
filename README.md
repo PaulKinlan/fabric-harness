@@ -31,7 +31,7 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 
 ## The live site
 
-It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every push to `main` deploys it: Cloudflare builds the repository with `npm run build`, and then runs `npx wrangler deploy --env live`. It doesn't run the tests, so run them before a merge. The site needs:
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every push to `main` deploys it: Cloudflare builds the repository with `npm run build`, and then runs `npx wrangler deploy --env live`. It doesn't run the tests, so run them before a merge. [Selvedge hosts itself](docs/self-hosting.md) says how this moves to the site's own repository, with tests in the build. The site needs:
 
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.

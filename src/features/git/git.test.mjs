@@ -9,7 +9,7 @@ import { at, useSite } from "../../../tests/app.mjs";
 const run = promisify(execFile);
 useSite();
 
-test("Selvedge itself can be cloned, with its history, and not pushed to", async () => {
+test("Selvedge itself can be cloned, with its history, and not pushed to without a password", async () => {
   const folder = await mkdtemp(`${tmpdir()}/selvedge-git-`),
     git = async (...args) => (await run("git", ["-c", "http.proxy=", ...args], { cwd: folder, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } })).stdout.trim();
   try {
