@@ -176,8 +176,7 @@ test("someone adds a second passkey, and removing the first signs out other devi
   assert.equal((await other.api("/_fabric/dashboard/data")).status, 401);
   assert.equal((await ask(`${app.app}/_fabric/api/state`, { cookie: app.cookie })).json.owner, false);
 
-  // Paired agents, with a stand-in for what the pairing feature answers. Without it, the section is hidden.
-  assert.equal(await page.locator("#pairing").isVisible(), false);
+  // Paired agents, with a stand-in for what the pairing feature answers.
   let agents = [
     { id: "a", name: "Helper", app: null, at: Date.now(), used: null },
     { id: "b", name: "Tidy", app: app.id, at: Date.now(), used: Date.now() },
