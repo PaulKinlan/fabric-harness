@@ -58,7 +58,7 @@ In the DeepSeek version, Cordis events let plugins watch, stop or react to a wri
 
 ## Models and money
 
-- **Your own account.** The outer page connects to [llmchannel.dev](https://llmchannel.dev/), the AI router in port-authority. It keeps your key encrypted in your browser, and the harness gets a connection with a spending cap. DeepSeek's models work through an OpenRouter account.
+- **Your own account.** The outer page connects to [llmchannel.dev](https://llmchannel.dev/), the AI router in port-authority. It keeps your key encrypted in your browser, and the harness gets a connection with a spending cap. DeepSeek's models work through an OpenRouter account, and through DeepSeek's own API once the router offers it, which is being added separately.
 - **The site's Cloudflare.** A second choice at the start. A small service answers in the same Chat Completions shape through one AI Gateway. It has a spending limit, a limit for each visitor and one off switch. When a limit is reached, you are asked to connect your own account.
 - **Apps can use the model too.** The outer page lends an app a connection with a cap of its own. Opening someone's app spends nothing until you agree to an allowance for it.
 
