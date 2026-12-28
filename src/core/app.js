@@ -106,9 +106,19 @@ export class App extends WithParts {
     );
   }
   async alarm() {
-    if (!this.read("about")?.draft) return;
-    await this.ctx.storage.deleteAll();
-    this.ctx.abort("The draft is over"); // The tables are gone, so this starts again from nothing.
+    const about = this.read("about");
+    if (about?.draft && about.made + WEEK <= Date.now()) {
+      await this.ctx.storage.deleteAll();
+      this.ctx.abort("The draft is over"); // The tables are gone, so this starts again from nothing.
+      return;
+    }
+    if (about?.draft) await this.wakeBy(about.made + WEEK);
+    await Promise.all(this.tell("alarm"));
+  }
+  /** Asks for an alarm at this time or before. An object has only one, so each `on.alarm` looks for itself what is due, and asks again. */
+  async wakeBy(time) {
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || time < set) await this.ctx.storage.setAlarm(time);
   }
   check(files) {
     try {
@@ -182,7 +192,8 @@ export class App extends WithParts {
       this.sql.exec("UPDATE steps SET by = ? WHERE by = ?", person.id, about.owner);
       this.write("about", { ...about, owner: person.id, draft: false });
     });
-    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAlarm(); // The draft's. Features may still have something to do.
+    await this.wakeBy(Date.now());
     return true;
   }
   // The app's repository: a fork of the app it was copied from, or of Selvedge itself.

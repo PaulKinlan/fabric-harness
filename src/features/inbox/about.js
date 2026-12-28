@@ -8,5 +8,9 @@ You don't need an account or a token for these. They follow the [Fabric protocol
 
   The answer has \`statusUrl\`, where you can read the decision later. \`GET ${site}/_fabric/pull-requests\` lists what was accepted.
 
-The conversation and `statusUrl` are private addresses, so keep them to yourself. A suggestion becomes public when it is accepted. The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
+The conversation and \`statusUrl\` are private addresses, so keep them to yourself. A suggestion becomes public when it is accepted.
+
+To hear of the answer without looking, add a line \`Reply-To: https://example.com/hook\` or \`Reply-To: you@example.com\` to a message or a note, or \`replyTo\` to the JSON. The answer says whether it worked. A webhook first has to answer a challenge, and a mail address has to say yes once.
+
+The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
 `;

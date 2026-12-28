@@ -98,13 +98,12 @@ test("the owner's paired agent reads, answers, accepts and declines, and only wh
   assert.equal((await cy.paired("list_files")).files["app/extra.txt"], undefined);
 });
 
-test("an idea in plain words is a suggestion too, and says when Reply-To doesn't work", async () => {
+test("an idea in plain words is a suggestion too", async () => {
   const fay = await notes("Fay"),
     text = { "content-type": "text/plain" },
-    idea = await fay.send("pull-requests", "Reply-To: https://example.com/hook\nAdd a search box", text);
+    idea = await fay.send("pull-requests", "Add a search box", text);
   assert.equal(idea.status, 201, idea.text);
-  assert.match(idea.json.status, /in words alone.*Reply-To doesn't work/);
-  assert.match((await fay.send("inbox", "Reply-To: a@example.com\nHi", text)).text, /Reply-To doesn't work/);
+  assert.match(idea.json.status, /in words alone/);
   assert.equal((await fay.send("pull-requests", "{ broken", text)).status, 400);
   const before = (await fay.paired("list_files")).version;
   await fay.page.goto(`${fay.app}/_fabric/inbox`);

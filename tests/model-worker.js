@@ -19,4 +19,10 @@ export class Model extends WorkerEntrypoint {
     return new Blob([...answerTo(asked).map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`), "data: [DONE]\n\n"]).stream();
   }
 }
+/** The site's mail, in tests. It goes to the log. */
+export class Mail extends WorkerEntrypoint {
+  async send(mail) {
+    console.log(`MAIL ${JSON.stringify(mail)}`);
+  }
+}
 export default { fetch: () => new Response("A scripted model") };

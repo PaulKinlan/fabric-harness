@@ -2,6 +2,7 @@
 import { diffComm } from "node-diff3";
 import { outcome, random, Refused, sha256 } from "../../core/core.js";
 import { mergeFiles } from "../../core/shared/merge.js";
+import * as replies from "./reply-to.js";
 
 const WAITING = 200,
   LONGEST = 50, // Messages in one conversation.
@@ -14,8 +15,10 @@ const tables = `
     state TEXT, answer TEXT, by TEXT, answered INTEGER, version TEXT);
   CREATE INDEX IF NOT EXISTS inbox_state ON inbox (state, at);
   CREATE TABLE IF NOT EXISTS said (n INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT, own INTEGER, by TEXT, text TEXT, at INTEGER);
-  CREATE INDEX IF NOT EXISTS said_item ON said (item);`;
+  CREATE INDEX IF NOT EXISTS said_item ON said (item);
+  ${replies.tables}`;
 
+export const CLOSED = "The owner closed this without an answer.";
 const words = (text, most) => {
   const kept = String(text ?? "").trim();
   if (!kept) throw new Refused(400, "There is nothing in it");
@@ -53,6 +56,7 @@ function diff([before, after]) {
 const statusOf = ({ state, files }) => (state === "accepted" ? (files ? "merged" : "accepted") : state === "declined" ? "closed" : "open");
 
 const methods = {
+  ...replies.methods,
   // `known` is the person and agent that a token stands for, or null. A name without one is only what the sender says.
   async receive(kind, { name, known, text, files = null }) {
     const key = random(),
@@ -62,7 +66,8 @@ const methods = {
       revision = await sha256(JSON.stringify([text, kept]));
     this.takes();
     this.sql.exec("DELETE FROM inbox WHERE at < ? AND state <> 'waiting'", Date.now() - KEEP);
-    this.sql.exec("DELETE FROM said WHERE item NOT IN (SELECT id FROM inbox)");
+    for (const table of ["said", "replies"]) this.sql.exec(`DELETE FROM ${table} WHERE item NOT IN (SELECT id FROM inbox)`);
+    this.sql.exec("DELETE FROM mails WHERE at < ? AND mail NOT IN (SELECT mail FROM replies WHERE mail IS NOT NULL)", Date.now() - KEEP);
     this.sql.exec(
       "INSERT INTO inbox (id, kind, hash, sender, known, text, files, revision, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')",
       ...[id, kind, hash, known?.agent ?? nameOf(name), known?.person.name ?? null, text, kept, revision, Date.now()],
@@ -92,7 +97,7 @@ const methods = {
       if (this.sql.exec("SELECT count(*) AS n FROM said WHERE item = ?", id).one().n >= LONGEST) throw new Refused(409, "This conversation is too long. Start another one");
       this.say(id, more);
       this.sql.exec("UPDATE inbox SET state = 'waiting', at = ? WHERE id = ?", Date.now(), id);
-      return {};
+      return { id };
     });
   },
   /** A change, or an idea in words alone when there are no `changes`. */
@@ -193,6 +198,7 @@ const methods = {
       const text = words(answer, 10_000);
       this.decide(id, "answered", null, agent);
       this.say(id, text, true, agent);
+      await this.tellSender(id, text);
       return {};
     });
   },
@@ -203,6 +209,7 @@ const methods = {
         text = answer ? words(answer, 10_000) : null;
       this.decide(id, "declined", kind === "suggestion" ? text : null, agent);
       if (text && kind === "message") this.say(id, text, true, agent);
+      await this.tellSender(id, kind === "message" ? (text ?? CLOSED) : `Your suggestion was closed.${text ? ` ${text}` : ""}`);
       return {};
     });
   },
@@ -228,6 +235,7 @@ const methods = {
         this.sql.exec("UPDATE inbox SET version = ? WHERE id = ?", made.head, String(id));
         return made;
       });
+      await this.tellSender(String(id), `Your suggestion was ${done ? `merged, in version ${done.head}` : "accepted"}.${said ? ` ${said}` : ""}`);
       return done ? { version: done.head, live: done.live, problem: done.problem } : { problem: null };
     });
   },
@@ -251,4 +259,12 @@ const methods = {
     });
   },
 };
-export const app = { tables, methods };
+export const app = {
+  tables,
+  methods,
+  on: {
+    alarm() {
+      return this.sendOut();
+    },
+  },
+};
