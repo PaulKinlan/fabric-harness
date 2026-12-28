@@ -49,6 +49,17 @@ export async function startSite({ port, vars = {} }) {
   };
 }
 
+/** Serves the stand-in for the router. Gives its address, and stop(). */
+export async function startRouter() {
+  const server = http.createServer(async (request, response) => {
+    const name = /^\/(router|script)\.js$/.exec(request.url)?.[1];
+    response.writeHead(name ? 200 : 404, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
+    response.end(name && (await readFile(`${root}tests/${name}.js`)));
+  });
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
 /** fetch() that finds <id>.localhost, which Node doesn't look up by itself. A body that isn't text goes as JSON. */
 export function ask(address, { method, headers = {}, body, cookie } = {}) {
   const url = new URL(address),

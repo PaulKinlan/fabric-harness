@@ -21,6 +21,7 @@
   "vars": {
     "HOME": "localhost", // The main site's host. Each app is at <id>.HOME, so a deployed site needs a domain with a wildcard.
     "ROUTER": "https://llmchannel.dev",
+    // These are what the site starts with. What an admin changes at /admin wins over them.
     "SITE_MODEL": "off", // "on" lets people start on the site's Cloudflare account.
     "SITE_MODEL_ID": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
     "SITE_GATEWAY": "selvedge",
@@ -56,6 +57,7 @@
         "SITE_MODEL": "on",
         "SITE_MODEL_ID": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
         "SITE_GATEWAY": "selvedge", // An AI Gateway, with a spending limit of its own.
+        "SITE_GATEWAY_DOLLARS": "5", // That limit, only to show it at /admin. It is set in Cloudflare.
         "SITE_MODEL_EACH": "300",
         "SITE_MODEL_ALL": "2000",
         "SITE_DOLLARS": "5",

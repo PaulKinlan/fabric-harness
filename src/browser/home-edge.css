@@ -1,0 +1,32 @@
+:host {
+  color-scheme: light dark;
+  --indigo: light-dark(#2f3f9e, #a9b8ff);
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  padding-right: 190px; /* Room for the agent's button. */
+}
+a,
+button {
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--indigo);
+  cursor: pointer;
+}
+button {
+  color: light-dark(#56607c, #a3aec8);
+}
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+}
+p {
+  margin: 0;
+  color: light-dark(#a8263a, #ff9da8);
+}

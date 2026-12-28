@@ -57,7 +57,7 @@ const words = ({ name, arguments: text }) => {
   return `${what} ${args.path ?? args.key ?? ""}`.trim();
 };
 
-export function makeChat(root, { onSend, onStop }) {
+export function makeChat(root, { onSend, onStop, label = "Change this app" }) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
   root.adoptedStyleSheets = [sheet];
@@ -68,7 +68,7 @@ export function makeChat(root, { onSend, onStop }) {
     state = make("span", { role: "status" }),
     hide = make("button", { type: "button", textContent: "Hide" }),
     dock = make("section", { className: "dock", ariaLabel: "The agent" }, make("div", { className: "top" }, state, hide), talk, form),
-    opener = make("button", { type: "button", className: "open", textContent: "Change this app" });
+    opener = make("button", { type: "button", className: "open", textContent: label });
   root.replaceChildren(dock, opener);
   let busy = false;
 

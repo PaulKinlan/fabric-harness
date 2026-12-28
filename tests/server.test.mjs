@@ -42,7 +42,7 @@ async function enter(made) {
   return { app, cookie, api, change, page: async (path = "/") => (await ask(app + path, { cookie })).text };
 }
 const start = async (files) => {
-  const app = await enter((await ask(`${at.site}/api/start`, { body: { harness: "cordis" } })).json);
+  const app = await enter((await ask(`${at.site}/_fabric/start`, { body: { harness: "cordis" } })).json);
   if (files) await app.change("Make notes", files);
   return app;
 };
@@ -56,8 +56,32 @@ test("a new app is a blank page with the agent's script, at its own address", as
   assert.equal((await app.api("state")).owner, true);
   assert.equal((await ask(`${app.app}/_fabric/api/state`)).json.owner, false);
 });
+test("the first page can be read and forked, and a fork makes new apps too", async () => {
+  const about = (await ask(`${at.site}/_fabric`)).text,
+    { files } = (await ask(`${at.site}/_fabric/source`)).json;
+  assert.match(about, /POST http:\/\/localhost:\d+\/_fabric\/fork/);
+  assert.ok(files["app/index.js"] && files["agent/main.js"] && files["AGENTS.md"]);
+  const made = (await ask(`${at.site}/_fabric/fork`, { body: {} })).json;
+  assert.equal(made.problem, null);
+  const app = await enter(made);
+  assert.match(await app.page(), /What should this page be\?/);
+  assert.match(await app.page("/home.mjs"), /_fabric\/start/);
+  assert.equal((await app.api("state")).owner, true);
+  await app.change("Rename it", { "app/page.html": files["app/page.html"].replace("What should this page be?", "What do you need?") });
+  assert.match(await app.page(), /What do you need\?/);
+  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  // The site's account doesn't pay for a copy.
+  assert.equal((await app.api("state")).siteModel, false);
+  await app.api("model", { messages: [{ role: "user", content: "Hello" }] }, 403);
+  // From the copy, a new blank app. Only from its own page.
+  const blank = await ask(`${app.app}/_fabric/start`, { body: { harness: "pi" } });
+  const fresh = await enter(blank.json);
+  assert.match(await fresh.page(), /<body><\/body>/);
+  assert.equal((await fresh.api("state")).siteModel, true);
+  for (const path of ["start", "fork"]) assert.equal((await ask(`${at.site}/_fabric/${path}`, { body: { harness: "pi" }, headers: { origin: app.app } })).status, 403);
+});
 test("a ticket works once", async () => {
-  const made = (await ask(`${at.site}/api/start`, { body: { harness: "pi" } })).json;
+  const made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json;
   assert.equal((await ask(made.enter)).status, 302);
   assert.equal((await ask(made.enter)).status, 400);
 });
@@ -165,7 +189,7 @@ test("the site's model answers, and has a limit for each visitor", async () => {
 test("the site's model stops for everyone at its limit in dollars", async () => {
   const other = await startSite({ port: 8913, vars: { SITE_MODEL: "on", SITE_DOLLARS: "1" } });
   try {
-    const made = await enter((await ask(`${other.site}/api/start`, { body: { harness: "pi" } })).json),
+    const made = await enter((await ask(`${other.site}/_fabric/start`, { body: { harness: "pi" } })).json),
       say = (content) => ask(`${made.app}/_fabric/api/model`, { body: { messages: [{ role: "user", content }] }, cookie: made.cookie });
     assert.equal((await say("Take 800000 tokens")).status, 200);
     await new Promise((next) => setTimeout(next, 300));

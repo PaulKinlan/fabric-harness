@@ -6,15 +6,16 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
-import { ask, startSite } from "./site.mjs";
+import { ask, startRouter, startSite } from "./site.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const run = promisify(execFile);
 const shots = process.env.SHOTS;
-let at, browser;
+let at, router, browser;
 before(
   async () => {
-    at = await startSite({ port: 8912, vars: { SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000" } });
+    router = await startRouter();
+    at = await startSite({ port: 8912, vars: { ROUTER: router.address, SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000" } });
     browser = await chromium.launch();
     if (shots) await mkdir(shots, { recursive: true });
   },
@@ -23,6 +24,7 @@ before(
 after(async () => {
   await browser?.close();
   await at?.stop();
+  router?.stop();
 });
 
 const script = (...steps) => `Do this.\n\`\`\`script\n${JSON.stringify(steps)}\n\`\`\``;
@@ -66,6 +68,12 @@ async function person() {
   };
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   return { context, page, problems, say, menu, passkeys, shot };
+}
+/** A copy doesn't offer the site's account. */
+async function useOwn(page) {
+  await page.getByRole("button", { name: "Use my own account" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Start on this site's account" }).count(), 0);
+  await page.getByRole("button", { name: "Use my own account" }).click();
 }
 async function newApp(one, harness, wish) {
   const { page } = one;
@@ -133,7 +141,7 @@ for (const harness of ["cordis", "pi"])
     await two.page.waitForURL((url) => url.origin !== app);
     await two.page.getByRole("button", { name: "Remove Socks" }).waitFor();
     await two.say(script({ name: "edit_file", path: "app/index.js", old: "<h1>Packing list</h1>", new: "<h1>My fork</h1>" }, "Done."));
-    await two.page.getByRole("button", { name: "Start on this site's account" }).click();
+    await useOwn(two.page);
     await two.page.getByRole("heading", { name: "My fork" }).waitFor();
     await page.reload();
     await page.getByRole("heading", { name: "Packing list" }).waitFor();
@@ -204,10 +212,47 @@ test("cordis: a new plugin works in the same request, and a broken one doesn't t
   const dice = plugin('agent.tool({ name: "roll", description: "Roll", parameters: { type: "object", properties: {} }, run: () => "rolled 4" }); ctx.on("data/changed", ({ key }) => { window.heard = key; });');
   await newApp(one, "cordis", script(dice, { name: "roll" }, plugin("throw new Error('no dice');"), { name: "roll" }, { name: "put_data", key: "k", value: 1 }, "Rolled."));
   await page.getByText("Rolled.", { exact: true }).waitFor();
-  const talk = await page.evaluate(() => JSON.parse(localStorage.selvedgeTalk).messages.filter((one) => one.role === "tool").map((one) => one.content));
+  // The page loads again when the request is done, so this waits in a way that lasts through that.
+  const talk = JSON.parse(await (await page.waitForFunction(() => JSON.stringify(JSON.parse(localStorage.selvedgeTalk ?? '{"messages":[]}').messages.filter((one) => one.role === "tool").map((one) => one.content)))).jsonValue());
   assert.equal(talk[1], "rolled 4");
   assert.match(talk[2], /no dice/);
   assert.equal(talk[3], "rolled 4");
+});
+test("a visitor asks the first page's agent for a change, and gets a copy that the agent changes", { timeout: 60_000 }, async () => {
+  const one = await person(),
+    { page } = one;
+  await page.goto(at.site);
+  await page.getByRole("link", { name: "Sign in" }).waitFor();
+  await one.shot("home-1");
+  await page.getByRole("button", { name: "Change this page" }).click();
+  await one.shot("home-2-agent");
+  await one.say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, "Changed the question."));
+  await useOwn(page);
+  await page.getByLabel("What shall we make?").waitFor();
+  await page.getByText("Changed the question.", { exact: true }).waitFor();
+  await one.shot("home-3-copy");
+  const copy = new URL(page.url()).origin;
+  assert.notEqual(copy, at.site);
+  // The copy does what the first page does.
+  await page.getByLabel("What shall we make?").fill(script(make, "Made."));
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Start on this site's account" }).click();
+  await page.getByRole("heading", { name: "Packing list" }).waitFor();
+  assert.ok(![copy, at.site].includes(new URL(page.url()).origin));
+  await page.goto(at.site);
+  await page.getByLabel("What should this page be?").waitFor();
+  assert.deepEqual(one.problems, []);
+});
+test("on a phone, the first page has room for its agent", async () => {
+  const one = await person();
+  await one.page.setViewportSize({ width: 390, height: 800 });
+  await one.page.goto(at.site);
+  const button = one.page.getByRole("button", { name: "Change this page" }),
+    link = await one.page.getByRole("link", { name: "Sign in" }).boundingBox();
+  assert.ok(link.x + link.width < (await button.boundingBox()).x);
+  await one.shot("phone-home-1");
+  await button.click();
+  await one.shot("phone-home-2");
 });
 test("on a phone, the chat leaves room for the app", async () => {
   const one = await person();
