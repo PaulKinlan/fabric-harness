@@ -6,6 +6,7 @@
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
 import features from "../../../dist/edge.js";
 import { makeModel } from "./model.js";
+import { fromPi } from "./pi-talk.js";
 import css from "./style.css";
 import { ask, make } from "./ui.js";
 
@@ -162,7 +163,7 @@ menu.addEventListener("beforetoggle", ({ newState }) => newState === "open" && d
 
 // --- The agent ---
 
-const builtIn = `/_fabric/built-in/${state.harness}`;
+const builtIn = "/_fabric/built-in";
 let version = 0;
 const freshly = (path) => import(`/_fabric/files/${Date.now().toString(36)}${version++}/${path}`);
 
@@ -183,7 +184,7 @@ function apiFor({ builtInFiles, notice }) {
   const KEY = "selvedgeTalk";
   const sent = /^#selvedge-ask=(.*)$/s.exec(location.hash)?.[1];
   return {
-    about: { title: state.title, harness: state.harness, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles },
+    about: { title: state.title, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles },
     /** Where the agent draws. It has a shadow root of its own, so the app's styles stay out. */
     root: element.attachShadow({ mode: "open" }),
     /** What the person asked for on the first page, once. */
@@ -213,7 +214,7 @@ function apiFor({ builtInFiles, notice }) {
     ask: (body, options) => chunks("agent", body, options),
     /** The talk, which stays in this browser when the page loads again. */
     talk: {
-      load: () => JSON.parse(localStorage[KEY] ?? "null"),
+      load: () => fromPi(JSON.parse(localStorage[KEY] ?? "null")),
       save(value) {
         try {
           localStorage[KEY] = JSON.stringify(value);
@@ -228,7 +229,9 @@ function apiFor({ builtInFiles, notice }) {
 }
 async function startAgent() {
   let notice;
-  state.fresh = (await api("history")).length === 1;
+  // When this fails, the app's own agent doesn't start, and the built-in one does.
+  if (state.onPi) await api("leave-pi", {}).catch((error) => console.error("The app still has the pi agent", error));
+  state.fresh = (await api("history")).filter((step) => !step.undoes).length === 1;
   if (!safe)
     try {
       const { start } = await freshly("agent/main.js");

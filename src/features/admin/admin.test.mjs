@@ -56,7 +56,7 @@ async function person(name) {
   return { page, problems, api, enter, save, id: (await api("me")).user.id };
 }
 async function newApp() {
-  const made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json,
+  const made = (await ask(`${at.site}/_fabric/start`, { body: {} })).json,
     cookie = (await ask(made.enter)).headers["set-cookie"][0].split(";")[0],
     app = new URL(made.url).origin;
   return {
@@ -91,7 +91,7 @@ test("the first admin uses the code, adds another, and changes the budget and th
   // What was spent, in all, by who and in which app.
   assert.equal(await ada.page.locator("#spent").textContent(), "$0.12");
   assert.match(await ada.page.getByRole("row", { name: /Not signed in/ }).textContent(), /1\$0\.12/);
-  assert.match(await ada.page.getByRole("row", { name: new RegExp(`Draft ${app.id.slice(0, 6)}`) }).textContent(), /pi.*1\$0\.12/);
+  assert.match(await ada.page.getByRole("row", { name: new RegExp(`Draft ${app.id.slice(0, 6)}`) }).textContent(), /1\$0\.12/);
   await ada.page.getByText("A newer version is out: deepseek-v4.2-flash-0110.").waitFor();
   assert.deepEqual(await ada.page.locator("#model option").allTextContents(), ["deepseek-ai/deepseek-v4.1-flash-1214", "deepseek-ai/deepseek-v4.2-flash-0110", "test/other-shape"]);
   if (shots) {

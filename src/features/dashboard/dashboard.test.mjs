@@ -57,7 +57,7 @@ async function signUp(name) {
 }
 /** A saved app of the person's, which asked the site's model once before it was saved and once after. */
 async function saveApp({ page, api }) {
-  const made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json,
+  const made = (await ask(`${at.site}/_fabric/start`, { body: {} })).json,
     app = new URL(made.url).origin,
     draft = (await ask(made.enter)).headers["set-cookie"][0].split(";")[0],
     say = (cookie) => ask(`${app}/_fabric/api/model`, { body: { messages: [{ role: "user", content: "hello" }] }, cookie });

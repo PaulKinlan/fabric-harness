@@ -52,8 +52,8 @@ const methods = {
     return {
       people: rows(`SELECT id, name, at, id IN (SELECT person FROM admins) AS admin, (SELECT count(*) FROM apps WHERE person = people.id) AS apps
         FROM people ORDER BY admin DESC, at DESC LIMIT 500`).map((row) => ({ ...row, admin: Boolean(row.admin) })),
-      apps: rows("SELECT apps.id, title, person, apps.at, harness FROM apps LEFT JOIN made ON made.id = apps.id ORDER BY apps.at DESC LIMIT 500"),
-      drafts: rows(`SELECT id, harness, at ${drafts} ORDER BY at DESC LIMIT 200`, since),
+      apps: rows("SELECT id, title, person, at FROM apps ORDER BY at DESC LIMIT 500"),
+      drafts: rows(`SELECT id, at ${drafts} ORDER BY at DESC LIMIT 200`, since),
       count: { people: this.one("SELECT count(*) AS n FROM people").n, apps: this.one("SELECT count(*) AS n FROM apps").n, drafts: this.one(`SELECT count(*) AS n ${drafts}`, since).n },
     };
   },

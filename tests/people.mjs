@@ -39,7 +39,7 @@ export async function person(name) {
 /** Someone with a saved app. */
 export async function owner(name) {
   const me = await person(name),
-    made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "cordis" } })).json;
+    made = (await ask(`${at.site}/_fabric/start`, { body: {} })).json;
   await me.page.goto(made.enter);
   const url = new URL(made.url).origin,
     claim = await me.page.evaluate(async () => (await (await fetch("/_fabric/api/claim", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()).url);

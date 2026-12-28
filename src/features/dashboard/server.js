@@ -74,7 +74,7 @@ const inAccounts = {
     const rows = (text) => this.sql.exec(text, id).toArray();
     return {
       joined: this.one("SELECT at FROM people WHERE id = ?", id).at,
-      apps: rows("SELECT apps.id, title, apps.at, harness FROM apps LEFT JOIN made ON made.id = apps.id WHERE person = ? ORDER BY apps.at DESC"),
+      apps: rows("SELECT id, title, at FROM apps WHERE person = ? ORDER BY at DESC"),
       // A passkey from before there were notes is the one that the account was made with.
       passkeys: rows(`SELECT passkeys.id, passkey_notes.name, coalesce(passkey_notes.at, people.at) AS at, used
         FROM passkeys JOIN people ON people.id = person LEFT JOIN passkey_notes ON passkey_notes.id = passkeys.id WHERE person = ? ORDER BY at`),

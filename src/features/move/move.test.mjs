@@ -217,8 +217,8 @@ test("a site without an app starts blank, asks for its owner, and takes an app i
   await page.getByRole("button", { name: "Go on as Dee" }).click();
   await page.getByLabel("Message to the agent").waitFor();
   // Bring an app, with a code from the menu of the other site.
-  const made = (await ask(`${many.site}/_fabric/start`, { body: { harness: "pi" } })).json;
-  assert.equal((await ask(`${own.site}/_fabric/start`, { body: { harness: "pi" } })).status, 409);
+  const made = (await ask(`${many.site}/_fabric/start`, { body: {} })).json;
+  assert.equal((await ask(`${own.site}/_fabric/start`, { body: {} })).status, 409);
   const there = await person(), // Another browser, because cookies don't tell two ports of localhost apart.
     other = there.page;
   await other.goto(made.enter);
@@ -239,13 +239,13 @@ test("a site without an app starts blank, asks for its owner, and takes an app i
   await dee.shot("own-5-bring");
   await page.getByLabel("Move code").fill(code.replace(app, proxy.address));
   await page.getByRole("button", { name: "Bring it here" }).click();
-  await page.waitForFunction(() => fetch("/_fabric/api/state").then((answer) => answer.json()).then((state) => state.harness === "pi" && state.owner));
+  await page.waitForFunction(() => fetch("/_fabric/api/state").then((answer) => answer.json()).then((state) => state.title === "A new app" && state.owner));
 });
 
 test("an app moves with the deploy button", { timeout: 60_000 }, async () => {
   const eve = await person(),
     { page } = eve;
-  await page.goto((await ask(`${many.site}/_fabric/start`, { body: { harness: "pi" } })).json.enter);
+  await page.goto((await ask(`${many.site}/_fabric/start`, { body: {} })).json.enter);
   await eve.menu();
   await page.getByRole("button", { name: "Save and share" }).click();
   await eve.passkey("Eve");
@@ -284,5 +284,4 @@ test("an app moves with the deploy button", { timeout: 60_000 }, async () => {
   await page.getByLabel("Message to the agent").waitFor();
   const state = await page.evaluate(() => fetch("/_fabric/api/state").then((answer) => answer.json()));
   assert.equal(state.owner, true);
-  assert.equal(state.harness, "pi");
 });

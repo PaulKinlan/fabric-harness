@@ -1,7 +1,6 @@
 // The homepage of the main site: an app that the admins own together. Its versions are commits in Selvedge's own repository, in
 // HOME_FOLDER, so a clone of Selvedge has them. Only its app/ can change here. The agent is the one that came with the server,
 // because it runs at the address where people sign in.
-import cordisFiles from "../../../dist/templates/cordis.json";
 import homeFiles from "../../../dist/templates/home.json";
 import { HOME_FOLDER } from "../../core/shared/home.js";
 import { App } from "../../core/app.js";
@@ -9,11 +8,12 @@ import { outcome, Refused, unwrap } from "../../core/core.js";
 import { withRepo } from "../../core/git.js";
 import { bringProject, PROJECT, projectCommit } from "../../core/project.js";
 import { runApp } from "../../core/run.js";
+import { blank } from "../../core/templates.js";
 
 const ADMINS = "admins";
 const isOwn = (path) => path.startsWith("app/"),
   only = (files, keep) => Object.fromEntries(Object.entries(files).filter(([path]) => keep(path)));
-const kit = only(cordisFiles, (path) => !isOwn(path)), // What a copy of the homepage has besides app/.
+const kit = only(blank, (path) => !isOwn(path)), // What a copy of the homepage has besides app/.
   deployed = { ...kit, ...homeFiles };
 const NOTES = `
 ## This app is the site's homepage
@@ -51,7 +51,7 @@ export class Homepage extends App {
     if (this.read("deployed") === projectCommit) return null;
     return (this.bringing ??= this.inTurn(async () => {
       await bringProject(this.env);
-      if (!this.read("about")) this.write("about", { id: "home", owner: ADMINS, harness: "cordis", title: "Selvedge", from: null, made: Date.now(), draft: false });
+      if (!this.read("about")) this.write("about", { id: "home", owner: ADMINS, title: "Selvedge", from: null, made: Date.now(), draft: false });
       await this.repo(async (repo) => {
         const head = await repo.head(),
           was = this.read("head");
@@ -107,7 +107,7 @@ export class Homepage extends App {
   /** What a copy starts with. The site pays for no copies, so `from` is set where this is used. */
   copy() {
     this.bringSoon();
-    return outcome(async () => ({ files: this.shared(), base: { repo: PROJECT, oid: this.read("live") ?? projectCommit }, harness: "cordis", title: "A copy of Selvedge" }));
+    return outcome(async () => ({ files: this.shared(), base: { repo: PROJECT, oid: this.read("live") ?? projectCommit }, title: "A copy of Selvedge" }));
   }
   shared() {
     return this.read("live") ? { ...kit, ...only(this.files("live"), isOwn) } : deployed;

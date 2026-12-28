@@ -4,7 +4,7 @@ Paul answered these on 28 December 2026, and [design.md](design.md) follows from
 
 ## 1. Which harness?
 
-**Answer:** Both, as two versions. The DeepSeek one uses Cordis only, the plugin framework under DeepSeek Harness, as ExtensibleWebApps does.
+**Answer:** Both, as two versions. The DeepSeek one uses Cordis only, the plugin framework under DeepSeek Harness, as ExtensibleWebApps does. Later the same day, with both live, Paul decided to go on with the DeepSeek one only.
 
 - **pi, with DeepSeek as one of its models (recommended).** It can run inside the page that it changes, so a fork stays a set of files.
 - **DeepSeek Harness.** It can run shell commands and reload its own plugins, but every copy needs a server process, and it is still a developer preview.

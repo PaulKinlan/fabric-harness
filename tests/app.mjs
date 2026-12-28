@@ -44,7 +44,7 @@ export async function enter(made) {
 }
 /** A new app, with `files` in it. */
 export const start = async (files) => {
-  const app = await enter((await ask(`${at.site}/_fabric/start`, { body: { harness: "cordis" } })).json);
+  const app = await enter((await ask(`${at.site}/_fabric/start`, { body: {} })).json);
   if (files) await app.change("Make notes", files);
   return app;
 };

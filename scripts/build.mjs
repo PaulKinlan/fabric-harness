@@ -1,4 +1,4 @@
-// Puts the browser's files together in dist/. `templates` are what a new app starts with, for each agent.
+// Puts the browser's files together in dist/. `templates` are what a new app and the homepage start with.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -20,18 +20,15 @@ const read = async (folder) => {
 await rm(`${root}dist`, { recursive: true, force: true });
 await mkdir(`${root}dist/templates`, { recursive: true });
 const fabric = `${root}dist/public/_fabric`;
-const common = await read("templates/common");
-for (const name of ["cordis", "pi"]) {
-  const files = { ...common, ...(await read(`templates/${name}`)) };
-  const agent = Object.entries(files).filter(([path]) => path.startsWith("agent/"));
-  await mkdir(`${fabric}/built-in/${name}/agent`, { recursive: true });
-  await writeFile(`${fabric}/built-in/${name}/agent/files.json`, JSON.stringify(Object.fromEntries(agent)));
-  await writeFile(`${root}dist/templates/${name}.json`, JSON.stringify(files));
-  for (const [path, text] of agent) {
-    const to = `${fabric}/built-in/${name}/${path}`;
-    await mkdir(to.slice(0, to.lastIndexOf("/")), { recursive: true });
-    await writeFile(to, text);
-  }
+const blank = await read("templates/blank"),
+  agent = Object.entries(blank).filter(([path]) => path.startsWith("agent/"));
+await writeFile(`${root}dist/templates/blank.json`, JSON.stringify(blank));
+await mkdir(`${fabric}/built-in/agent`, { recursive: true });
+await writeFile(`${fabric}/built-in/agent/files.json`, JSON.stringify(Object.fromEntries(agent)));
+for (const [path, text] of agent) {
+  const to = `${fabric}/built-in/${path}`;
+  await mkdir(to.slice(0, to.lastIndexOf("/")), { recursive: true });
+  await writeFile(to, text);
 }
 
 // The features: every folder in src/features/ that has a server.js. Each file in its page/ is served at /_fabric/page/<feature>/, except
@@ -68,12 +65,6 @@ await Promise.all([
   build({ ...options, entryPoints: scripts, outdir: `${fabric}/page`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   checkFeatures(),
   build({ ...options, stdin: { contents: 'export * from "cordis";', resolveDir: root }, outfile: `${fabric}/lib/cordis.js` }),
-  build({
-    ...options,
-    stdin: { contents: 'export { Agent } from "@earendil-works/pi-agent-core"; export { createAssistantMessageEventStream } from "@earendil-works/pi-ai";', resolveDir: root },
-    outfile: `${fabric}/lib/pi.js`,
-    platform: "browser",
-  }),
 ]);
 
 /** Puts the features together once here, so that two that have the same address, table or method stop the build and not the site. */

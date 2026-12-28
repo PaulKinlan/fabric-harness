@@ -4,7 +4,7 @@ Written on 28 December 2026.
 
 This is the brief for a new project, separate from the Fabric starter kit. Everyone starts with the same small LLM harness. It rewrites itself as you talk until it is the app you wanted, and anyone can fork the result and carry on. The draft recommends building it on pi, with DeepSeek as one of the models. Nothing is built.
 
-> **Later the same day:** the project now makes both versions, so [design.md](design.md) replaces the recommendation here. DeepSeek Harness also has an [experimental runtime for a browser worker](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/webworker-runtime), which this brief missed when it said that it has to run on a computer or server.
+> **Later the same day:** the project made both versions, and then kept only the DeepSeek one, so [design.md](design.md) replaces the recommendation here. DeepSeek Harness also has an [experimental runtime for a browser worker](https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/experimental/webworker-runtime), which this brief missed when it said that it has to run on a computer or server.
 
 ## What people would see
 

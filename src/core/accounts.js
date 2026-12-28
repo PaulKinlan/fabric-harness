@@ -13,6 +13,7 @@ export class Accounts extends WithParts {
       CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, person TEXT, until INTEGER);
       CREATE TABLE IF NOT EXISTS apps (id TEXT PRIMARY KEY, person TEXT, title TEXT, at INTEGER);
+      -- "harness" was the agent, when a new app could choose one.
       CREATE TABLE IF NOT EXISTS made (id TEXT PRIMARY KEY, harness TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS admins (person TEXT PRIMARY KEY, by TEXT, at INTEGER);`);
   }
@@ -50,9 +51,9 @@ export class Accounts extends WithParts {
     return outcome(() => this.admin(secret));
   }
   /** Every new app starts as a draft. One that nobody saved is gone after a week, from here too. */
-  async madeApp(id, harness) {
+  async madeApp(id) {
     this.sql.exec("DELETE FROM made WHERE at < ? AND id NOT IN (SELECT id FROM apps)", Date.now() - WEEK);
-    this.sql.exec("INSERT OR REPLACE INTO made VALUES (?, ?, ?)", id, harness, Date.now());
+    this.sql.exec("INSERT OR REPLACE INTO made (id, at) VALUES (?, ?)", id, Date.now());
   }
   async addApp(person, id, title) {
     this.sql.exec("INSERT OR REPLACE INTO apps VALUES (?, ?, ?, ?)", id, person, title, Date.now());

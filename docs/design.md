@@ -2,6 +2,8 @@
 
 Written on 28 December 2026, from Paul's answers in [open-questions.md](open-questions.md). **Changed the same day:** Paul asked for no iframe, so the app is now an ordinary page. Points marked **(proposed)** are the author's choices, not yet confirmed.
 
+> **Later the same day:** Paul decided to go with the DeepSeek version only. New apps get that agent, and there is no choice. An app that was made with pi gets it when its owner opens it (`src/features/from-pi/`). The rest of this page is from when there were two.
+
 ## What we are making
 
 You open the site and get a blank page with an agent built in. You ask for an app, and the page becomes it. The app is a git repository that you can keep changing, by talking to it or by pushing to it. Anyone can fork it.
