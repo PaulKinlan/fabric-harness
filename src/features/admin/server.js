@@ -66,6 +66,13 @@ export default {
     "POST /api/admin-code": async (visit) => unwrap(await visit.accounts.useCode(visit.secret, (await visit.body(5000)).code)),
     "POST /api/admin-person": setAdmin,
   },
-  links: [{ place: 10, href: "/admin", text: "Admin", show: (user) => user.admin }],
+  links: [
+    { place: 10, href: "/admin", text: "Admin", show: (user) => user.admin },
+    ...[
+      { place: 11, href: "/admin", text: "Overview" },
+      { place: 13, href: "/admin#people-title", text: "Accounts" },
+      { place: 14, href: "/admin#apps-title", text: "Apps" },
+    ].map((link) => ({ ...link, under: "/admin", bar: true, show: (user) => user.admin })),
+  ],
   objects: { Accounts: { tables: "CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY)", methods } },
 };

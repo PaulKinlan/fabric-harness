@@ -21,7 +21,7 @@ export const routes = (site) => ({
   site: {
     async "GET /api/me"(visit) {
       const user = await visit.account();
-      return { user, links: user ? site().linksFor(user) : [], apps: user ? (await visit.accounts.appsOf(user.id)).map((app) => ({ ...app, url: visit.appAt(app.id) })) : [] };
+      return { user, links: user ? site().linksFor(user).filter((link) => !link.under) : [], apps: user ? (await visit.accounts.appsOf(user.id)).map((app) => ({ ...app, url: visit.appAt(app.id) })) : [] };
     },
     async "GET /_fabric"(visit) {
       const source = unwrap(await visit.homepage.source());

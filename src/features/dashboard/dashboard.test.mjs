@@ -115,7 +115,7 @@ test("someone sees their apps and usage, and renames and deletes an app", { time
   await page.getByRole("button", { name: "Edit Trip list" }).click();
   await page.waitForURL(`${app.app}/_fabric/edit`);
   await page.goto(`${at.site}/`);
-  await page.getByRole("link", { name: "Your dashboard" }).click();
+  await page.getByRole("link", { name: "Dashboard" }).click();
   await row.waitFor();
 
   // Nobody else can change it, or learn that it is there.
