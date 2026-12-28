@@ -87,8 +87,13 @@ test("someone sees their apps and usage, and renames and deletes an app", { time
     { page } = ann,
     app = await saveApp(ann),
     row = page.locator("#apps li");
-  await row.getByText("1 question from you, and 1 from visitors or before you saved it").waitFor();
-  await page.getByText("2 of 40 free questions used").waitFor();
+  await row.getByText("1 question from you, and 1 from anyone else or before you signed in").waitFor();
+  // The one from before Ann signed in counts for the IP address.
+  await page.getByText("1 of 40 free questions used").waitFor();
+  await page.getByText("The limit is for your account").waitFor();
+  await page.getByText("Only apps that you start from blank can use the site's model").waitFor();
+  await bo.page.reload();
+  await bo.page.getByText("0 of 40 free questions used").waitFor();
 
   await page.getByRole("button", { name: /^Rename/ }).click();
   await page.getByLabel("Name", { exact: true }).fill("  Trip   list ");

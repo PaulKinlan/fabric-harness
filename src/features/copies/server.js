@@ -23,8 +23,11 @@ async function makeApp(visit, given) {
 /** A new blank app, asked for from the first page or a copy of it. */
 async function start(visit) {
   oneOnly(visit);
-  const { title = UNNAMED } = await visit.body(1000);
-  return makeApp(visit, { title: String(title), files: blank });
+  const { title = UNNAMED } = await visit.body(1000),
+    user = await visit.account(), // Null in a copy of the first page, which has no account's cookie.
+    made = await makeApp(visit, { title: String(title), files: blank });
+  if (user) await visit.env.APPS.getByName(made.id).startedBy(user.id); // For the count of free questions.
+  return made;
 }
 /** A copy of an app, with the files that the asker sent in place of its own. */
 const fork = (from, copy) => ({

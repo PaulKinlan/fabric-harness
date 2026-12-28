@@ -1,5 +1,5 @@
 // The site's own model: its address, its settings, and what was spent on each day, by whom and in which app. The Meter called "all" has these.
-import { Refused, unwrap } from "../../core/core.js";
+import { outcome, Refused, unwrap } from "../../core/core.js";
 import { dayOf } from "../../core/meter.js";
 import { askSiteModel, listModels, newerThan, siteModel, tryModel } from "./model.js";
 
@@ -95,17 +95,34 @@ const methods = {
   },
 };
 
+const inApp = {
+  /** Remembers who was signed in when they started this app, because a draft doesn't know its owner's account. */
+  async startedBy(person) {
+    this.write("starter", person);
+  },
+  /** Whether this app is a copy, and the account that a question from `who` counts for, or "". */
+  asker(who) {
+    return outcome(async () => {
+      const { from, draft, owner } = unwrap(await this.state(who)); // `owner` says if `who` is.
+      return { copy: Boolean(from), account: (draft && owner ? this.read("starter") : who) ?? "" };
+    });
+  },
+};
+
 export default {
   site: { "GET /api/admin-models": models, "POST /api/admin-settings": change },
   app: {
     async "POST /_fabric/api/model"(visit) {
-      const me = await visit.me();
+      const { copy, account } = unwrap(await visit.app.asker(await visit.me())),
+        person = visit.payer ?? account;
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
-      if (unwrap(await visit.app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
-      return askSiteModel(visit.env, await visit.body(), { visitor: await visit.visitor(), person: visit.payer ?? (me?.startsWith("draft-") ? "" : (me ?? "")), app: visit.id });
+      if (copy) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
+      // The limit is for the account, and for the IP address only when nobody is signed in.
+      return askSiteModel(visit.env, await visit.body(), { visitor: person || (await visit.visitor()), person, app: visit.id });
     },
   },
   objects: {
+    App: { methods: inApp },
     Meter: {
       tables: "CREATE TABLE IF NOT EXISTS used (day TEXT, person TEXT, app TEXT, questions INTEGER, dollars REAL, PRIMARY KEY (day, person, app)) WITHOUT ROWID",
       methods,
