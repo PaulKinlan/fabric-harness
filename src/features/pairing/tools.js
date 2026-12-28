@@ -129,6 +129,7 @@ function toolsFor({ id, site }) {
   return id ? all : { ...ACCOUNT_TOOLS, ...Object.fromEntries(Object.entries(all).map(([name, tool]) => [name, tool.anywhere ? tool : withApp(tool)])) };
 }
 
+// A tool gives a value, or { content } in the shape of MCP, such as a picture.
 export async function mcp(visit, paired) {
   const message = await visit.body(),
     me = paired.person;
@@ -156,7 +157,7 @@ export async function mcp(visit, paired) {
       return answer({ error: { code: -32601, message: "Unknown method" } });
   }
   const { name, arguments: given } = message.params ?? {},
-    said = (value, isError = false) => answer({ result: { content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }], isError } });
+    said = (value, isError = false) => answer({ result: { content: Array.isArray(value?.content) ? value.content : [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }], isError } });
   if (!Object.hasOwn(tools, name)) return answer({ error: { code: -32602, message: "There is no such tool here" } });
   try {
     const about = { visit, me, paired, agent: paired.agent };

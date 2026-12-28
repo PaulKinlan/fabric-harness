@@ -2,7 +2,9 @@
 // Gives the chunks of one answer, in the shape of Chat Completions.
 export function answerTo(messages) {
   const from = messages.findLastIndex((one) => one.role === "user"),
-    text = messages[from].content,
+    given = messages[from].content,
+    // Pictures come as parts of their own.
+    text = typeof given === "string" ? given : given.map((part) => (part.type === "image_url" ? `<${part.image_url.url.slice(0, 22)}>` : part.text)).join("\n"),
     script = /```script\n([\s\S]*?)```/.exec(typeof text === "string" ? text : "")?.[1],
     steps = script ? JSON.parse(script) : [`You said: ${text}`],
     step = steps[messages.slice(from).filter((one) => one.role === "assistant").length] ?? "Done.";

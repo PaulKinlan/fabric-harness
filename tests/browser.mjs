@@ -78,7 +78,7 @@ export async function useOwn(page) {
 export async function newApp(one, wish) {
   const { page } = one;
   await page.goto(at.site);
-  await page.getByLabel("What should this page be?").fill(wish);
+  await page.getByLabel("What do you want to make?").fill(wish);
   await one.shot("1-start");
   await page.getByRole("button", { name: "Make it" }).click();
   await page.getByRole("button", { name: "Start on this site's account" }).click();

@@ -18,7 +18,7 @@ test("a blank page becomes a packing list, is saved, shared and forked", { timeo
   await page.getByRole("heading", { name: "Packing list" }).waitFor();
   await page.getByText("It is a packing list now.", { exact: true }).waitFor();
   await page.getByLabel("Item").fill("Socks");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("listitem").getByText("Socks", { exact: false }).first().waitFor();
   await one.shot("2-app");
 

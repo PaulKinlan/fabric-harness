@@ -1,5 +1,7 @@
 // The shelf above the chat, and what is between the talk and the text field. The chat is one of the app's own files, and an app that is older
 // than this has its own copy. So these go into the chat from here, by the names that every chat.js has: .dock, .talk and form.
+import { sendFiles, showFiles } from "./attached.js";
+import { addStyle, compose, ONLY_FILES, withAttached } from "./compose.js";
 import css from "./shelf.css";
 import edge from "./style.css";
 import { make } from "./ui.js";
@@ -19,7 +21,22 @@ function boxOf(name, inside) {
 
 /** `lines(place)` gives the elements for "shelf" or "send". `take(text)` can keep a message from the page's agent, and gives a promise then. `say` tells what went wrong. */
 export function makeShelf({ lines, take, say }) {
-  let above, below;
+  let above, below, box, sending;
+  const drawn = new Map();
+  async function sendWith(form, field) {
+    try {
+      const files = await box.take();
+      if (files.length) {
+        box.say("Sending the files…");
+        const sent = await sendFiles(files);
+        field.value = withAttached(field.value.trim() || ONLY_FILES, sent);
+        box.clear();
+      }
+    } catch (error) {
+      return box.say(error.message);
+    }
+    if (field.value.trim()) setTimeout(() => form.requestSubmit()); // Once this is over.
+  }
   return {
     /** Puts them into the chat in `root`, now and when it is drawn again. */
     into(root) {
@@ -31,15 +48,31 @@ export function makeShelf({ lines, take, say }) {
         below ??= boxOf("send", lines("send"));
         if (talk.previousElementSibling !== above) talk.before(above);
         if (form.previousElementSibling !== below) form.before(below);
+        const field = form.querySelector("textarea");
+        if (field && !form.classList.contains("compose")) box = compose(form, field);
+        addStyle(root);
+        const atEnd = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
+        showFiles([...talk.querySelectorAll(".mine")], drawn);
+        if (atEnd) talk.scrollTop = talk.scrollHeight;
       };
       new MutationObserver(place).observe(root, { childList: true, subtree: true });
       place();
       root.addEventListener(
         "submit",
         (event) => {
-          const field = event.target.querySelector("textarea"),
+          const form = event.target,
+            field = form.querySelector("textarea"),
             text = field?.value.trim();
-          if (!text || root.querySelector(".dock.busy")) return; // The button says Stop then.
+          if (root.querySelector(".dock.busy")) return; // The button says Stop then.
+          box?.quiet();
+          if (box?.holds || sending) {
+            // The files go first. Then the message goes, and names them.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            sending ??= sendWith(form, field).finally(() => (sending = null));
+            return;
+          }
+          if (!text) return;
           const taken = take(text);
           if (!taken) return;
           event.preventDefault();

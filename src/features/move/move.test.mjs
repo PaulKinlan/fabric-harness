@@ -88,7 +88,7 @@ test("an app moves with git clone, and keeps its code, history and data", { time
   const ann = await person(),
     { page } = ann;
   await page.goto(many.site);
-  await page.getByLabel("What should this page be?").fill(script({ name: "write_file", path: "app/index.js", content: LIST }, "Made."));
+  await page.getByLabel("What do you want to make?").fill(script({ name: "write_file", path: "app/index.js", content: LIST }, "Made."));
   await page.getByRole("button", { name: "Make it" }).click();
   await page.getByRole("button", { name: "Start on this site's account" }).click();
   await page.getByRole("heading", { name: "Packing list" }).waitFor();
