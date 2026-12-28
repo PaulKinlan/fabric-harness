@@ -1,6 +1,6 @@
 # Design: a folder for each feature
 
-Written on 28 December 2026. Paul chose the approach that day. The details below are the author's, and wait for Paul's approval. No code has moved.
+Written on 28 December 2026. Paul chose the approach and approved the design that day. No code has moved yet.
 
 ## Why
 
