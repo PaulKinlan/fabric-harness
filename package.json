@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && wrangler dev",
+    "dev": "npm run build && wrangler dev --var HOME:localhost",
+    "dev:one": "npm run build && wrangler dev",
+    "deploy": "node scripts/deploy.mjs",
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {

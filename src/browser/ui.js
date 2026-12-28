@@ -11,7 +11,7 @@ export function make(name, given = {}, ...inside) {
 }
 
 /** Asks one thing, in `root`. Gives the value of the button whose `act` went well, or null. */
-export function ask(root, { title, text, code, buttons = [], note }) {
+export function ask(root, { title, text, code, field, buttons = [], note }) {
   return new Promise((done) => {
     const problem = make("p", { class: "warn", role: "alert" }),
       all = buttons.map(({ label, value, primary, act = () => true }) =>
@@ -35,6 +35,7 @@ export function ask(root, { title, text, code, buttons = [], note }) {
       make("h2", {}, title),
       text && make("p", {}, text),
       code && make("code", {}, code),
+      field,
       problem,
       make("div", { class: "row" }, all, make("button", { type: "button", click: () => finish(null) }, buttons.length ? "Cancel" : "Close")),
       note && make("p", { class: "faint note" }, note),

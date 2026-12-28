@@ -1,6 +1,7 @@
 // The main site is at HOME. Each app is at an address of its own under it, so a browser keeps them apart:
 //   selvedge.example          the blank page, and signing in
 //   <id>.selvedge.example     an app. Its /_fabric/ belongs to the server, and the rest to the app's own code
+// Without a HOME, the site is one app, at whatever address it has. Signing in is under its /_fabric/ then.
 import cordisFiles from "../../dist/templates/cordis.json";
 import piFiles from "../../dist/templates/pi.json";
 import { admin } from "./admin.js";
@@ -10,6 +11,7 @@ import { about, aboutHome } from "./fabric.js";
 import { passGit } from "./git.js";
 import { ADMINS } from "./home.js";
 import { askSiteModel, siteModel } from "./model.js";
+import { askSite, siteOf } from "./move.js";
 import { bringProject, PROJECT } from "./project.js";
 export { Accounts, Meter } from "./accounts.js";
 export { App } from "./app.js";
@@ -45,6 +47,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
+      if (!env.HOME) return await oneApp(request, env, url);
       if (url.hostname === env.HOME) return await home(request, env, url);
       const id = url.hostname.endsWith(`.${env.HOME}`) ? url.hostname.slice(0, -env.HOME.length - 1) : "";
       if (!ID.test(id)) throw new Refused(404, "There is no app here");
@@ -102,6 +105,16 @@ async function forkApp(request, env, url, copy, from) {
   return json(await makeApp(request, env, url, { ...rest, files: given.files ?? files, title: String(given.title ?? title), from }));
 }
 
+/** A copy of an app that is on a site of its own. That site has no more addresses to give, so the copy is here. */
+async function copyFrom(request, env, url) {
+  if (request.headers.has("origin")) fromHere(request, url);
+  const { origin, hostname } = siteOf((await readJson(request, 5000)).from, url);
+  if (hostname === env.HOME || hostname.endsWith(`.${env.HOME}`)) throw new Refused(400, "That app is on this site. Copy it from its own menu");
+  const { files, seed, title, harness, version } = await askSite(`${origin}/_fabric/copy`, undefined, 5_000_000);
+  if (!files || !/^[0-9a-f]{40}$/.test(version)) throw new Refused(502, "That site has no app that can be copied");
+  return json(await makeApp(request, env, url, { files, seed, title: String(title), harness: harness === "pi" ? "pi" : "cordis", from: origin, base: { url: `${origin}/_fabric/git`, oid: version } }));
+}
+
 const fromHere = (request, url) => {
   if (request.headers.get("origin") !== url.origin) throw new Refused(403, "Only this site's own pages can do that");
 };
@@ -119,6 +132,10 @@ async function home(request, env, url) {
     if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, async () => unwrap(await homepage.copy()), "home");
     if (request.method === "GET" && url.pathname === "/_fabric/source")
       return json(unwrap(await homepage.source()), { headers: { "access-control-allow-origin": "*" } });
+    if (url.pathname === "/_fabric/copy") {
+      if (request.method === "GET") return ownPage(env, url, "copy");
+      if (request.method === "POST") return copyFrom(request, env, url);
+    }
     if (request.method === "GET" && url.pathname === "/_fabric")
       return new Response(aboutHome(url.origin, unwrap(await homepage.source())), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
     // The rest is the agent, for admins.
@@ -160,17 +177,50 @@ async function home(request, env, url) {
     if (claimed) await accounts.addApp(user.id, app, title);
     return json({ url: `${appAddress(url, app, env.HOME)}/_fabric/in?ticket=${ticket}` });
   }
+  return signIn(request, url, accounts, step);
+}
+async function signIn(request, url, accounts, step) {
   const signed = unwrap(await accounts.signIn(step, await readJson(request, 50_000), { origin: url.origin, host: url.hostname }));
   if (!signed.secret) return json(signed);
   return json({ user: signed.user }, { headers: { "set-cookie": cookie(signed.secret, url, 30) } });
 }
+
+// --- A site with one app ---
+
+const personOf = (user) => user && { id: user.id, name: user.name }; // All that an app is told.
+
+async function oneApp(request, env, url) {
+  const app = env.APPS.getByName("own"),
+    { owned, blank } = unwrap(await app.open()),
+    path = url.pathname;
+  if (path === "/_fabric/sign-in") return ownPage(env, url, "sign-in");
+  if (path === "/" && !owned && blank) return redirect("/_fabric/sign-in?setup");
+  const step = /^\/_fabric\/account\/([a-z-]+)$/.exec(path)?.[1];
+  if (!step) return atApp(request, env, url, "own");
+  const accounts = env.ACCOUNTS.getByName("all"),
+    secret = cookieOf(request, url);
+  if (step === "me") return json({ user: await accounts.who(secret), apps: [] });
+  if (request.method !== "POST") throw new Refused(405, "Not here");
+  fromHere(request, url);
+  if (step !== "setup") return signIn(request, url, accounts, step);
+  const user = await accounts.who(secret);
+  if (!user) throw new Refused(401, "Sign in first");
+  await countSetup(env);
+  unwrap(await app.takeOver(personOf(user), (await readJson(request, 1000)).code));
+  return json({});
+}
+async function countSetup(env) {
+  if ((await env.METER.getByName("apps").take([["setup", 100]])).full) throw new Refused(429, "Too many tries with a setup code today");
+}
+/** Who is asking, in an app. A site with one app has one place to sign in, and otherwise each app keeps its own. */
+const whoIs = async (request, env, url, app) => (env.HOME ? app.who(cookieOf(request, url)) : personOf(await env.ACCOUNTS.getByName("all").who(cookieOf(request, url))));
 
 // --- An app ---
 
 async function atApp(request, env, url, id) {
   const app = env.APPS.getByName(id);
   if (url.pathname === "/_fabric" || url.pathname.startsWith("/_fabric/")) return fabric(request, env, url, id, app);
-  const user = await app.who(cookieOf(request, url));
+  const user = await whoIs(request, env, url, app);
   return answerOf(request, env, url, app, user, async () => unwrap(await app.state(user?.id ?? null)).owner, { policy: appPolicy(env), tail: TAIL });
 }
 async function answerOf(request, env, url, app, user, isOwner, around) {
@@ -208,7 +258,7 @@ function shown(body, { status, headers }, { policy, tail }) {
     .transform(response);
 }
 
-const BUILT_IN = /^\/_fabric\/(agent\.js|lib\/[a-z]+\.js|built-in\/(?:cordis|pi)\/agent\/[\w./-]+|own\.css|edit\.js|favicon\.svg)$/;
+const BUILT_IN = /^\/_fabric\/(agent\.js|sign-in\.js|lib\/[a-z]+\.js|built-in\/(?:cordis|pi)\/agent\/[\w./-]+|own\.css|edit\.js|favicon\.svg)$/;
 
 // What of it the homepage has. People sign in there in another way, and its repository can't be pushed to.
 const HOME_FABRIC = new RegExp(`${BUILT_IN.source}|^/_fabric/(edit|files/.+|api/(state|history|files|model|begin|edit|try|finish|undo|undo-last|data))$`);
@@ -220,13 +270,17 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
   if (get) {
     if (path === "/_fabric") {
       const source = unwrap(await app.source());
-      return new Response(about(url.origin, source), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+      return new Response(about(url.origin, source, env.HOME ? null : env.COPIES_AT), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
     }
     if (path === "/_fabric/in") {
       const secret = unwrap(await app.enter(url.searchParams.get("ticket") ?? ""));
       return redirect(url.searchParams.get("to") === "edit" ? "/_fabric/edit" : "/", { "set-cookie": cookie(secret, url, 30) });
     }
     if (path === "/_fabric/source") return json(unwrap(await app.source()), { headers: { "access-control-allow-origin": "*" } });
+    if (path === "/_fabric/copy") {
+      const { files, seed, title, harness, base } = unwrap(await app.copy());
+      return json({ files, seed, title, harness, version: base.oid }, { headers: { "access-control-allow-origin": "*" } });
+    }
     if (path === "/_fabric/edit") return ownPage(env, url, "edit");
     if (BUILT_IN.test(path)) {
       const file = await env.ASSETS.fetch(new URL(path, url));
@@ -235,7 +289,9 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
       return new Response(file.body, { status: file.status, headers });
     }
   }
-  who ??= await app.who(cookieOf(request, url));
+  // Another site asks this, with a move code.
+  if (path === "/_fabric/move" && request.method === "POST") return json(unwrap(await app.leave(await readJson(request, 10_000))));
+  who ??= await whoIs(request, env, url, app);
   const me = who?.id ?? null;
 
   // The agent's own files, as modules. The number in the address changes when they do.
@@ -248,6 +304,8 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
     return new Response(text, { headers: { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
   }
 
+  if (!env.HOME && request.method === "POST" && (path === "/_fabric/start" || path === "/_fabric/fork"))
+    throw new Refused(409, `This site holds one app.${env.COPIES_AT ? ` Others can be made at ${env.COPIES_AT}` : ""}`);
   if (path === "/_fabric/start" && request.method === "POST") return startApp(request, env, url);
   if (path === "/_fabric/fork" && request.method === "POST") return forkApp(request, env, url, async () => unwrap(await app.copy()), id);
 
@@ -255,7 +313,10 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
   if (!action) throw new Refused(404, "Not found");
   if (action === "state") {
     const state = unwrap(await app.state(me));
-    return json({ ...state, user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: !state.from && (await siteModel(env)) });
+    const places = env.HOME
+      ? { signIn: `${homeAddress(url, env)}/sign-in?app=${id}` }
+      : { signIn: "/_fabric/sign-in", one: true, owned: unwrap(await app.open()).owned, copyAt: env.COPIES_AT ? `${env.COPIES_AT}/_fabric/copy?from=${encodeURIComponent(url.origin)}` : null };
+    return json({ ...state, ...places, user: who, router: env.ROUTER, siteModel: !state.from && (await siteModel(env)) });
   }
   if (action === "history") return json(unwrap(await app.history(me)));
   if (action === "files") return json(unwrap(await app.work(me)));
@@ -268,6 +329,11 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
   }
   if (action === "undo-last") return json(unwrap(await app.undoLast(me)));
   const body = await readJson(request);
+  if (action === "move-code") return json({ code: `${url.origin}/_fabric/move#${unwrap(await app.moveCode(me))}` });
+  if (action === "bring" && !env.HOME) {
+    if (body.setup !== undefined) await countSetup(env);
+    return json(unwrap(await app.arrive({ who: me, setup: body.setup, code: body.code }, url.href)));
+  }
   if (action === "begin") return json(unwrap(await app.begin(me, body.message)));
   if (action === "edit") return json(unwrap(await app.edit(me, { path: String(body.path), text: body.text === null ? null : String(body.text) })));
   if (action === "finish") return json(unwrap(await app.finish(me)));
@@ -276,7 +342,7 @@ async function fabric(request, env, url, id, app, { who = null, payer = null } =
   if (action === "git-key") return json({ key: unwrap(await app.newKey(me)), url: `${url.origin}/_fabric/git` });
   if (action === "claim") return json({ url: `${homeAddress(url, env)}/sign-in?app=${id}#claim=${unwrap(await app.claimCode(me))}` });
   if (action === "sign-out") {
-    await app.signOut(cookieOf(request, url) ?? "");
+    await (env.HOME ? app : env.ACCOUNTS.getByName("all")).signOut(cookieOf(request, url) ?? "");
     return json({}, { headers: { "set-cookie": cookie("", url, 0) } });
   }
   if (action === "try") {

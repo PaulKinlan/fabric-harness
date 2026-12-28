@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 
 const here = new URL("../", import.meta.url).pathname;
 
-/** `root` is the copy of Selvedge to run. What the site keeps goes into `keep`, which stays there after stop(). */
+/** `root` is another clone to run, and `keep` a folder for its data that stays when it stops. */
 export async function startSite({ port, vars = {}, root = here, keep }) {
   const folder = keep ?? (await mkdtemp(`${tmpdir()}/selvedge-`));
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
@@ -17,7 +17,7 @@ export async function startSite({ port, vars = {}, root = here, keep }) {
   config.main = `${root}${config.main}`;
   config.assets.directory = `${root}${config.assets.directory}`;
   config.services = [{ binding: "AI", service: "scripted-model", entrypoint: "Model" }];
-  Object.assign(config.vars, vars);
+  Object.assign(config.vars, { HOME: "localhost" }, vars);
   const model = { name: "scripted-model", main: `${root}tests/model-worker.js`, compatibility_date: config.compatibility_date };
   await writeFile(`${root}.wrangler-test-${port}.json`, JSON.stringify(config));
   await writeFile(`${folder}/model.json`, JSON.stringify(model));
@@ -31,7 +31,7 @@ export async function startSite({ port, vars = {}, root = here, keep }) {
   const site = `http://localhost:${port}`;
   for (let i = 0; ; i++) {
     if (child.exitCode !== null || i > 240) throw new Error(`The site didn't start:\n${log}`);
-    if (await ask(`${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
+    if (await ask(vars.HOME === "" ? `${site}/_fabric/account/me` : `${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
     await new Promise((next) => setTimeout(next, 250));
   }
   return {
@@ -57,6 +57,21 @@ export async function startRouter() {
     response.writeHead(name ? 200 : 404, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
     response.end(name && (await readFile(`${here}tests/${name}.js`)));
   });
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** The address of a server that passes everything on to `address`, for a Worker that can't look up <id>.localhost. */
+export async function startProxy(address) {
+  const to = new URL(address),
+    server = http.createServer((request, response) => {
+      const on = http.request({ host: "127.0.0.1", port: to.port, path: request.url, method: request.method, headers: { ...request.headers, host: to.host } }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+      on.on("error", () => response.destroy());
+      request.pipe(on);
+    });
   await new Promise((next) => server.listen(0, "127.0.0.1", next));
   return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
 }

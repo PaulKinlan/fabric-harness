@@ -52,6 +52,19 @@ Admins also change the homepage itself, by talking to its agent there. Everyone 
 
 To become the first admin, make a code of at least 20 characters, for example with `openssl rand -hex 16`, and save it with `npx wrangler secret put ADMIN_CODE --env live`. Then sign in, open `/admin` and enter it. A code works once. If every admin loses their passkey, save a new one.
 
+## On your own Cloudflare
+
+An app's repository is a whole site for that one app. You need Node 22 and a Cloudflare account on the Workers Paid plan. In the app's menu, choose “Move to your own Cloudflare”, and it gives you these commands with a code that brings the app's data:
+
+    git clone https://<id>.fabric.codes/_fabric/git my-app
+    cd my-app
+    npm install
+    npm run deploy -- --bring '<move code>'
+
+The last one prints a link that makes you the owner. After that, `npm run deploy` puts a changed server live. To take what was changed on the site into your clone, `git pull` from `https://<your site>/_fabric/git` first. If you lose your passkey, save a new secret called `SETUP_CODE`, and open `/_fabric/sign-in?setup`. [The design](docs/own-infrastructure.md) has the details.
+
+A clone of this repository deploys in the same way, as a blank page. `npm run dev:one` runs such a site on your own computer.
+
 ## Licence
 
 [Apache 2.0](LICENSE).

@@ -18,7 +18,7 @@ const git = async (...args) =>
   (await run("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "http.proxy=", ...args], { cwd: copy, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } })).stdout.trim();
 const start = async () => {
   await run("node", ["scripts/build.mjs"], { cwd: copy });
-  at = await startSite({ port: 8915, root: `${copy}/`, keep, vars: { ROUTER: router.address, SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000", ADMIN_CODE: CODE } });
+  at = await startSite({ port: 8917, root: `${copy}/`, keep, vars: { ROUTER: router.address, SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000", ADMIN_CODE: CODE } });
 };
 const deploy = async (message, path, was, now) => {
   const text = await readFile(`${copy}/${path}`, "utf8");

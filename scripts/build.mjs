@@ -34,7 +34,7 @@ for (const name of ["cordis", "pi"]) {
 }
 await cp(`${root}src/page`, `${root}dist/public`, { recursive: true });
 await writeFile(`${root}dist/templates/home.json`, JSON.stringify(await read(HOME_FOLDER.slice(0, -1))));
-for (const name of ["own.css", "edit.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
+for (const name of ["own.css", "edit.js", "sign-in.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
 await writeFile(`${root}dist/project.json`, JSON.stringify({ commit: await packProject(`${root}dist/public/project.pack`) }));
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
 await Promise.all([

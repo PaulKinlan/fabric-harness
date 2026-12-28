@@ -1,6 +1,6 @@
 # Design: every app is a fork of Selvedge, and can move to your own Cloudflare
 
-Written on 28 December 2026. Not built, and not approved yet. Points marked **(proposed)** are the author's choices.
+Written on 28 December 2026, and approved by Paul the same day. Points marked **(proposed)** are the author's choices. [Where it stands](#where-it-stands) says what is built.
 
 ## What Paul asked for
 
@@ -23,7 +23,7 @@ An app's repository starts empty, and gets only `app/`, `agent/` and `AGENTS.md`
       └─ poll           another fork
 
 - **The project's repository** is `selvedge` in Artifacts. `https://fabric.codes/_fabric/git` serves it, for anyone to clone.
-- **The homepage is the project's own app.** Its files stay in `templates/home/`, because a fork that takes in a later homepage change would conflict if they were in `app/`. When an admin changes the homepage through its agent, that is a commit in the project's repository.
+- **The homepage is the project's own app.** Its files stay in `templates/home/`, and not in `app/` at the top: every fork puts its own files there, so each later change to the homepage would conflict in every fork that takes in updates. When an admin changes the homepage through its agent, that is a commit in the project's repository.
 - **A new app** is an Artifacts fork of `selvedge`. Its first commit puts the blank page and the chosen agent in `app/` and `agent/`. Each request to the agent is a commit on top.
 - **A copy of an app** is an Artifacts fork of that app's repository, at the version that was live.
 - **Drafts (proposed).** Until someone saves an app, it stays without a repository, as now, so that strangers can't fill the account. It keeps the repository and the commit that it started from. Saving makes the fork and puts the draft's steps on top of that commit.
@@ -40,7 +40,7 @@ The agent sees and changes only the first row (proposed). A push may change the 
 
 ## Moving an app
 
-The app has to be saved first. Its owner's menu gets **Move to your own Cloudflare**, which gives a move code and shows both ways. The code works once, for 24 hours.
+The app has to be saved first. Its owner's menu gets **Move to your own Cloudflare**, which gives a move code and shows both ways. The code works once, for 24 hours. It is an address on the old site with a secret after the `#`.
 
 **With git clone**, for developers and agents:
 
@@ -93,12 +93,24 @@ After PR 3, which makes the homepage an app:
 
 Each is a pull request of its own. Apps saved before step 1 keep working, but have no shared history and can't be moved. There are two, both from testing.
 
-## To check before building on it
+## Where it stands
+
+On 28 December 2026, steps 1 and 2 are built and tested on one computer, with local copies of Cloudflare's services. The tests move an app from a site with many apps to its own, change it there, deploy a changed server, and copy it back to the first site. A site with one app is what the settings at the top of `wrangler.jsonc` make, because it has no `HOME`. `npm run dev:one` runs one locally.
+
+How a deploy and the app's repository go together:
+
+- The deploy has the commits of the clone. If they go on from what is in the site's repository, they are added to it, and the app changes too.
+- If the site has commits that the clone doesn't, the site's repository and app stay as they are, and only the server is replaced. `git pull` from the site first brings both together.
+- A deploy refuses changes that aren't committed, and a name that another Worker in the account already has.
+
+Bringing an app works on a site that is still blank, or that was deployed from a clone of the same app, and that has no data yet.
+
+## To check on Cloudflare
 
 None of these has been tried.
 
-- `fork()` in Artifacts keeps the whole history, and works in the local copy that the tests use.
-- `import()` takes a repository from an ordinary git address that isn't GitHub.
+- `fork()` in Artifacts keeps the whole history, as it does in the local copy that the tests use, and a forced push works.
+- `npm run deploy` on an empty account: what wrangler says when there is no Worker with that name yet, and the address it gives.
 - The button works with the `artifacts` and `worker_loaders` settings. Cloudflare's list of what it sets up names neither. An example of its own uses `worker_loaders` with the button, and Artifacts makes a namespace the first time it is used.
 - llmchannel.dev accepts a site at a `workers.dev` address.
 - A real move from fabric.codes to a second Cloudflare account, by both ways.

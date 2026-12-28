@@ -8,6 +8,8 @@ import { createRepo, headOf, withRepo } from "./git.js";
 export const PROJECT = "selvedge"; // An app's repository has its id for a name, which is longer.
 export const projectCommit = commit;
 
+export const projectPack = async (env) => new Uint8Array(await (await env.ASSETS.fetch("https://assets.invalid/project.pack")).arrayBuffer());
+
 let brought = false;
 /** Adds the commits that Artifacts doesn't have yet. An admin's changes to the homepage stay, and are merged with what was deployed.
  * When someone has pushed anything else there, that stays, and nothing is added. */
@@ -15,7 +17,7 @@ export async function bringProject(env) {
   if (brought) return;
   if ((await headOf(env, PROJECT)) !== commit) {
     await createRepo(env, PROJECT);
-    const pack = new Uint8Array(await (await env.ASSETS.fetch("https://assets.invalid/project.pack")).arrayBuffer());
+    const pack = await projectPack(env);
     await withRepo(env, PROJECT, async (repo) => {
       const head = await repo.head();
       if (head && (await repo.has(commit))) return; // This server is older than what is there.

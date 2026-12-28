@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "selvedge",
+  // The settings up here are for a site of your own with one app: `npm run deploy`. fabric.codes is under "env".
+  "name": "my-selvedge",
   "main": "src/server/worker.js",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -23,7 +24,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Homepage"] },
   ],
   "vars": {
-    "HOME": "localhost", // The main site's host. Each app is at <id>.HOME, so a deployed site needs a domain with a wildcard.
+    "HOME": "", // For a site with many apps, the main site's host. Each app is at <id>.HOME, so that needs a domain with a wildcard.
+    "COPIES_AT": "https://fabric.codes", // Where a visitor's copy of the one app goes. Empty for nowhere.
     "ROUTER": "https://llmchannel.dev",
     // These are what the site starts with. What an admin changes at /admin wins over them.
     "SITE_MODEL": "off", // "on" lets people start on the site's Cloudflare account.
@@ -36,7 +38,7 @@
   },
   "observability": { "enabled": true },
   // The live site: `wrangler deploy --env live`. An environment doesn't take over the bindings and vars above, so they are here again.
-  // The rest is for local use, which has no `ai` binding, because that needs a Cloudflare sign-in and costs money.
+  // Above there is no `ai` binding, because that needs a Cloudflare sign-in, also for local use, and costs money.
   "env": {
     "live": {
       "name": "selvedge",
