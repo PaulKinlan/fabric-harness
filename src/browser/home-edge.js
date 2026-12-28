@@ -61,6 +61,7 @@ const { user, apps } = await (await fetch("/api/me")).json();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else
   yours.append(
+    ...(user.admin ? [make("a", { href: "/admin" }, "Admin")] : []),
     ...apps.map((app) => make("a", { href: app.url, click: doing(async () => location.assign((await post("/api/enter", { app: app.id })).url)) }, app.title)),
     make("button", { type: "button", click: doing(async () => (await post("/api/sign-out"), location.reload())) }, `Sign out ${user.name}`),
   );
