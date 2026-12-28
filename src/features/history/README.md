@@ -6,7 +6,7 @@
 | --- | --- |
 | `/_fabric/history` | The page. `#git` is the repository, and `#v12` opens version 12 |
 | `/_fabric/history/data` | The same in JSON, 50 versions at a time. `?before=12` gives older ones |
-| `/_fabric/history/version?n=12` | The files that version 12 changed, before and after |
+| `/_fabric/history/version?n=12` | The files that version 12 changed in the whole repository, before and after, and the commits that came with it |
 | `POST /_fabric/history/go-back` | For the owner: `{ n }` makes the code what it was in that version |
 
 **What isn't clear from the code**

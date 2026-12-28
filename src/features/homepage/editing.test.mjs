@@ -179,6 +179,12 @@ test("a deploy brings its own homepage changes, and leaves the admin's", { timeo
   await git("fetch", "-q", `${at.site}/_fabric/git`, "main");
   await git("merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD");
   assert.equal(await git("show", "FETCH_HEAD:README.md"), "A new README");
+  // The history says what the deploy changed, also in the server.
+  const { versions } = (await ask(`${at.site}/_fabric/history/data`)).json,
+    deployed = (await ask(`${at.site}/_fabric/history/version?n=${versions[0].n}`)).json;
+  assert.equal(versions[0].message, "Deployed");
+  assert.equal(deployed.changes.find((one) => one.path === "README.md").after, "A new README\n");
+  assert.ok(deployed.commits.includes("Another question"));
 
   // The admin can go on, and undo what came before the deploys.
   await page.getByRole("button", { name: /^Selvedge/ }).click();
