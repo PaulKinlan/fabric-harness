@@ -1,6 +1,8 @@
 // Puts the browser's files together in dist/. `templates` are what a new app starts with, for each agent.
 import { build } from "esbuild";
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 const root = new URL("../", import.meta.url).pathname;
 const read = async (folder) => {
@@ -37,6 +39,7 @@ await writeFile(`${root}dist/templates/home.json`, JSON.stringify(home));
 for (const name of ["home.mjs", "style.css"]) await writeFile(`${root}dist/public/${name}`, home[`app/${name}`]);
 await writeFile(`${root}dist/public/home.html`, home["app/page.html"].replace("</head>", '  <script type="module" src="/home-edge.js"></script>\n  </head>'));
 for (const name of ["own.css", "edit.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
+await writeFile(`${root}dist/project.json`, JSON.stringify({ commit: await packProject(`${root}dist/public/project.pack`) }));
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
 await Promise.all([
   build({ ...options, entryPoints: [`${root}src/browser/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
@@ -49,3 +52,42 @@ await Promise.all([
     platform: "browser",
   }),
 ]);
+
+/**
+ * Selvedge's own repository as one pack file, which the site puts into Artifacts for apps to be forks of. Gives its newest commit.
+ * It has what is committed, so a change that isn't yet runs here, but isn't in a new app's repository.
+ */
+async function packProject(to) {
+  const git = (args, { env, input } = {}) => execFileSync("git", args, { cwd: root, env: { ...process.env, ...env }, input, maxBuffer: 1 << 28, stdio: ["pipe", "pipe", "pipe"] });
+  const text = (...given) => git(...given).toString().trim();
+  let own = false;
+  try {
+    own = text(["rev-parse", "--show-prefix"]) === "";
+  } catch {
+    // Not a clone.
+  }
+  let commit,
+    env = {},
+    folder;
+  try {
+    if (own && text(["rev-parse", "--is-shallow-repository"]) === "false") commit = text(["rev-parse", "HEAD"]);
+    else {
+      // A download, or a clone without its history: one commit that holds all of it. The fixed name and date make it the same each time.
+      const who = { NAME: "Selvedge", EMAIL: "agent@selvedge.invalid", DATE: "2026-01-01T00:00:00Z" };
+      env = Object.fromEntries(["AUTHOR", "COMMITTER"].flatMap((role) => Object.entries(who).map(([name, value]) => [`GIT_${role}_${name}`, value])));
+      let tree = own && text(["rev-parse", "HEAD^{tree}"]);
+      if (!own) {
+        folder = await mkdtemp(`${tmpdir()}/selvedge-git-`);
+        Object.assign(env, { GIT_DIR: folder, GIT_WORK_TREE: root });
+        git(["init", "-q"], { env });
+        git(["add", "-A"], { env });
+        tree = text(["write-tree"], { env });
+      }
+      commit = text(["commit-tree", tree, "-m", "Selvedge"], { env });
+    }
+    await writeFile(to, git(["pack-objects", "--revs", "--stdout", "-q"], { env, input: `${commit}\n` }));
+    return commit;
+  } finally {
+    if (folder) await rm(folder, { recursive: true, force: true });
+  }
+}

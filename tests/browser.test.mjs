@@ -156,8 +156,14 @@ for (const harness of ["cordis", "pi"])
       git = (...args) => run("git", ["-c", `http.curloptResolve=${hostname}:${at.port}:127.0.0.1`, "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "http.proxy=", ...args], { cwd: folder, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } });
     await git("clone", "-q", address, ".");
     assert.match((await git("log", "--format=%s")).stdout, /Undo: Do this[\s\S]*A blank page/);
+    // It is a fork of Selvedge: the server came along, and the history goes on from Selvedge's.
+    const { commit } = JSON.parse(await readFile(new URL("../dist/project.json", import.meta.url), "utf8"));
+    await git("merge-base", "--is-ancestor", commit, "HEAD");
+    assert.match(await readFile(`${folder}/src/server/worker.js`, "utf8"), /export default/);
+    const parent = (await git("rev-parse", "HEAD")).stdout.trim();
     const file = `${folder}/app/index.js`;
     await writeFile(file, (await readFile(file, "utf8")).replace("<h1>Packing list</h1>", "<h1>Pushed</h1>"));
+    await writeFile(`${folder}/src/server/worker.js`, "broken("); // It has no effect here.
     await git("commit", "-qam", "Rename it");
     await git("push", "-q", "origin", "main");
     await page.reload();
@@ -171,6 +177,18 @@ for (const harness of ["cordis", "pi"])
     await page.getByText("The newest version doesn't start").waitFor();
     // Without the password, nobody can push.
     await assert.rejects(git("push", "-q", `${app}/_fabric/git`, "main"));
+
+    // The copy is saved after the first app went on, and still starts where it was made.
+    await two.passkeys();
+    await two.menu();
+    await two.page.getByRole("button", { name: "Save and share" }).click();
+    await two.page.getByLabel("New here? Your name").fill("Bo");
+    await two.page.getByRole("button", { name: "Make a passkey" }).click();
+    await two.page.getByRole("heading", { name: "My fork" }).waitFor();
+    const copy = new URL(two.page.url());
+    await git("-c", `http.curloptResolve=${copy.hostname}:${at.port}:127.0.0.1`, "fetch", "-q", `${copy.origin}/_fabric/git`, "main:copy");
+    assert.equal((await git("rev-parse", "copy~2")).stdout.trim(), parent);
+    assert.deepEqual((await git("log", "--format=%s", "-2", "copy")).stdout.trim().split("\n").map((line) => line.slice(0, 5)), ["Do th", "Fork "]);
     await rm(folder, { recursive: true, force: true });
     assert.deepEqual(one.problems.filter((problem) => !/favicon|404/.test(problem)), []);
   });

@@ -1,6 +1,6 @@
 # How this app works
 
-You can change every file here. The server's own pages, under `/_fabric/`, are the only part you can't.
+You can change every file listed here, and add more in `app/` and `agent/`. The server's own pages, under `/_fabric/`, are the only part you can't.
 
 | Files | What they do |
 | --- | --- |

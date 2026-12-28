@@ -3,9 +3,10 @@
 // newest version ("head", which the owner edits) and of the last one that started ("live", which everyone else gets).
 import { DurableObject } from "cloudflare:workers";
 import { DataLog } from "../shared/datalog.js";
-import { checkFiles, mergeFiles } from "../shared/merge.js";
+import { checkFiles, isAppFile, mergeFiles } from "../shared/merge.js";
 import { outcome, random, Refused, sha256, within } from "./core.js";
-import { createRepo, passGit, withDraft, withRepo } from "./git.js";
+import { createRepo, forkRepo, passGit, withDraft, withRepo } from "./git.js";
+import { bringProject, PROJECT, projectCommit } from "./project.js";
 import { load, runApp, Store, whyNot } from "./run.js";
 
 export const UNNAMED = "A new app";
@@ -133,13 +134,15 @@ export class App extends DurableObject {
   }
 
   /** Makes a draft. Gives a ticket, which lets one browser in as its owner. */
-  create(id, { harness, title, files, seed, from }) {
+  create(id, { harness, title, files, seed, from, base }) {
     return outcome(() =>
       this.inTurn(async () => {
         if (this.read("about")) throw new Refused(409, "There is an app here already");
         this.check(files);
+        for (const path of Object.keys(files)) this.checkPlace(path);
         const owner = `draft-${id}`;
-        this.write("about", { id, owner, harness, title: line(title), from: from ?? null, made: Date.now(), draft: true });
+        // `base` is the repository and the commit that this app's history goes on from.
+        this.write("about", { id, owner, harness, title: line(title), from: from ?? null, base: base ?? { repo: PROJECT, oid: projectCommit }, made: Date.now(), draft: true });
         await this.ctx.storage.setAlarm(Date.now() + WEEK);
         const message = from ? `Fork ${line(title)}` : "A blank page";
         const oid = await this.repo((repo) => repo.commit({}, files, message));
@@ -166,6 +169,10 @@ export class App extends DurableObject {
     } catch (error) {
       throw new Refused(400, error.message);
     }
+  }
+
+  checkPlace(path) {
+    if (!isAppFile(path)) throw new Refused(400, `Put ${path.slice(0, 80)} in app/ or agent/. The app's files are there, and in AGENTS.md`);
   }
 
   // --- Who is here ---
@@ -217,17 +224,20 @@ export class App extends DurableObject {
     if (!about.draft) throw new Refused(409, "This app is saved already");
     if (!claim || claim.until < Date.now() || claim.hash !== (await sha256(code))) throw new Refused(403, "That link is too old. Choose Save in the app again");
     const drafts = this.sql.exec("SELECT oid, files, message FROM drafts ORDER BY n").toArray();
-    await createRepo(this.env, about.id);
+    await this.fork(about);
     const oids = await withRepo(this.env, about.id, async (repo) => {
-      if (await repo.head()) throw new Refused(409, "This app's repository is in use already");
-      const made = new Map();
-      let before = {};
+      const made = new Map(),
+        head = await repo.head();
+      // Where the draft started, or the newest version when that is gone. This also starts over after a try that failed halfway.
+      const from = about.base && (await repo.has(about.base.oid)) ? about.base.oid : head;
+      if (from) await repo.startFrom(from);
+      let before = from ? await repo.files(from) : {};
       for (const { oid, files, message } of drafts) {
         const after = JSON.parse(files);
         made.set(oid, await repo.commit(before, after, message));
         before = after;
       }
-      if (!(await repo.push())) throw new Refused(409, "The repository couldn't be written. Try again");
+      if (!(await repo.push({ force: true }))) throw new Refused(409, "The repository couldn't be written. Try again");
       return made;
     });
     this.ctx.storage.transactionSync(() => {
@@ -247,6 +257,12 @@ export class App extends DurableObject {
     });
     await this.ctx.storage.deleteAlarm();
     return true;
+  }
+  // The app's repository: a fork of the app it was copied from, or of Selvedge itself.
+  async fork({ id, base }) {
+    if (base && base.repo !== PROJECT && (await forkRepo(this.env, base.repo, id))) return;
+    await bringProject(this.env);
+    if (!(await forkRepo(this.env, PROJECT, id))) await createRepo(this.env, id);
   }
 
   state(who) {
@@ -302,6 +318,7 @@ export class App extends DurableObject {
         this.sql.exec("DELETE FROM files WHERE which = 'work' AND path = ?", path);
         return {};
       }
+      this.checkPlace(path);
       this.check({ ...files, [path]: text });
       this.sql.exec("INSERT INTO files VALUES ('work', ?, ?) ON CONFLICT DO UPDATE SET text = excluded.text", path, text);
       return {};
@@ -393,10 +410,10 @@ export class App extends DurableObject {
         const step = this.sql.exec("SELECT * FROM steps WHERE n = ?", n).toArray()[0];
         if (!step) throw new Refused(404, "There is no such step");
         if (step.undoes) throw new Refused(400, "Undo or redo the step itself");
+        if (step.n === this.sql.exec("SELECT min(n) AS n FROM steps").one().n) throw new Refused(400, "The first step can't be undone");
         const back = !step.undone;
         const result = !step.oid ? { head: this.read("head"), live: this.read("live"), problem: this.read("problem") } : await this.change(async (repo, head) => {
           const parent = await repo.parentOf(step.oid);
-          if (!parent) throw new Refused(400, "The first step can't be undone");
           const now = await repo.files(head),
             after = await repo.files(step.oid),
             before = await repo.files(parent);
@@ -461,7 +478,9 @@ export class App extends DurableObject {
       } catch (error) {
         console.warn("share()", error);
       }
-      return { files, seed, harness: about.harness, title: about.title };
+      // A draft has no repository to fork, so its copy starts where it did.
+      const base = about.draft ? about.base : { repo: about.id, oid: this.read("live") };
+      return { files, seed, base, harness: about.harness, title: about.title };
     });
   }
 

@@ -38,3 +38,5 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothi
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
 - An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at `SITE_DOLLARS` a day. To turn it off, set `SITE_MODEL` to `off`.
+
+The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
