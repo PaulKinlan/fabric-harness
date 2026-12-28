@@ -50,4 +50,4 @@ A small one:
 
 ## Before a merge
 
-Merging to `main` puts it live on fabric.codes, and the tests don't run by themselves. So merge `main` into your branch first and run `npm test`. The build packs up what is committed, so commit first too.
+Merging to `main` puts it live on fabric.codes, and only the tests that need no browser run by themselves. So merge `main` into your branch first and run `npm test`. The build packs up what is committed, so commit first too.

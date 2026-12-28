@@ -18,9 +18,9 @@ Written on 28 December 2026. Paul asked for it that day: "the homepage and the i
 
 ## Switching over
 
-Until this is done, fabric.codes is built from GitHub. The order matters, because a push to Artifacts that GitHub doesn't have would keep the next build from GitHub out of the repository.
+Paul switched fabric.codes over on 28 December 2026. For another site, the order matters, because a push to Artifacts that GitHub doesn't have would keep the next build from GitHub out of the repository.
 
-1. Merge the pull request that adds this.
+1. Deploy a version that has this.
 2. At `/admin`, make a git password. Save it in the GitHub repository as an Actions secret called `SELVEDGE_GIT_PASSWORD`.
 3. Check that the action ran, and that both repositories have the same newest commit.
 4. In Cloudflare, open the Worker `selvedge`, then Settings and Builds. Disconnect GitHub. Connect the Artifacts repository `selvedge` in the namespace `selvedge`, with `npm run build:live` as the build command and `npx wrangler deploy --env live` as the deploy command.
