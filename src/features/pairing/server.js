@@ -1,7 +1,5 @@
 // Pairs outside agents with someone's account, or with one of their apps. A paired agent then does what the owner can, with the tools in tools.js.
 import { readJson, Refused, unwrap } from "../../server/core.js";
-import { accounts } from "./accounts.js";
-import { app } from "./app.js";
 import { json, mcp } from "./tools.js";
 
 const all = (env) => env.ACCOUNTS.getByName("all");
@@ -60,7 +58,9 @@ async function claim(ctx) {
 // For a signed-in person, from the site's own pages. A token doesn't work for these, so an agent can't pair another one.
 const own = (work) => async (ctx) => {
   if (ctx.request.method === "POST") ctx.fromHere();
-  return json(unwrap(await work(all(ctx.env), ctx, ctx.request.method === "POST" ? await readJson(ctx.request, 4096) : {})));
+  const answer = await work(all(ctx.env), ctx, ctx.request.method === "POST" ? await readJson(ctx.request, 4096) : {});
+  if (answer.status === 401) throw new Refused(401, answer.error, { signIn: ctx.signIn });
+  return json(unwrap(answer));
 };
 const list = own((people, { secret }) => people.pairedOf(secret));
 const revoke = own((people, { secret }, { id }) => people.unpair(secret, String(id)));
@@ -81,17 +81,13 @@ const forAgents = {
   "POST /_fabric/mcp": tools,
   "GET /_fabric/mcp": () => new Response(null, { status: 405, headers: { allow: "POST" } }),
 };
-export default {
-  site: {
-    ...forAgents,
-    "GET /_fabric/pair": (ctx) => ctx.page("_fabric/pair/page"),
-    "GET /_fabric/agents": list,
-    "POST /_fabric/agents/revoke": revoke,
-    "GET /_fabric/agents/asking": asking,
-    "POST /_fabric/agents/approve": approve,
-    "POST /_fabric/agents/code": code,
-  },
-  app: forAgents,
-  accounts,
-  apps: app,
+const forPeople = {
+  "GET /_fabric/pair": (ctx) => ctx.page("_fabric/pair/page"),
+  "GET /_fabric/agents": list,
+  "POST /_fabric/agents/revoke": revoke,
+  "GET /_fabric/agents/asking": asking,
+  "POST /_fabric/agents/approve": approve,
+  "POST /_fabric/agents/code": code,
 };
+// `site` is where people sign in, and `app` an app at an address of its own. A site with one app is both.
+export default { site: { ...forAgents, ...forPeople }, app: forAgents };

@@ -39,7 +39,7 @@ for (const name of ["own.css", "favicon.svg"]) home[`app/${name}`] = await readF
 await writeFile(`${root}dist/templates/home.json`, JSON.stringify(home));
 for (const name of ["home.mjs", "style.css"]) await writeFile(`${root}dist/public/${name}`, home[`app/${name}`]);
 await writeFile(`${root}dist/public/home.html`, home["app/page.html"].replace("</head>", '  <script type="module" src="/home-edge.js"></script>\n  </head>'));
-for (const name of ["own.css", "edit.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
+for (const name of ["own.css", "edit.js", "sign-in.js", "favicon.svg"]) await cp(`${root}src/page/${name}`, `${fabric}/${name}`);
 await writeFile(`${root}dist/project.json`, JSON.stringify({ commit: await packProject(`${root}dist/public/project.pack`) }));
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
 await Promise.all([

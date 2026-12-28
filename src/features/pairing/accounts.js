@@ -15,6 +15,8 @@ const nameOf = (name) => {
   return text;
 };
 
+const isApp = (id, env) => (env.HOME ? /^[a-z0-9]{16}$/.test(id) : id === "own");
+
 const tables = `
   CREATE TABLE IF NOT EXISTS asked_to_pair (id TEXT PRIMARY KEY, name TEXT, app TEXT, person TEXT, hash TEXT, tries INTEGER DEFAULT 0, until INTEGER);
   CREATE TABLE IF NOT EXISTS paired (id TEXT PRIMARY KEY, person TEXT, app TEXT, name TEXT, hash TEXT UNIQUE, at INTEGER, used INTEGER);
@@ -27,11 +29,15 @@ const methods = {
     return user;
   },
   // An app that this person owns, or null for all of them.
-  ownApp(person, app) {
-    if (!app) return null;
-    const row = this.one("SELECT id, title FROM apps WHERE id = ? AND person = ?", app, person);
-    if (!row) throw new Refused(403, "That app isn't saved in your account");
-    return row;
+  // The app itself knows its owner, also on a site with one app.
+  async ownApp(person, app) {
+    if (!app) {
+      if (!this.env.HOME) throw new Refused(400, "This site has one app. Pair with that");
+      return null;
+    }
+    const { ok } = isApp(app, this.env) ? await this.env.APPS.getByName(app).state(person) : {};
+    if (!ok?.owner) throw new Refused(403, "That app isn't saved in your account");
+    return { id: app, title: ok.title };
   },
   /** An agent asks to be paired. */
   pairAsk(name, app) {
@@ -50,11 +56,12 @@ const methods = {
       const user = await this.signedIn(secret),
         row = id && this.one("SELECT name, app, person FROM asked_to_pair WHERE id = ? AND until > ?", id, Date.now());
       if (id && (!row || row.person)) throw new Refused(404, "This link has been used, or is too old. Ask your agent for a new one");
-      const about = (row ? row.app : app) || null;
+      const about = (row ? row.app : app) || (this.env.HOME ? null : "own");
       return {
         user: { name: user.name },
         agent: row?.name ?? null,
-        app: about && (this.one("SELECT id, title FROM apps WHERE id = ? AND person = ?", about, user.id) ?? { id: about, title: null }),
+        app: about && (await this.ownApp(user.id, about).catch(() => ({ id: about, title: null }))),
+        one: !this.env.HOME,
       };
     });
   },
@@ -64,7 +71,7 @@ const methods = {
       const user = await this.signedIn(secret),
         code = `CONF-${hex(4)}`,
         hash = await sha256(code);
-      this.ownApp(user.id, app);
+      await this.ownApp(user.id, app);
       const row = this.one(
         "UPDATE asked_to_pair SET person = ?, app = ?, hash = ?, until = ? WHERE id = ? AND person IS NULL AND until > ? RETURNING name",
         ...[user.id, app, hash, Date.now() + 10 * MINUTE, id, Date.now()],
@@ -95,7 +102,7 @@ const methods = {
         code = `PAIR-${hex(10)}`,
         until = Date.now() + 10 * MINUTE,
         hash = await sha256(code);
-      const about = this.ownApp(user.id, app);
+      const about = await this.ownApp(user.id, app);
       this.sql.exec("DELETE FROM asked_to_pair WHERE until < ?", Date.now());
       this.sql.exec("INSERT INTO asked_to_pair (id, app, person, hash, until) VALUES (?, ?, ?, ?, ?)", `code:${crypto.randomUUID()}`, about?.id ?? null, user.id, hash, until);
       return { code, until, app: about };

@@ -7,7 +7,8 @@ import { DataLog } from "../shared/datalog.js";
 import { checkFiles, isAppFile, mergeFiles } from "../shared/merge.js";
 import { outcome, random, Refused, sha256, within } from "./core.js";
 import { createRepo, forkRepo, passGit, withDraft, withRepo } from "./git.js";
-import { bringProject, PROJECT, projectCommit } from "./project.js";
+import { arrive, leave, moveCode, NOBODY, open, takeOver } from "./move.js";
+import { bringProject, PROJECT, projectCommit, projectPack } from "./project.js";
 import { load, runApp, Store, whyNot } from "./run.js";
 
 export const UNNAMED = "A new app";
@@ -261,6 +262,21 @@ export class App extends DurableObject {
   }
   // The app's repository: a fork of the app it was copied from, or of Selvedge itself.
   async fork({ id, base }) {
+    if (base?.url) {
+      // From another site. When that is gone by now, the app goes on from Selvedge.
+      await createRepo(this.env, id);
+      return withRepo(this.env, id, async (repo) => {
+        try {
+          await repo.takeFrom(base.url);
+          await repo.startFrom(base.oid);
+        } catch (error) {
+          console.warn("The site this was copied from", error);
+          await repo.takePack(await projectPack(this.env));
+          await repo.startFrom(projectCommit);
+        }
+        await repo.push({ force: true });
+      });
+    }
     if (base && base.repo !== PROJECT && (await forkRepo(this.env, base.repo, id))) return;
     await bringProject(this.env);
     if (!(await forkRepo(this.env, PROJECT, id))) await createRepo(this.env, id);
@@ -483,6 +499,29 @@ export class App extends DurableObject {
       const base = about.draft ? about.base : { repo: about.id, oid: this.read("live") };
       return { files, seed, base, harness: about.harness, title: about.title };
     });
+  }
+
+  // --- A site with one app, and moving ---
+
+  /** Makes sure that the site's one app is there. */
+  open() {
+    return outcome(async () => {
+      if (!this.opened) await this.inTurn(() => open(this));
+      this.opened = true;
+      return { owned: this.need().owner !== NOBODY, blank: this.read("blank") === this.read("head") };
+    });
+  }
+  takeOver(person, code) {
+    return outcome(() => takeOver(this, person, code));
+  }
+  moveCode(who) {
+    return outcome(() => moveCode(this, who));
+  }
+  leave(asked) {
+    return outcome(() => leave(this, asked));
+  }
+  arrive(given, here) {
+    return outcome(() => this.inTurn(() => arrive(this, given, new URL(here))));
   }
 
   // --- git ---

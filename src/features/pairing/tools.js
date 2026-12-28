@@ -143,7 +143,7 @@ export async function mcp(ctx, paired) {
     const about = { ...ctx, me, paired, agent: paired.agent };
     if (!Object.hasOwn(ACCOUNT_TOOLS, name)) {
       const id = ctx.id ?? String(given?.app ?? "");
-      if (!/^[a-z0-9]{16}$/.test(id)) throw new Refused(404, "There is no app with that id");
+      if (!ctx.id && !/^[a-z0-9]{16}$/.test(id)) throw new Refused(404, "There is no app with that id");
       if (paired.app && paired.app !== id) throw new Refused(403, "You are paired with another app");
       Object.assign(about, { app: ctx.env.APPS.getByName(id), address: ctx.atApp(id) });
     }

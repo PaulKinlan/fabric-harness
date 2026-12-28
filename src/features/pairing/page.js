@@ -5,7 +5,7 @@ const $ = (id) => document.querySelector(`#${id}`),
 async function call(step, body) {
   const response = await fetch(`/_fabric/agents/${step}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
-  if (response.status === 401) location.replace(`/sign-in?back=${encodeURIComponent(location.pathname + location.search)}`);
+  if (response.status === 401) return location.replace(`${answer.signIn}?back=${encodeURIComponent(location.pathname + location.search)}`);
   if (!response.ok) throw new Error(answer.error);
   return answer;
 }
@@ -20,12 +20,14 @@ const show = (next, text, note) => {
 const minutes = "It works once, for ten minutes.";
 
 try {
-  const { user, agent, app } = await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`);
+  const { user, agent, app, one } = (await call(`asking?${new URLSearchParams([...query].filter(([name]) => name === "agent" || name === "app"))}`)) ?? {};
+  if (!user) await new Promise(() => {}); // On the way to signing in.
   const mine = Boolean(app?.title);
   $("why").textContent = agent
     ? `“${agent}” asks to act for you, ${user.name}. Go on only if you asked it to just now.`
     : `This lets an agent, such as Claude Code or Codex, act for you, ${user.name}.`;
   $("one").hidden = !app;
+  $("every").hidden = one; // Here, there is only the one app.
   $("one").querySelector("span").textContent = mine ? `Only “${app.title}”` : "Only this app, which isn't saved in your account";
   $("one").querySelector("input").disabled = !mine;
   // Nothing is chosen for someone when an agent asked about an app that isn't theirs.

@@ -278,3 +278,37 @@ test("changes fit exactly once, or not at all", () => {
   for (const change of [{ path: "app/a", old: "two", new: "2" }, { path: "app/a", old: "three", new: "3" }, { path: "app/b", new: null }, { path: "app/a" }, null])
     assert.throws(() => applyChanges(files, [change]));
 });
+
+test("it works on a site with one app too, where the app and signing in share an address", { timeout: 90_000 }, async () => {
+  const own = await startSite({ port: 8922, vars: { HOME: "", SETUP_CODE: "a-setup-code-for-tests" } });
+  try {
+    const { agentId, verifyUrl, confirmUrl } = (await ask(`${own.site}/_fabric/agents/register`, { body: { name: "Claude" } })).json;
+    const jo = await person("Jo");
+    await jo.page.goto(`${own.site}/_fabric/sign-in?setup#code=a-setup-code-for-tests`);
+    await jo.signUp();
+    await jo.page.getByRole("button", { name: /^Selvedge/ }).waitFor();
+    await jo.page.context().clearCookies();
+    await jo.page.goto(verifyUrl);
+    await jo.page.getByRole("button", { name: "Use a passkey I have here" }).click();
+    await jo.page.getByRole("button", { name: "Approve" }).waitFor();
+    assert.equal(await jo.page.getByRole("radio").count(), 1);
+    await jo.page.getByRole("button", { name: "Approve" }).click();
+    await jo.page.locator("#done").waitFor();
+    const { token, mcp } = (await ask(confirmUrl, { body: { agentId, code: await jo.page.locator("#text").textContent() } })).json;
+    assert.equal(mcp, `${own.site}/_fabric/mcp`);
+    const use = agentAt(own.site, token);
+    await use("publish", { base: (await use("list_files")).version, note: "Notes", changes: write(APP) });
+    assert.match((await ask(own.site)).text, /Notes/);
+    // Someone else who signs in there can't pair with the owner's app.
+    const kim = await person("Kim");
+    await kim.page.goto(`${own.site}/_fabric/sign-in`);
+    await kim.signUp();
+    await kim.page.waitForURL(`${own.site}/`);
+    await kim.page.goto(`${own.site}/_fabric/pair`);
+    await kim.page.getByText("which isn't saved in your account").waitFor();
+    assert.ok(await kim.page.getByRole("radio").isDisabled());
+    assert.deepEqual(jo.problems, []);
+  } finally {
+    await own.stop();
+  }
+});
