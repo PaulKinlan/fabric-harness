@@ -1,0 +1,112 @@
+# Design: every app is a fork of Selvedge, and can move to your own Cloudflare
+
+Written on 28 December 2026. Not built, and not approved yet. Points marked **(proposed)** are the author's choices.
+
+## What Paul asked for
+
+- People can fork an app on fabric.codes, and then easily move it to their own infrastructure.
+- They take their one app, because "each app should be itself a clone and fork of the Selvedge site".
+- "When a new project is created it should be built fully on top of the main project as a set of changes and a fork of the git."
+- "The artifacts are the github": Cloudflare Artifacts is where the repositories live and are forked.
+- "At some point this project needs to be entirely self hosting off the Cloudflare artifact for the project", with the GitHub repository as a clone of that, "or at least it pulls it all in".
+- Two ways to move: a button, and `git clone` with one command. The licence is Apache 2.0.
+
+## Today
+
+An app's repository starts empty, and gets only `app/`, `agent/` and `AGENTS.md`. It shares no history with Selvedge or with the app it was copied from, and it doesn't have the server. So a clone of it can't run by itself. Selvedge's own repository is on GitHub and not in Artifacts.
+
+## The repositories
+
+    selvedge            the project: server, templates, and the homepage in app/ and agent/
+      ├─ packing-list   a fork: the same history, then "A blank page", "Make a packing list", ...
+      │    └─ camping   a fork of that fork
+      └─ poll           another fork
+
+- **The project's repository** is `selvedge` in Artifacts. `https://fabric.codes/_fabric/git` serves it, for anyone to clone.
+- **The homepage is the project's own app.** Its files move from `templates/home/` to `app/` and `agent/` at the top of the repository. When an admin changes the homepage through its agent, that is a commit in the project's repository.
+- **A new app** is an Artifacts fork of `selvedge`. Its first commit puts the blank page and the chosen agent in `app/` and `agent/`. Each request to the agent is a commit on top.
+- **A copy of an app** is an Artifacts fork of that app's repository, at the version that was live.
+- **Drafts (proposed).** Until someone saves an app, it stays without a repository, as now, so that strangers can't fill the account. It keeps the repository and the commit that it started from. Saving makes the fork and puts the draft's steps on top of that commit.
+- **Updates.** Because the history is shared, an app can take in a newer Selvedge with `git merge`. A button for that can come later.
+
+### What in the repository is the app
+
+| Files | On fabric.codes | On your own Cloudflare |
+| --- | --- | --- |
+| `app/`, `agent/`, `AGENTS.md` | The app. The agent and the owner change them | The same |
+| Everything else: `src/`, `templates/`, `scripts/`, settings | Kept and cloned, but never run. All apps share the one server | The server. A change to it works after a deploy |
+
+The agent sees and changes only the first row (proposed). A push may change the second, which has no effect on fabric.codes, so an app can't rewrite the checks that protect it or its neighbours.
+
+## Moving an app
+
+The app has to be saved first. Its owner's menu gets **Move to your own Cloudflare**, which gives a move code and shows both ways. The code works once, for 24 hours.
+
+**With git clone**, for developers and agents:
+
+    git clone https://<id>.fabric.codes/_fabric/git my-app
+    cd my-app && npm install
+    npm run deploy -- --bring <move code>
+
+The command deploys the Worker, makes the setup code, and prints a link that makes you the owner with a passkey.
+
+**With the button**, without a command line:
+
+1. Press **Deploy to Cloudflare**. Cloudflare copies Selvedge from GitHub, because the button takes only GitHub and GitLab, and asks for a setup code, which our page has made for you to paste.
+2. Open the new site, enter the setup code and make a passkey.
+3. Paste the move code. The app replaces the blank page.
+
+**What comes along:** the code with its whole git history, the list of steps, the data that everyone shares, and the owner's own private data. Two things stay behind (proposed): other people's private data, which the owner can't see today either, and the log for undoing data. So a step from before the move can have its code undone, but not its data.
+
+**The app on fabric.codes stays** as it was. The two are separate from then on. Its owner makes a new passkey and connects their model account again, because browsers tie both to the address.
+
+### The site they get
+
+- One Worker for one app, at `<name>.<account>.workers.dev`. No domain is needed. They need the Workers Paid plan, from $5 a month, because running an app's code needs it.
+- The same server with a setting for one app: `/` is the app, and signing in moves under `/_fabric/`. The agent, Undo, `/_fabric/edit` and git all work. It has the same accounts, so people can sign in to the app.
+- Its repository is in their own Artifacts. A change to `app/` or `agent/` goes live at once. A change to the server needs `npm run deploy`, or connecting that repository to Cloudflare's own builds.
+- A deploy never replaces an app that was changed on the site.
+- The site's own model account is off. The owner connects theirs through llmchannel.dev.
+- **When a visitor makes a copy (proposed),** the copy runs on fabric.codes, which imports it from the site's git address. One Worker on `workers.dev` has no more addresses to give out. The visitor can then move their copy in the same way. A setting turns this off.
+
+## Self-hosting the project
+
+1. **GitHub leads (first).** The project's repository goes into Artifacts, and each deploy brings it up to date from GitHub. Apps fork from it.
+2. **Artifacts leads.** Pushes and the homepage's agent change the Artifacts repository. Cloudflare's builds can deploy from an Artifacts repository on each push, so fabric.codes is then built from its own repository. GitHub pulls the changes in, and stays public because the button needs it.
+
+Until step 2, a change that an admin makes to the homepage has to be brought back to GitHub, or the next deploy would conflict with it. So step 2 should come before admins change the homepage through its agent, or together with it.
+
+## Approaches considered
+
+1. **Real forks of one repository (chosen, Paul's words).** Complete, can take updates, and history shows where an app came from. Every repository also holds the server, about 0.25 MB today.
+2. **Add the server only when someone moves.** Smaller repositories, but an app isn't a fork, and can't take updates by merging.
+3. **Copy the server's files into each app without history.** Complete, but each copy goes stale with no way to merge.
+
+## Order of work
+
+After PR 3, which makes the homepage an app:
+
+1. The project's repository in Artifacts, and every new app and copy as a fork of it.
+2. The setting for one app, `npm run deploy`, and the move code.
+3. The button.
+4. Artifacts leads, and GitHub pulls.
+
+Each is a pull request of its own. Apps saved before step 1 keep working, but have no shared history and can't be moved. There are two, both from testing.
+
+## To check before building on it
+
+None of these has been tried.
+
+- `fork()` in Artifacts keeps the whole history, and works in the local copy that the tests use.
+- `import()` takes a repository from an ordinary git address that isn't GitHub.
+- The button works with the `artifacts` and `worker_loaders` settings. Cloudflare's list of what it sets up names neither. An example of its own uses `worker_loaders` with the button, and Artifacts makes a namespace the first time it is used.
+- llmchannel.dev accepts a site at a `workers.dev` address.
+- A real move from fabric.codes to a second Cloudflare account, by both ways.
+
+## Ready when
+
+1. A new app's `git log` shows Selvedge's history and then its own steps, and a copy shows both and its parent's.
+2. A clone of an app deploys to an empty Cloudflare account, and has its code, history and data.
+3. The same works with the button, without a command line.
+4. A changed server file in an app has no effect on fabric.codes, and works on the person's own site.
+5. An app that was moved can be copied, and that copy can be moved.
