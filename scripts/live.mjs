@@ -17,7 +17,7 @@ const branch = process.env.WORKERS_CI_BRANCH;
 if (branch && branch !== "main") {
   const found = await powers({ env: process.env, root });
   if (found.length) stop(`This build of ${branch} could change the live site: ${found.join(", ")}. Turn off "Builds for Preview branches" in Cloudflare`);
-  console.log(`This build of ${branch} can't deploy, and can't push to main`);
+  console.log(`This build of ${branch} can't deploy, and can't push to main. It was given ${process.env.CLOUDFLARE_API_TOKEN ? "a token, and that was asked" : "no token"}`);
 }
 
 // The build packs up the whole history, for apps to be forks of.

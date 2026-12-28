@@ -6,8 +6,8 @@ export async function powers({ env, root, api = "https://api.cloudflare.com/clie
   const found = [],
     token = env.CLOUDFLARE_API_TOKEN;
   if (token) {
-    const ask = async (path) => {
-      const response = await fetch(`${api}${path}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+    const ask = async (path, body) => {
+      const response = await fetch(`${api}${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(20_000) });
       return { status: response.status, ...(await response.json().catch(() => ({}))) };
     };
     try {
@@ -17,6 +17,9 @@ export async function powers({ env, root, api = "https://api.cloudflare.com/clie
       for (const id of accounts) {
         const { status } = await ask(`/accounts/${id}/workers/scripts`);
         if (status !== 401 && status !== 403) found.push(status === 200 ? "its token can do more than read builds" : `Cloudflare answered ${status} about its token`);
+        // Who can make tokens for the repositories can make one that pushes to main. There is no repository with this name, so none is made.
+        const made = await ask(`/accounts/${id}/artifacts/namespaces/selvedge/tokens`, { repo: "no-such-repository", scope: "read", ttl: 60 });
+        if (made.status !== 401 && made.status !== 403) found.push(`its token may be able to make one that pushes to main (${made.status})`);
       }
     } catch (error) {
       found.push(`Cloudflare didn't answer about its token (${error.message})`);
