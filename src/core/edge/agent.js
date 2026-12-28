@@ -3,10 +3,10 @@
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
-// The latest changes to the app come from the history feature, with `in: "steps"`.
 // which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. And one feature can have
 //   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://...", open: async () => {} }) }
 // which is offered first when the agent needs a model: another way to get the work done, at that address. open() starts it beside this page.
+// The latest changes to the app come from the history feature, with `in: "steps"`.
 //
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
