@@ -73,6 +73,20 @@ dialog {
   margin: auto;
   width: min(420px, calc(100vw - 32px));
 }
+dialog label {
+  display: block;
+  margin-bottom: 4px;
+}
+dialog input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
 dialog::backdrop {
   background: #131a2b80;
 }

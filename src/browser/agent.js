@@ -126,19 +126,41 @@ async function gitAddress() {
   await ask(root, { title: "Make a new git password?", text: "The old one stops working.", buttons: [{ label: "Make a new one", primary: true, act: go }] });
 }
 
+async function moveOut() {
+  const { code } = await api("move-code", {});
+  await ask(root, {
+    title: "Move to your own Cloudflare",
+    text: "This makes a site for this one app in your own Cloudflare account, with its code, its history, the data that everyone shares and your own. You need Node 22 and the Workers Paid plan. The app here stays as it is.",
+    code: `git clone ${location.origin}/_fabric/git my-app\ncd my-app\nnpm install\nnpm run deploy -- --bring '${code}'`,
+    note: "The last line has a code that hands over the app's data. It works once, for 24 hours, so keep it to yourself.",
+  });
+}
+async function bringHere() {
+  const input = make("input", { id: "move-code", type: "text", autocomplete: "off" });
+  const done = await ask(root, {
+    title: "Bring an app here",
+    text: "In the app that you want to bring, open the menu and choose “Move to your own Cloudflare”. Paste the code from there. The app takes the place of this one.",
+    field: make("p", {}, make("label", { for: "move-code" }, "Move code"), input),
+    buttons: [{ label: "Bring it here", value: true, primary: true, act: async () => (await api("bring", { code: input.value.trim() }), true) }],
+  });
+  if (done) location.assign("/");
+}
+
 const fill = (...inside) => menu.replaceChildren(...inside.filter(Boolean));
 async function fillMenu() {
   const about = [make("h2", {}, state.title)];
   if (!state.owner) {
+    const copy = state.one ? state.copyAt && (() => location.assign(state.copyAt)) : fork;
     fill(
       ...about,
-      make("p", { class: "faint" }, "To change this app, make a copy of your own, and connect your own model account in it. This one stays as it is."),
-      make("div", { class: "row" }, make("button", { type: "button", class: "primary", click: doing(fork) }, "Make my own copy")),
+      state.one && !state.owned && make("p", {}, "Nobody owns this app yet. ", make("a", { href: `${state.signIn}?setup` }, "Make it yours")),
+      copy && make("p", { class: "faint" }, "To change this app, make a copy of your own, and connect your own model account in it. This one stays as it is."),
+      copy && make("div", { class: "row" }, make("button", { type: "button", class: "primary", click: doing(copy) }, "Make my own copy")),
       make(
         "div",
         { class: "links" },
         state.user && link("Undo my last change", async () => (await undoLast()).undone ? again() : say("There is nothing of yours to undo")),
-        !state.user && make("a", { href: `${state.home}/sign-in?app=${state.id}` }, "Sign in"),
+        !state.user && make("a", { href: state.signIn }, "Sign in"),
         make("a", { href: "/_fabric" }, "For agents and developers"),
       ),
     );
@@ -175,6 +197,8 @@ async function fillMenu() {
       safe && link("Put the built-in agent back into the app", restoreAgent),
       link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())),
       !state.draft && link("Use git", gitAddress),
+      !state.draft && !state.one && link("Move to your own Cloudflare", moveOut),
+      state.one && steps.length === 1 && link("Bring an app here", bringHere),
       make("a", { href: "/_fabric" }, "For agents and developers"),
     ),
   );

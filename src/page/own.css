@@ -81,12 +81,14 @@ h1 {
   font-size: 1.8rem;
   line-height: 1.2;
 }
-#new {
+#new,
+#setup {
   display: grid;
   gap: 8px;
   margin-top: 26px;
 }
-#new input {
+#new input,
+#setup input {
   min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--faint);
