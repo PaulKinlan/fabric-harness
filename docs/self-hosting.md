@@ -38,7 +38,7 @@ To go back, disconnect Artifacts and connect GitHub again.
 
 Paul decided on 28 December 2026 that the site's own agent may change the server's code, that each change goes live only after an admin approves it, and that the tests of a change run on Cloudflare. The code is in `src/features/changes/`.
 
-1. An admin asks the agent on the homepage for a change to Selvedge itself. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
+1. An admin asks for a change to Selvedge itself under **Change this app** on the homepage. The box in the middle of that page makes a new app, whose agent has only that app's files, and says so. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
 2. Cloudflare builds that branch with `npm run build:live`, which runs the tests that need no browser.
 3. At `/admin/changes` the admin sees each file that changed and how the tests went. **Approve** is there only when they passed for exactly that version. It merges the branch into `main`, which is then tested again and deployed like any other push. **Discard** deletes the branch.
 
@@ -47,7 +47,7 @@ The branches are all that is kept. Anyone who can clone the repository can read 
 ### What keeps it safe
 
 - A build runs the branch's own scripts. So the server asks Cloudflare before each push, and refuses when a branch would be built with any token but the one that an admin checked (`BUILDS_TEST_TOKEN`), when branches aren't built, or when their build doesn't run the tests.
-- The build of a branch first looks at what it was given, and stops when its token can see the account's Workers or its clone can push to `main` (`scripts/powers.mjs`). This finds a wrong setup with the first harmless change. It is no guard against a harmful one, which could take the check out.
+- The build of a branch first looks at what it was given, and stops when its token can see the account's Workers, can make tokens for the repositories, or its clone can push to `main` (`scripts/powers.mjs`). This finds a wrong setup with the first harmless change. It is no guard against a harmful one, which could take the check out.
 - The agent has no tool to approve. Approving needs an admin's session and a press on the page.
 - A change could weaken its own tests. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
 - An approved change can do whatever the server can. The tests don't show that it is harmless, so read it.
@@ -63,7 +63,7 @@ Until this is done, the agent is told that changes can't be tested, and pushes n
 1. In Cloudflare, under My Profile, API Tokens, make a custom token for this account with only **Workers Builds Configuration: Read**. It must be a token of a person, because the builds don't take an account's own tokens.
 2. In the Worker's settings, under Variables and Secrets, add two secrets: `BUILDS_TOKEN` with that token, and `BUILDS_ACCOUNT` with the account's id.
 3. Under Settings, Builds, Previews Base, choose **Create new token** as the API token, `npm run build:live` as the build command, and `echo Tested` as the Preview command. Cloudflare has a list of its own for the tokens of builds. The one from step 1 isn't in it, and those that are there can deploy.
-4. The new token can deploy too, at first. Under My Profile, API Tokens, edit it, remove all its permissions, and add only **Workers Builds Configuration: Read**.
+4. The new token can deploy too, at first. Under My Profile, API Tokens, edit it, remove all its permissions, and add only **Workers Builds Configuration: Read** and **Artifacts: Read**. Without the second, Cloudflare stops the build before it starts ("cannot authenticate with Cloudflare Artifacts", seen on 28 December 2026). **Artifacts: Edit** must not be there, because it makes tokens that push to `main`.
 5. Put its id in `wrangler.jsonc`, under `env.live.vars`, as `BUILDS_TEST_TOKEN`. `/admin/changes` shows the id. The site can't ask Cloudflare what a token may do, so this says that someone looked.
 6. Only then turn on **Builds for Preview branches**. A branch keeps the settings from when it was first built, so the order matters.
 

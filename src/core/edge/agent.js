@@ -3,7 +3,8 @@
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
-// which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. And one feature can have
+// which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. Without `home`, it is for
+// the agents of all the other apps. And one feature can have
 //   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://...", open: async () => {} }) }
 // which is offered first when the agent needs a model: another way to get the work done, at that address. open() starts it beside this page.
 //
@@ -233,7 +234,7 @@ async function restoreAgent() {
 }
 
 const place = make("div", { id: "agent" });
-const given = state.id === "home" ? features.flatMap((one) => one.agent?.(tools) ?? []) : [];
+const given = features.filter((one) => !!one.home === (state.id === "home")).flatMap((one) => one.agent?.(tools) ?? []);
 function apiFor({ builtInFiles, notice }) {
   const element = make("div"),
     chatRoot = element.attachShadow({ mode: "open" });
@@ -245,10 +246,12 @@ function apiFor({ builtInFiles, notice }) {
     about: { title: state.title, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles },
     /** Where the agent draws. It has a shadow root of its own, so the app's styles stay out. */
     root: chatRoot,
-    /** What the person asked for on the first page, once. */
+    /** What the person asked for on the first page, once. The agent starts on it by itself, and anyone can write such a link, so only a
+     *  new app takes it. Otherwise a link could change an app, or the homepage, as whoever opens it. */
     firstAsk() {
       if (sent === undefined) return null;
       history.replaceState(null, "", location.pathname + location.search);
+      if (state.id === "home" || !state.fresh) return null;
       return decodeURIComponent(sent);
     },
     /** Loads one of the app's files as a module, as it is now, with everything it imports. */
@@ -259,7 +262,7 @@ function apiFor({ builtInFiles, notice }) {
       delete: (path) => api("edit", { path, text: null }),
     },
     /** What this site adds to the agent. */
-    tools: [useAttached((path, text) => api("edit", { path, text })), ...given.flatMap((one) => one.tools)],
+    tools: [useAttached((path, text) => api("edit", { path, text })), ...given.flatMap((one) => one.tools ?? [])],
     notes: given.map((one) => one.notes),
     /** Asks the working copy for a page, before anyone else sees it: { path, method, body, type }. */
     try: (request) => api("try", request),

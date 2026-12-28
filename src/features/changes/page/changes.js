@@ -30,7 +30,7 @@ async function load() {
   // Only when something is new, so that nobody loses their place while they read.
   if (shown !== JSON.stringify(changes)) $("list").replaceChildren(...changes.map(show));
   shown = JSON.stringify(changes);
-  $("said").textContent = changes.length || problem ? "" : "Nothing is waiting for you. Ask the agent on the homepage for a change, and it appears here.";
+  $("said").textContent = changes.length || problem ? "" : "Nothing is waiting for you. Ask for a change under “Change this app” on the homepage, and it appears here.";
   if (changes.some(({ tests }) => /waiting|running/.test(tests.state))) timer = setTimeout(() => load().catch(() => {}), 15_000);
 }
 await load().catch((error) => {
