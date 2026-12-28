@@ -11,7 +11,7 @@ Lets an outside agent, such as Claude Code or Codex, act as the owner of one app
 | `where.js` | The addresses of the main site and of an app |
 | `changes.js` | Puts an agent's changes into an app's files |
 | `edge.js` | The line in the owner's menu |
-| `page/` | `/_fabric/pair`, where a person approves an agent or makes a code for one |
+| `page/` | `/_fabric/pair`, where a person approves an agent or makes a code for one. It counts down until the code runs out, and says when the agent has paired. The flow is after fabric-starter-kit's account page (Apache-2.0) |
 | `about.js` | What `/_fabric` tells agents |
 
 It needs no settings.

@@ -36,6 +36,8 @@ test("an agent asks, the person signs in and approves, and the code pairs it", a
   assert.equal(paired.status, 200, paired.text);
   assert.equal((await ask(confirmUrl, { body: { agentId, code } })).status, 404);
   assert.equal(paired.json.app, ada.id);
+  await ada.page.getByText("“Claude Code” is paired, and can change “A new app” now.").waitFor();
+  assert.equal(await ada.page.locator("#text").textContent(), "");
   assert.ok((await agentAt(ada.app, paired.json.token)("list_files")).files["AGENTS.md"]);
   await ada.page.reload();
   await ada.page.getByText("This link has been used").waitFor();
@@ -55,13 +57,21 @@ test("a person starts from the app's menu, and the agent publishes with no page 
   const cy = await owner("Cy");
   await cy.page.getByRole("button", { name: /^Selvedge/ }).click();
   await cy.page.getByRole("link", { name: "Pair an agent" }).click();
+  await cy.page.getByLabel("What should it do first?").fill("Make a list of notes & a title");
   await cy.page.getByRole("button", { name: "Make a code" }).click();
   await cy.page.locator("#done").waitFor();
   const text = await cy.page.locator("#text").textContent();
   if (shots) await cy.page.screenshot({ path: `${shots}/pair-prompt.png` });
+  assert.match(text, /Then do this: Make a list of notes & a title$/);
+  assert.equal(new URL(await cy.page.getByRole("link", { name: "Open in Claude Code" }).getAttribute("href")).searchParams.get("prompt"), text);
+  await cy.page.getByText("Waiting for your agent").waitFor();
   const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text);
   const { token } = (await ask(to, { body: { code, name: "Codex" } })).json;
   assert.equal((await ask(to, { body: { code, name: "Codex" } })).status, 403);
+  await cy.page.getByRole("heading", { name: "Paired" }).waitFor();
+  assert.match(await cy.page.title(), /^Paired with Codex/);
+  if (shots) await cy.page.screenshot({ path: `${shots}/pair-done.png` });
+  assert.equal(await cy.page.getByRole("link", { name: "Open the app" }).getAttribute("href"), `${cy.app}/`);
   await cy.page.goto("about:blank");
 
   const use = agentAt(cy.app, token),

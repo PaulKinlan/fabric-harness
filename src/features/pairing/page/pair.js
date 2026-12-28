@@ -3,7 +3,7 @@ const $ = (id) => document.querySelector(`#${id}`),
   id = query.get("agent");
 
 async function call(step, body) {
-  const response = await fetch(`/_fabric/agents/${step}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  const response = await fetch(`/_fabric/agents${step && `/${step}`}`, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
   if (response.status === 401) return location.replace(`${answer.signIn}?back=${encodeURIComponent(location.pathname + location.search)}`);
   if (!response.ok) throw new Error(answer.error);
@@ -14,23 +14,30 @@ const show = (next, text, note) => {
   $("next").textContent = next;
   $("text").textContent = text;
   $("note").textContent = note;
+  $("copy").textContent = id ? "Copy the code" : "Copy the prompt";
+  for (const link of document.querySelectorAll("[data-app]")) {
+    link.hidden = Boolean(id); // An agent that asked is open already.
+    link.dataset.app += encodeURIComponent(text);
+    link.href += encodeURIComponent(text);
+  }
   $("done").hidden = false;
   $("copy").focus();
 };
 let ticking;
-/** Counts down for `left` milliseconds, and then puts `over` in place of what has run out. */
-function countDown(what, left, over) {
+/** Counts down for `left` milliseconds, and then puts `over` in place of what has run out. `last` is asked once more before that. */
+function countDown(what, left, over, last) {
   const end = Date.now() + left,
     time = $("left").querySelector("time");
-  const tick = () => {
+  const tick = async () => {
     const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000)),
       [m, s] = [Math.floor(seconds / 60), seconds % 60];
     time.dateTime = `PT${m}M${s}S`;
     time.textContent = `${m}:${String(s).padStart(2, "0")}`;
     if (seconds) return;
     clearInterval(ticking);
+    if (await last?.()) return;
     $("form").hidden = $("done").hidden = $("left").hidden = true;
-    $("text").textContent = "";
+    $("text").textContent = $("state").textContent = "";
     $("problem").textContent = over;
     $("again").hidden = Boolean(id); // An agent that asked has to ask again itself.
   };
@@ -39,6 +46,40 @@ function countDown(what, left, over) {
   $("left").hidden = false;
   ticking = setInterval(tick, 1000);
   tick();
+}
+/** Waits for the agent to use the code, and says so. `made` is the pairing's id, and `app` the one app that it is for, or null. */
+function wait(made, left, app, name) {
+  let done = false,
+    looking;
+  const look = async () => {
+    if (done) return true;
+    const paired = await call("").then((all) => all?.find((one) => one.id === made)).catch(() => {}); // Offline. The next look may work.
+    if (!paired || done) return done;
+    done = true;
+    clearInterval(looking);
+    clearInterval(ticking);
+    $("done").hidden = $("left").hidden = $("why").hidden = true;
+    $("text").textContent = $("problem").textContent = "";
+    document.title = `Paired with ${paired.name} · Selvedge`;
+    document.querySelector("h1").textContent = "Paired";
+    $("state").className = "paired";
+    $("state").textContent = `“${paired.name}” is paired, and can change ${app ? `“${app.title}”` : "all your apps"} now.`;
+    $("open").hidden = !app;
+    if (app) $("open").href = `${app.url}/`;
+    $("after").hidden = false;
+    return true;
+  };
+  $("state").className = "waiting";
+  $("state").textContent = `Waiting for ${name ? `“${name}”` : "your agent"} to use the code…`;
+  looking = setInterval(async () => done || document.hidden || look(), 3000);
+  document.addEventListener("visibilitychange", () => document.hidden || look());
+  const last = async () => {
+    if (await look()) return true;
+    clearInterval(looking);
+    done = true;
+    return false;
+  };
+  countDown("The code", left, name ? "The code has run out. Ask your agent for a new link." : "The code has run out.", last);
 }
 
 try {
@@ -57,6 +98,7 @@ try {
   else if (!app) $("form").reach.value = "all";
   for (const input of $("form").reach) input.required = true;
   $("go").textContent = agent ? "Approve" : "Make a code";
+  $("wish").hidden = Boolean(agent);
   $("form").hidden = false;
   if (agent) countDown("This request", left, "This request has run out. Ask your agent for a new link.");
 
@@ -64,20 +106,21 @@ try {
     event.preventDefault();
     $("problem").textContent = "";
     $("go").disabled = true;
-    const only = $("form").reach.value === "app" ? app.id : null;
+    const only = $("form").reach.value === "app" ? app.id : null,
+      wish = $("form").wish.value.trim();
     try {
       if (agent) {
         const { code, left } = await call("approve", { id, app: only });
         show(`Now give this code to “${agent}”. It isn't paired until you do.`, code, "It works once.");
-        countDown("The code", left, "The code has run out. Ask your agent for a new link.");
+        wait(id, left, only && app, agent);
       } else {
-        const { code, left } = await call("code", { app: only });
+        const { id: made, code, left } = await call("code", { app: only });
         show(
           "Paste this into your agent:",
-          `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${location.origin}/_fabric to see what you can do.`,
+          `Pair with my Selvedge ${only ? `app “${app.title}”` : "account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric to see what you can do. ${wish ? `Then do this: ${wish}` : "Then ask me what I want to change."}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
-        countDown("The code", left, "The code has run out.");
+        wait(made, left, only && app);
       }
     } catch (error) {
       $("problem").textContent = error.message;
@@ -88,11 +131,28 @@ try {
   $("problem").textContent = error.message;
 }
 $("again").addEventListener("click", () => location.reload());
-$("copy").addEventListener("click", async () => {
+async function copy() {
   try {
     await navigator.clipboard.writeText($("text").textContent);
     $("copy").textContent = "Copied";
   } catch {
     getSelection().selectAllChildren($("text"));
   }
-});
+}
+$("copy").addEventListener("click", copy);
+// Tries the app on this computer. A page isn't told when there is none, so when it still has the focus after a moment, the website opens.
+for (const link of document.querySelectorAll("[data-app]"))
+  link.addEventListener("click", (event) => {
+    copy();
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const left = new AbortController(),
+      go = () => left.abort();
+    addEventListener("blur", go, { signal: left.signal });
+    document.addEventListener("visibilitychange", go, { signal: left.signal });
+    setTimeout(() => {
+      if (!left.signal.aborted) open(link.href, "_blank", "noopener,noreferrer");
+      go();
+    }, 1200);
+    location.assign(link.dataset.app);
+  });

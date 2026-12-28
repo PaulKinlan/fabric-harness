@@ -32,6 +32,51 @@ input[type="radio"] {
 span {
   overflow-wrap: anywhere;
 }
+textarea {
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: none;
+  resize: vertical;
+}
+#wish {
+  display: grid;
+  gap: 6px;
+  justify-self: stretch;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+}
+.row a {
+  padding: 9px 0;
+}
+.waiting::before,
+.paired::before {
+  content: "";
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  margin-inline-end: 10px;
+  border-radius: 50%;
+  background: #e9b93a;
+}
+.paired::before {
+  background: light-dark(#1d7f4e, #6fd3a0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waiting::before {
+    animation: wait 1.8s ease-in-out infinite;
+  }
+  @keyframes wait {
+    50% {
+      opacity: 0.3;
+    }
+  }
+}
 time {
   font-variant-numeric: tabular-nums;
 }
