@@ -2,7 +2,7 @@
 // safe to run the tests of a change that nobody approved, is in docs/self-hosting.md.
 import { Refused, unwrap } from "../../core/core.js";
 import { canSee, logOf, testsOf, whyNoTests } from "./builds.js";
-import { approve, drop, filesOf, listChanges, propose } from "./repository.js";
+import { approve, countChanges, drop, filesOf, listChanges, propose } from "./repository.js";
 
 const forAdmins = (work) => async (visit) => {
   unwrap(await visit.accounts.mustBeAdmin(visit.secret));
@@ -45,6 +45,7 @@ async function accept(visit) {
 }
 
 export default {
+  links: [{ place: 12, href: "/admin/changes", under: "/admin", text: "Changes to approve", short: "Changes", show: (user) => user.admin, waiting: ({ env }) => countChanges(env) }],
   site: {
     "GET /admin/changes": (visit) => visit.page("changes/changes"),
     "GET /api/changes": forAdmins(list),

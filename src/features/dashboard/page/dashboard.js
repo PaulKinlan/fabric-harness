@@ -206,7 +206,6 @@ async function load(done = "") {
   }
   $("signed-out").hidden = true;
   $("all").hidden = false;
-  $("admin").hidden = !all.user.admin;
   $("none").hidden = all.apps.length > 0;
   $("apps").replaceChildren(...all.apps.map(appRow));
   $("pairing").hidden = !all.agents;

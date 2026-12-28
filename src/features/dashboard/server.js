@@ -150,7 +150,7 @@ export default {
     "POST /_fabric/dashboard/passkey-add": addPasskey,
     "POST /_fabric/dashboard/passkey-remove": removePasskey,
   },
-  links: [{ place: 5, href: "/_fabric/dashboard", text: "Your dashboard" }],
+  links: [{ place: 5, href: "/_fabric/dashboard", text: "Dashboard" }],
   objects: {
     Accounts: {
       // When a passkey was made, on what device, and when it was last used.
