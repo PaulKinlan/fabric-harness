@@ -31,7 +31,7 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 
 ## The live site
 
-It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every push to `main` deploys it: Cloudflare builds the repository with `npm run build`, and then runs `npx wrangler deploy --env live`. It doesn't run the tests, so run them before a merge. [Selvedge hosts itself](docs/self-hosting.md) says how this moves to the site's own repository, with tests in the build. The site needs:
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. It is built from its own repository, `selvedge` in Cloudflare Artifacts, and [hosts itself](docs/self-hosting.md): each push to `main` there is built and tested, and then goes live. A merge on GitHub is sent there within a minute or so. The tests that need a browser don't run in that build, so run `npm test` before a merge. The site needs:
 
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
@@ -39,7 +39,7 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Every
 - A secret called `ADMIN_CODE`, for the first admin.
 - The domain set up for Email Sending in Cloudflare, for [answers by mail](src/features/inbox/README.md).
 
-The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
+Each app's repository is a fork of `selvedge`. `https://fabric.codes/_fabric/git` serves it.
 
 [Admins](src/features/admin/README.md) have a page of their own, and can change [the homepage](src/features/homepage/README.md).
 
