@@ -28,15 +28,14 @@ async function data(visit) {
   const [version, ...rest] = after(visit, "/_fabric/data/"),
     app = appOf(visit);
   if (rest.length || (version !== "live" && version !== unwrap(await app.source()).version)) throw new Refused(404, "Only the live version has data, at /_fabric/data/live");
-  return json(unwrap(await app.copy()).seed, forAnyone);
+  return json(unwrap(await app.copy()).seed ?? {}, forAnyone);
 }
 
 const methods = {
   filesAt(version) {
     return outcome(async () => {
-      this.need();
-      const live = this.read("live");
-      if (live && (version === "live" || version === live)) return this.files("live");
+      const live = unwrap(await this.source()); // The homepage has one before it has a repository.
+      if (version === "live" || version === live.version) return live.files;
       if (!this.sql.exec("SELECT 1 FROM steps WHERE oid = ?", version).toArray().length) throw new Refused(404, "There is no such version");
       return this.repo(async (repo) => {
         if (!(await repo.has(version))) throw new Refused(404, "That version is gone");
