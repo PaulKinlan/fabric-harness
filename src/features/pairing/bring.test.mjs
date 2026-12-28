@@ -79,3 +79,18 @@ test("someone who isn't signed in on the main site any more keeps the request", 
   assert.equal(await page.getByLabel("What should it do first?").inputValue(), "Add a clock");
   assert.equal(new URL(page.url()).searchParams.get("app"), new URL(app).hostname.split(".")[0]);
 });
+
+test("a new blank app offers pairing first, from its ribbon too", { timeout: 60_000 }, async () => {
+  const one = await visitor(),
+    { page } = one;
+  await page.goto((await ask(`${at.site}/_fabric/start`, { body: {} })).json.enter);
+  await one.menu();
+  await page.getByRole("button", { name: "Connect a model" }).click();
+  await page.getByRole("heading", { name: "Bring your own agent" }).waitFor();
+  assert.deepEqual(await buttons(page), ["Pair my own agent", "Start on this site's account", "Connect a model account", "Cancel"]);
+  await one.shot("bring-6-blank");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await one.menu();
+  await page.getByRole("button", { name: "Pair an agent" }).click();
+  await page.getByText("After that, you pair your agent with it.").waitFor();
+});

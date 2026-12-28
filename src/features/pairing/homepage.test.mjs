@@ -18,8 +18,23 @@ test("an admin's own agent changes the homepage, until they are no admin any mor
   assert.equal((await call("/_fabric/agents/code", { app: "home" })).status, 403);
   assert.equal((await call("/api/admin-code", { code: CODE })).status, 200);
 
-  // The homepage's agent needs a model, so pairing is offered first.
+  // From the ribbon: a line of its own, and the first choice where a model is chosen.
   await page.goto(at.site);
+  const ribbon = () => page.getByRole("button", { name: /^Selvedge/ }).click();
+  await ribbon();
+  assert.equal(await page.getByRole("link", { name: "Pair an agent" }).getAttribute("href"), `${at.site}/_fabric/pair?app=home`);
+  if (shots) await page.screenshot({ path: `${shots}/home-0-menu.png` });
+  await page.getByRole("button", { name: "Connect a model" }).click();
+  await page.getByRole("button", { name: "Pair my own agent" }).waitFor();
+  await page.getByRole("button", { name: "Start on this site's account" }).click();
+  await ribbon();
+  await page.getByRole("button", { name: "Model: The site's model" }).click();
+  await page.getByRole("button", { name: "Pair my own agent" }).waitFor();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.evaluate(() => delete localStorage.selvedgeModel);
+  await page.reload();
+
+  // The homepage's agent needs a model, so pairing is offered first.
   await page.getByRole("button", { name: "Change this app" }).click();
   await page.getByLabel("Message to the agent").fill("Ask another question");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -71,8 +86,8 @@ test("an admin's own agent changes the homepage, until they are no admin any mor
   // Without the role, the pairing has no use.
   const { id } = (await bo.call("/api/me")).body.user,
     me = (await call("/api/me")).body.user.id;
-  assert.equal((await call("/api/admin-person", { id, admin: true })).status, 200);
-  const gone = await bo.call("/api/admin-person", { id: me, admin: false });
+  assert.equal((await call("/api/admin-person", { person: id, admin: true })).status, 200);
+  const gone = await bo.call("/api/admin-person", { person: me, admin: false });
   assert.equal(gone.status, 200, JSON.stringify(gone.body));
   await use("list_files", {}, true);
   assert.deepEqual(ada.problems, []);

@@ -17,7 +17,7 @@ export default [
     home: true,
     for: "owner",
     in: "links",
-    place: 55,
+    place: 38,
     show: (tools) => (tools.state.draft ? tools.link("Pair an agent", async () => location.assign(await address(tools))) : tools.make("a", { href: pairAt(tools.state) }, "Pair an agent")),
   },
   {
