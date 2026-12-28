@@ -10,7 +10,7 @@
 }
 .compose:has(textarea:focus-visible) {
   outline: 3px solid var(--indigo, light-dark(#2f3f9e, #a9b8ff));
-  outline-offset: 1px;
+  outline-offset: -1.5px;
 }
 .compose.compose-over {
   border-style: dashed;
@@ -56,6 +56,9 @@
   min-width: 0;
   padding-left: 10px;
   overflow-wrap: anywhere;
+}
+.compose-file span:last-child {
+  padding-right: 10px;
 }
 .compose-file small {
   display: block;

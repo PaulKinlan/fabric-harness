@@ -105,6 +105,7 @@ a {
   color: var(--faint);
 }
 #about {
+  text-wrap: balance;
   margin: 0 0 18px;
   color: var(--faint);
 }
