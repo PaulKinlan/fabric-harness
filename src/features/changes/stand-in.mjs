@@ -1,6 +1,8 @@
 // A stand-in for the part of Cloudflare's API that builds.js reads, for the tests.
 import http from "node:http";
 
+const branchOf = (build) => build.build_trigger_metadata.branch,
+  idOf = (branch) => branch.replaceAll("/", "-"); // The id of a branch's Preview.
 export async function startBuilds() {
   const given = {
     settings: { previews_enabled: true, production_settings: { build_token_uuid: "deploys" }, previews_base_config: { build_token_uuid: "reads", build_command: "npm run build:live" } },
@@ -16,11 +18,14 @@ export async function startBuilds() {
   const server = http.createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url, "http://localhost"),
       log = given.logs[/^\/accounts\/acc\/builds\/builds\/([^/]+)\/logs$/.exec(pathname)?.[1]],
+      preview = /^\/accounts\/acc\/builds\/workers\/tag\/previews\/([^/]+)\/builds$/.exec(pathname)?.[1],
       page = Number(searchParams.get("cursor") ?? 0);
     const result =
       request.headers.authorization !== "Bearer a-token" ? null
       : pathname === "/accounts/acc/builds/workers/tag" ? given.settings
-      : pathname === "/accounts/acc/builds/workers/tag/builds" ? given.builds
+      : pathname === "/accounts/acc/builds/workers/tag/builds" ? given.builds.filter((one) => branchOf(one) === "main")
+      : pathname === "/accounts/acc/builds/workers/tag/previews" ? [...new Set(given.builds.map(branchOf))].filter((branch) => branch !== "main").map((branch) => ({ preview_id: idOf(branch), branch }))
+      : preview ? given.builds.filter((one) => idOf(branchOf(one)) === preview)
       : log ? { lines: [[0, log[page]]], truncated: page < log.length - 1, cursor: String(page + 1) }
       : null;
     response.writeHead(result ? 200 : 403, { "content-type": "application/json" });

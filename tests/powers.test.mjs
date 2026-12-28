@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import { powers } from "../scripts/powers.mjs";
 
-let folder, server, api, status, root;
+let folder, server, api, status, root,
+  tokens = 403;
 const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", ...args], { cwd: root, stdio: "pipe" });
 before(async () => {
   folder = await mkdtemp(`${tmpdir()}/selvedge-powers-`);
@@ -16,7 +17,7 @@ before(async () => {
   execFileSync("git", ["init", "-q", "-b", "change/x", root]);
   git("commit", "-q", "--allow-empty", "-m", "One");
   server = http.createServer((request, response) => {
-    response.writeHead(request.url === "/accounts" ? 200 : status, { "content-type": "application/json" });
+    response.writeHead(request.url === "/accounts" ? 200 : request.method === "POST" ? tokens : status, { "content-type": "application/json" });
     response.end(JSON.stringify({ result: [{ id: "acc" }] }));
   });
   await new Promise((next) => server.listen(0, "127.0.0.1", next));
@@ -46,4 +47,6 @@ test("a build says when its token or its clone could change the live site", asyn
   assert.deepEqual(await token(403, { CLOUDFLARE_ACCOUNT_ID: "acc" }), []);
   assert.deepEqual(await token(200), ["its token can do more than read builds"]);
   assert.match((await token(500)).join(), /answered 500/);
+  tokens = 404; // It may make them, but there is no such repository.
+  assert.deepEqual(await token(403), ["its token may be able to make one that pushes to main (404)"]);
 });

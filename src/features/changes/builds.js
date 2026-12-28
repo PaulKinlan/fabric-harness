@@ -31,14 +31,21 @@ export async function whyNoTests(env) {
 
 /** Gives, for each { name, commit }, one of "waiting", "running", "passed" and "failed", with the build's id. */
 export async function testsOf(env, changes) {
-  const builds = changes.length ? await ask(env, `workers/${env.BUILDS_WORKER}/builds?per_page=100`) : [];
-  return changes.map(({ name, commit }) => {
-    const build = builds
-      .filter(({ build_trigger_metadata: about }) => about?.commit_hash === commit && about.branch === name && TESTS.test(about.build_command))
-      .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0];
-    if (!build) return { state: "waiting" };
-    return { state: build.status !== "stopped" ? "running" : build.build_outcome === "success" ? "passed" : "failed", build: build.build_uuid };
-  });
+  // The Worker's own list has only the builds of main. Each other branch has a Preview, with its builds.
+  const previews = changes.length ? await ask(env, `workers/${env.BUILDS_WORKER}/previews?per_page=200`) : [];
+  const buildsOf = async (name) => {
+    const of = previews.filter((one) => one.branch === name).map((one) => ask(env, `workers/${env.BUILDS_WORKER}/previews/${one.preview_id}/builds`));
+    return (await Promise.all(of)).flat();
+  };
+  return Promise.all(
+    changes.map(async ({ name, commit }) => {
+      const build = (await buildsOf(name))
+        .filter(({ build_trigger_metadata: about }) => about?.commit_hash === commit && about.branch === name && TESTS.test(about.build_command))
+        .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0];
+      if (!build) return { state: "waiting" };
+      return { state: build.status !== "stopped" ? "running" : build.build_outcome === "success" ? "passed" : "failed", build: build.build_uuid };
+    }),
+  );
 }
 
 /** The end of a build's log. */
