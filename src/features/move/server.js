@@ -17,7 +17,7 @@ async function moveCode(app, who) {
 }
 /** One page of the app's data, after the record `after`. The first page has the rest of the app too. `done` ends it. */
 async function leave(app, { secret, after = null, done }) {
-  const { owner, title, harness } = app.need(),
+  const { owner, title } = app.need(),
     move = app.read("move");
   if (!move || move.until < Date.now() || move.hash !== (await sha256(String(secret)))) throw new Refused(403, "That move code has been used, or is too old. Make a new one in the app's menu");
   if (done) {
@@ -40,7 +40,7 @@ async function leave(app, { secret, after = null, done }) {
   return {
     data,
     more,
-    ...(!after && { title, harness, head: app.read("head"), steps: app.sql.exec("SELECT n, oid, turn, message, at, undoes, undone FROM steps ORDER BY n").toArray() }),
+    ...(!after && { title, head: app.read("head"), steps: app.sql.exec("SELECT n, oid, turn, message, at, undoes, undone FROM steps ORDER BY n").toArray() }),
   };
 }
 
@@ -88,7 +88,7 @@ async function arrive(app, { who, setup, code }, here) {
         sql.exec("INSERT INTO steps (n, oid, turn, message, at, by, undoes, undone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", n, oid, turn, message, at, owner, undoes, undone);
       if (extra) app.step({ oid, message: "Changed before the first deploy", by: owner });
       sql.exec("DELETE FROM meta WHERE name IN ('blank', 'turn')");
-      app.write("about", { ...app.need(), title: String(first.title).slice(0, 200), harness: first.harness === "pi" ? "pi" : "cordis" });
+      app.write("about", { ...app.need(), title: String(first.title).slice(0, 200) });
     });
     const { problem } = await app.settle(oid, files);
     await askSite(`${from.origin}/_fabric/move`, { secret, done: true }).catch((error) => console.warn("The move code still works", error));

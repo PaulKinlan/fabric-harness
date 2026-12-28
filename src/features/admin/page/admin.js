@@ -149,18 +149,16 @@ function showPeople({ people, count, usage, user }) {
 
 function showApps({ apps, drafts, count, people, usage, home }) {
   const used = new Map(usage.apps.map((one) => [one.name, one])),
-    names = new Map(people.map((one) => [one.id, one.name])),
-    agents = { cordis: "DeepSeek", pi: "pi" };
+    names = new Map(people.map((one) => [one.id, one.name]));
   $("apps-note").textContent = `${number(count.apps)} saved, and ${number(count.drafts)} ${count.drafts === 1 ? "draft" : "drafts"} from the last week. Drafts that nobody saves are deleted after 7 days.${apps.length < count.apps || drafts.length < count.drafts ? " Only the newest are here." : ""}`;
   table(
     "apps",
-    ["App", "Owner", "Agent", "Made or saved", "#Questions", "#Spent"],
+    ["App", "Owner", "Made or saved", "#Questions", "#Spent"],
     [...apps, ...drafts.map((one) => ({ ...one, draft: true }))]
       .sort((a, b) => b.at - a.at)
       .map((one) => [
         make("a", { href: `${location.protocol}//${one.id}.${home}${location.port && `:${location.port}`}/`, textContent: one.draft ? `Draft ${one.id.slice(0, 6)}` : one.title }),
         one.draft ? "Not saved" : (names.get(one.person) ?? one.person.slice(0, 8)),
-        agents[one.harness] ?? "Not recorded",
         date(one.at),
         number(used.get(one.id)?.questions ?? 0),
         money(used.get(one.id)?.dollars ?? 0),

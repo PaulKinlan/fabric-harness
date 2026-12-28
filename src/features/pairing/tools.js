@@ -80,9 +80,9 @@ const TOOLS = {
 };
 
 /** Makes a blank app at the same address as the first page does, so with its limits. */
-async function newApp({ request, env, url, site }, harness, title) {
+async function newApp({ request, env, url, site }, title) {
   const headers = { origin: url.origin, "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "local" },
-    asked = new Request(new URL("/_fabric/start", url), { method: "POST", headers, body: JSON.stringify({ harness, title }) });
+    asked = new Request(new URL("/_fabric/start", url), { method: "POST", headers, body: JSON.stringify({ title }) });
   return (await site.answer(new Visit(asked, env, new URL(asked.url)))).json();
 }
 
@@ -98,14 +98,14 @@ const ACCOUNT_TOOLS = {
     },
   },
   make_app: {
-    description: "Make a new blank app, saved in the person's account. `harness` is the agent built into it.",
-    inputSchema: object({ title: text, harness: { type: "string", enum: ["cordis", "pi"] } }, ["title"]),
-    async run({ visit, me, paired }, { title, harness = "cordis" }) {
+    description: "Make a new blank app, saved in the person's account.",
+    inputSchema: object({ title: text }, ["title"]),
+    async run({ visit, me, paired }, { title }) {
       if (paired.app) throw new Refused(403, "You are paired with one app, so you can't make another");
       if (!(await visit.accounts.mayAdd(me.id))) throw new Refused(409, "An account can have up to 100 apps");
       const name = String(title ?? "").trim().slice(0, 60);
       if (!name) throw new Refused(400, "Give the app a title");
-      const { id } = await newApp(visit, harness, name),
+      const { id } = await newApp(visit, name),
         app = visit.env.APPS.getByName(id),
         saved = unwrap(await app.welcome(me, unwrap(await app.claimCode(`draft-${id}`))));
       await visit.accounts.addApp(me.id, id, saved.title);

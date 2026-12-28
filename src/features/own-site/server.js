@@ -2,7 +2,7 @@
 import { newId, outcome, Refused, sha256, unwrap } from "../../core/core.js";
 import { createRepo, withRepo } from "../../core/git.js";
 import { projectCommit, projectPack } from "../../core/project.js";
-import { templates } from "../../core/templates.js";
+import { blank as blankApp } from "../../core/templates.js";
 import { personOf, redirect } from "../../core/visit.js";
 
 const NOBODY = "nobody"; // Owns an app until someone comes with the setup code. Nobody can sign in as this.
@@ -21,12 +21,12 @@ async function open(app) {
       await repo.startFrom(projectCommit);
       const files = await repo.files(projectCommit),
         blank = !files["app/index.js"],
-        oid = blank ? await repo.commit(files, templates.cordis, "A blank page") : projectCommit;
+        oid = blank ? await repo.commit(files, blankApp, "A blank page") : projectCommit;
       if (!(await repo.push({ force: true }))) throw new Refused(503, "The app's repository couldn't be written. Try again");
-      return { oid, blank, files: blank ? templates.cordis : files };
+      return { oid, blank, files: blank ? blankApp : files };
     });
     app.ctx.storage.transactionSync(() => {
-      app.write("about", { id, owner: NOBODY, harness: files["agent/plugins/loop.js"] ? "cordis" : "pi", title: "My app", from: null, made: Date.now(), draft: false });
+      app.write("about", { id, owner: NOBODY, title: "My app", from: null, made: Date.now(), draft: false });
       app.write("deployed", projectCommit);
       if (blank) app.write("blank", oid);
       app.step({ oid, message: blank ? "A blank page" : "The first deploy", by: NOBODY });

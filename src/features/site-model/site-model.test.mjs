@@ -16,7 +16,7 @@ test("the site's model answers, and has a limit for each visitor", async () => {
 test("the site's model stops for everyone at its limit in dollars", async () => {
   const other = await startSite({ vars: { SITE_MODEL: "on", SITE_DOLLARS: "1" } });
   try {
-    const made = await enter((await ask(`${other.site}/_fabric/start`, { body: { harness: "pi" } })).json),
+    const made = await enter((await ask(`${other.site}/_fabric/start`, { body: {} })).json),
       say = (content) => ask(`${made.app}/_fabric/api/model`, { body: { messages: [{ role: "user", content }] }, cookie: made.cookie });
     assert.equal((await say("Take 800000 tokens")).status, 200);
     await new Promise((next) => setTimeout(next, 300));

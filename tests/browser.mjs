@@ -75,12 +75,11 @@ export async function useOwn(page) {
   assert.equal(await page.getByRole("button", { name: "Start on this site's account" }).count(), 0);
   await page.getByRole("button", { name: "Use my own account" }).click();
 }
-export async function newApp(one, harness, wish) {
+export async function newApp(one, wish) {
   const { page } = one;
   await page.goto(at.site);
   await page.getByLabel("What should this page be?").fill(wish);
-  await page.getByLabel(harness === "pi" ? "pi" : "DeepSeek", { exact: true }).check();
-  await one.shot(`${harness}-1-start`);
+  await one.shot("1-start");
   await page.getByRole("button", { name: "Make it" }).click();
   await page.getByRole("button", { name: "Start on this site's account" }).click();
 }

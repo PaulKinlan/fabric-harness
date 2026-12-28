@@ -9,12 +9,12 @@ wish.addEventListener("keydown", (event) => {
 });
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const { wish: text, harness } = Object.fromEntries(new FormData(form)),
+  const { wish: text } = Object.fromEntries(new FormData(form)),
     button = form.querySelector("button");
   problem.textContent = "";
   button.disabled = true;
   try {
-    const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ harness }) }),
+    const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
       { enter, error } = await response.json();
     if (error) throw new Error(error);
     // After the #, so that what someone asks for isn't sent to the server.

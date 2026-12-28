@@ -2,10 +2,7 @@
 
 A blank page with an agent built in. Ask for an app, and the page becomes it. You can keep changing the app by talking to it, or by pushing to its git repository, and anyone can make a copy of their own.
 
-There are two versions of the agent, on the same base, to find out which is the better one for an app that rewrites itself:
-
-- **DeepSeek:** plugins on [Cordis](https://github.com/cordiverse/cordis), the framework under DeepSeek Harness, with our own loop.
-- **pi:** [pi-agent-core](https://www.npmjs.com/package/@earendil-works/pi-agent-core), with its loop.
+The agent is made of plugins on [Cordis](https://github.com/cordiverse/cordis), the framework under DeepSeek Harness, with our own loop. A second one, on pi, was there until 28 December 2026. [The design](docs/design.md) compares the two.
 
 It runs at https://fabric.codes, and on your own computer.
 
@@ -26,7 +23,7 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 | --- | --- |
 | `src/core/` | The Worker, one Durable Object for each app, and the tab at the edge of an app's pages |
 | `src/features/` | Everything else that the server does, with a folder for each: its addresses, pages, tables and tests |
-| `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent. `home/` is the start page, which is an app that anyone can copy |
+| `templates/` | What a new app starts with. `blank/` is a new app, with the agent in it. `home/` is the start page, which is an app that anyone can copy |
 | `tests/` | The core's tests, and what all tests use |
 | `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and the designs |
 

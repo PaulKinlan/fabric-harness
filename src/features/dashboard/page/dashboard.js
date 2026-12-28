@@ -59,7 +59,6 @@ function dialog({ title, inside, yes, act }) {
   box.showModal();
 }
 
-const agents = { cordis: "DeepSeek agent", pi: "pi agent" };
 function appRow(app) {
   const enter = (to) =>
     doing(async () => {
@@ -100,7 +99,7 @@ function appRow(app) {
       "div",
       { class: "about" },
       make("a", { href: app.url, click: enter() }, app.title),
-      make("p", { class: "note" }, [agents[app.harness], `saved on ${date(app.at)}`].filter(Boolean).join(", ")),
+      make("p", { class: "note" }, `Saved on ${date(app.at)}`),
       asked > 0 && make("p", { class: "note" }, `Site's model, last 30 days: ${number(app.yours)} ${app.yours === 1 ? "question" : "questions"} from you, and ${number(app.others)} from visitors or before you saved it`),
     ),
     make(

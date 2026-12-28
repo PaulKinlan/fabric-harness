@@ -84,7 +84,7 @@ export async function start(api) {
     return problems;
   };
 
-  const files = api.about.builtIn ? await (await fetch(`/_fabric/built-in/${api.about.harness}/agent/files.json`)).json() : await api.files.all();
+  const files = api.about.builtIn ? await (await fetch("/_fabric/built-in/agent/files.json")).json() : await api.files.all();
   const problems = [];
   // They come over the network together, and start one after another.
   const coming = Object.keys(files)

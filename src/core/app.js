@@ -81,7 +81,7 @@ export class App extends WithParts {
   }
 
   /** Makes a draft. Gives a ticket, which lets one browser in as its owner. */
-  create(id, { harness, title, files, seed, from, base }) {
+  create(id, { title, files, seed, from, base }) {
     return outcome(() =>
       this.inTurn(async () => {
         if (this.read("about")) throw new Refused(409, "There is an app here already");
@@ -89,7 +89,7 @@ export class App extends WithParts {
         for (const path of Object.keys(files)) this.checkPlace(path);
         const owner = `draft-${id}`;
         // `base` is the repository and the commit that this app's history goes on from.
-        this.write("about", { id, owner, harness, title: line(title), from: from ?? null, base: base ?? { repo: PROJECT, oid: projectCommit }, made: Date.now(), draft: true });
+        this.write("about", { id, owner, title: line(title), from: from ?? null, base: base ?? { repo: PROJECT, oid: projectCommit }, made: Date.now(), draft: true });
         await this.ctx.storage.setAlarm(Date.now() + WEEK);
         const message = from ? `Fork ${line(title)}` : "A blank page";
         const oid = await this.repo((repo) => repo.commit({}, files, message));
@@ -220,10 +220,10 @@ export class App extends WithParts {
 
   state(who) {
     return outcome(async () => {
-      const { id, harness, title, draft, from, made, owner } = this.need(),
+      const { id, title, draft, from, made, owner } = this.need(),
         yours = owner === who;
       return {
-        ...{ id, harness, title, from, owner: yours, draft },
+        ...{ id, title, from, owner: yours, draft },
         ...this.stateOf({ yours }),
         ...(yours && { head: this.read("head"), live: this.read("live"), problem: this.read("problem"), ends: draft ? made + WEEK : null }),
       };

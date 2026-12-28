@@ -23,11 +23,11 @@ test("the first page can be read and forked, and a fork makes new apps too", asy
   assert.equal((await app.api("state")).siteModel, false);
   await app.api("model", { messages: [{ role: "user", content: "Hello" }] }, 403);
   // From the copy, a new blank app. Only from its own page.
-  const blank = await ask(`${app.app}/_fabric/start`, { body: { harness: "pi" } });
+  const blank = await ask(`${app.app}/_fabric/start`, { body: {} });
   const fresh = await enter(blank.json);
   assert.match(await fresh.page(), /<body><\/body>/);
   assert.equal((await fresh.api("state")).siteModel, true);
-  for (const path of ["start", "fork"]) assert.equal((await ask(`${at.site}/_fabric/${path}`, { body: { harness: "pi" }, headers: { origin: app.app } })).status, 403);
+  for (const path of ["start", "fork"]) assert.equal((await ask(`${at.site}/_fabric/${path}`, { body: {}, headers: { origin: app.app } })).status, 403);
 });
 test("a fork is a copy with only the shared data, and the first app stays the same", async () => {
   const app = await start({ "app/index.js": NOTES });

@@ -3,7 +3,7 @@ import { UNNAMED } from "../../core/app.js";
 import { newId, outcome, Refused, unwrap, within } from "../../core/core.js";
 import { askSite, siteOf } from "../../core/other-site.js";
 import { load, Store } from "../../core/run.js";
-import { templates } from "../../core/templates.js";
+import { blank } from "../../core/templates.js";
 import { forAnyone, json, plain } from "../../core/visit.js";
 
 async function makeApp(visit, given) {
@@ -16,16 +16,15 @@ async function makeApp(visit, given) {
   const id = newId(),
     { ticket, problem } = unwrap(await env.APPS.getByName(id).create(id, given)),
     at = visit.appAt(id);
-  await visit.accounts.madeApp(id, given.harness);
+  await visit.accounts.madeApp(id);
   return { id, url: `${at}/`, enter: `${at}/_fabric/in?ticket=${ticket}`, problem };
 }
 
 /** A new blank app, asked for from the first page or a copy of it. */
 async function start(visit) {
   oneOnly(visit);
-  const { harness, title = UNNAMED } = await visit.body(1000);
-  if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
-  return makeApp(visit, { harness, title: String(title), files: templates[harness] });
+  const { title = UNNAMED } = await visit.body(1000);
+  return makeApp(visit, { title: String(title), files: blank });
 }
 /** A copy of an app, with the files that the asker sent in place of its own. */
 const fork = (from, copy) => ({
@@ -42,9 +41,9 @@ async function copyFrom(visit) {
   const { env, url } = visit,
     { origin, hostname } = siteOf((await visit.body(5000)).from, url);
   if (hostname === env.HOME || hostname.endsWith(`.${env.HOME}`)) throw new Refused(400, "That app is on this site. Copy it from its own menu");
-  const { files, seed, title, harness, version } = await askSite(`${origin}/_fabric/copy`, undefined, 5_000_000);
+  const { files, seed, title, version } = await askSite(`${origin}/_fabric/copy`, undefined, 5_000_000);
   if (!files || !/^[0-9a-f]{40}$/.test(version)) throw new Refused(502, "That site has no app that can be copied");
-  return makeApp(visit, { files, seed, title: String(title), harness: harness === "pi" ? "pi" : "cordis", from: origin, base: { url: `${origin}/_fabric/git`, oid: version } });
+  return makeApp(visit, { files, seed, title: String(title), from: origin, base: { url: `${origin}/_fabric/git`, oid: version } });
 }
 function oneOnly({ env }) {
   if (!env.HOME) throw new Refused(409, `This site holds one app.${env.COPIES_AT ? ` Others can be made at ${env.COPIES_AT}` : ""}`);
@@ -66,7 +65,7 @@ const methods = {
       }
       // A draft has no repository to fork, so its copy starts where it did.
       const base = about.draft ? about.base : { repo: about.id, oid: this.read("live") };
-      return { files, seed, base, harness: about.harness, title: about.title };
+      return { files, seed, base, title: about.title };
     });
   },
 };
@@ -107,8 +106,8 @@ export default {
     "POST /_fabric/fork": fork(({ id }) => id, async ({ app }) => unwrap(await app.copy())),
     /** What another site makes a copy from. */
     async "GET /_fabric/copy"({ app }) {
-      const { files, seed, title, harness, base } = unwrap(await app.copy());
-      return json({ files, seed, title, harness, version: base.oid }, forAnyone);
+      const { files, seed, title, base } = unwrap(await app.copy());
+      return json({ files, seed, title, version: base.oid }, forAnyone);
     },
   },
   objects: { App: { methods } },

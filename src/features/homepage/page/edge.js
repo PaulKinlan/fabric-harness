@@ -1,7 +1,7 @@
 // What the server adds to the main site's first page: the visitor's apps, and the agent. The page itself is an app that anyone can copy
 // (templates/home), and this isn't part of a copy. For a visitor, the agent changes nothing here. A request makes a copy, and the agent in
 // that takes it up. An admin gets the real agent, and changes the homepage itself.
-import { makeChat } from "../../../../templates/common/agent/chat.js";
+import { makeChat } from "../../../../templates/blank/agent/chat.js";
 import css from "./edge.css";
 import { make } from "../../../core/edge/ui.js";
 

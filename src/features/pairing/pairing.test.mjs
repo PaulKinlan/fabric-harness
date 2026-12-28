@@ -158,7 +158,7 @@ test("a token for one app doesn't work anywhere else, and no token reaches the a
   // From another site's page, even with the cookie.
   assert.equal((await ask(`${at.site}/_fabric/agents/code`, { body: {}, headers: { origin: dee.app } })).status, 403);
   // A draft has no account to pair with.
-  const draft = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json;
+  const draft = (await ask(`${at.site}/_fabric/start`, { body: {} })).json;
   await agentAt(new URL(draft.url).origin, every)("list_files", {}, true);
 });
 

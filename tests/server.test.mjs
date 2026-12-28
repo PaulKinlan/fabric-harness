@@ -16,7 +16,7 @@ test("a new app is a blank page with the agent's script, at its own address", as
   assert.equal((await ask(`${app.app}/_fabric/api/state`)).json.owner, false);
 });
 test("a ticket works once", async () => {
-  const made = (await ask(`${at.site}/_fabric/start`, { body: { harness: "pi" } })).json;
+  const made = (await ask(`${at.site}/_fabric/start`, { body: {} })).json;
   assert.equal((await ask(made.enter)).status, 302);
   assert.equal((await ask(made.enter)).status, 400);
 });
