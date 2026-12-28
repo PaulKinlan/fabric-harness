@@ -147,5 +147,10 @@ const methods = {
       return {};
     });
   },
+  /** For when an app is deleted. */
+  async unpairApp(person, app) {
+    this.sql.exec("DELETE FROM paired WHERE person = ? AND app = ?", person, app);
+    this.sql.exec("DELETE FROM asked_to_pair WHERE person = ? AND app = ?", person, app);
+  },
 };
 export const accounts = { tables, methods };
