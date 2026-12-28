@@ -16,7 +16,7 @@ export async function startSite({ port, vars = {} }) {
   config.main = `${root}${config.main}`;
   config.assets.directory = `${root}${config.assets.directory}`;
   config.services = [{ binding: "AI", service: "scripted-model", entrypoint: "Model" }];
-  Object.assign(config.vars, vars);
+  Object.assign(config.vars, { HOME: "localhost" }, vars);
   const model = { name: "scripted-model", main: `${root}tests/model-worker.js`, compatibility_date: config.compatibility_date };
   await writeFile(`${root}.wrangler-test-${port}.json`, JSON.stringify(config));
   await writeFile(`${folder}/model.json`, JSON.stringify(model));
@@ -30,7 +30,7 @@ export async function startSite({ port, vars = {} }) {
   const site = `http://localhost:${port}`;
   for (let i = 0; ; i++) {
     if (child.exitCode !== null || i > 240) throw new Error(`The site didn't start:\n${log}`);
-    if (await ask(`${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
+    if (await ask(vars.HOME === "" ? `${site}/_fabric/account/me` : `${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
     await new Promise((next) => setTimeout(next, 250));
   }
   return {

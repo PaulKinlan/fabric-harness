@@ -93,6 +93,8 @@ export async function withRepo(env, name, use) {
         await fs.promises.writeFile(`${folder}/pack-given.pack`, bytes);
         await git.indexPack({ ...base, filepath: ".git/objects/pack/pack-given.pack" });
       },
+      /** Takes in the main branch of another site's repository, which anyone can read. */
+      takeFrom: (url) => git.fetch({ ...base, http, url, ref: REF, singleBranch: true, tags: false }),
       comesAfter: (oid, ancestor) => git.isDescendent({ ...base, oid, ancestor, depth: -1 }),
       // Changes only the paths that differ, so a picture that someone pushed stays as it is.
       async commit(before, after, message) {
