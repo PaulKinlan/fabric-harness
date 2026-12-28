@@ -28,7 +28,7 @@ export async function startBuilds() {
   });
   await new Promise((next) => server.listen(0, "127.0.0.1", next));
   return Object.assign(given, {
-    env: { BUILDS_API: `http://127.0.0.1:${server.address().port}`, BUILDS_ACCOUNT: "acc", BUILDS_TOKEN: "a-token", BUILDS_WORKER: "tag" },
+    env: { BUILDS_API: `http://127.0.0.1:${server.address().port}`, BUILDS_ACCOUNT: "acc", BUILDS_TOKEN: "a-token", BUILDS_WORKER: "tag", BUILDS_TEST_TOKEN: "reads" },
     stop: () => (server.closeAllConnections(), server.close()),
   });
 }
