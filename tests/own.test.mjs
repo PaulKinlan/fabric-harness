@@ -100,6 +100,7 @@ test("an app moves with git clone, and keeps its code, history and data", { time
   await ask(`${first}/add?t=Hat`);
   await ann.menu();
   await page.getByRole("button", { name: "Move to your own Cloudflare" }).click();
+  await page.locator("dialog code").waitFor();
   await ann.shot("own-1-move");
   const commands = await page.locator("dialog code").textContent(),
     [, code] = /--bring '(.+)'/.exec(commands);
