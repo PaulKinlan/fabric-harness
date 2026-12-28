@@ -26,10 +26,14 @@ form.addEventListener("submit", async (event) => {
 });
 addEventListener("pageshow", () => (form.querySelector("button").disabled = false));
 
-// The commit this site was built from, which the server tells the page (a copy of the homepage has none).
-const commit = globalThis.selvedgeSite?.commit,
-  version = document.querySelector("#version");
-if (version && commit) {
-  version.textContent = commit.slice(0, 7);
-  version.title = `Built from commit ${commit}`;
-}
+// The commit this site is running, which the homepage's own history knows. A copy has its own repository, so it gets its own.
+const version = document.querySelector("#version");
+fetch("/_fabric/history/data")
+  .then((response) => (response.ok ? response.json() : null))
+  .then((about) => {
+    const commit = about?.live;
+    if (!version || !commit) return;
+    version.textContent = commit.slice(0, 7);
+    version.title = `Commit ${commit}`;
+  })
+  .catch(() => {}); // Without it the page works as it always did, with no commit shown.
