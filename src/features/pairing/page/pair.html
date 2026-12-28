@@ -19,16 +19,28 @@
           <label id="one"><input type="radio" name="reach" value="app" /> <span></span></label>
           <label id="every"><input type="radio" name="reach" value="all" /> <span>All my apps, and new ones it makes</span></label>
         </fieldset>
+        <label id="wish" hidden>What should it do first? (optional)<textarea name="wish" rows="2" maxlength="2000"></textarea></label>
         <p>It can read and change the app's code and shared data, and publish without asking you. You can undo each step, and disconnect it at any time. It can't use your passkeys, pair other agents or delete an app.</p>
         <button class="primary" id="go"></button>
       </form>
-      <section id="done" hidden aria-live="polite">
+      <section id="done" hidden>
         <p id="next"></p>
         <pre id="text" tabindex="0"></pre>
-        <button id="copy">Copy</button>
+        <p class="row">
+          <button class="primary" id="copy"></button>
+          <a data-app="claude-cli://open?q=" href="https://claude.ai/code?prompt=" target="_blank" rel="noopener noreferrer">Open in Claude Code</a>
+          <a data-app="codex://new?prompt=" href="https://chatgpt.com/?q=" target="_blank" rel="noopener noreferrer">Open in Codex</a>
+        </p>
         <p id="note"></p>
       </section>
+      <p id="state" role="status"></p>
+      <p id="after" class="row" hidden>
+        <a id="open">Open the app</a>
+        <a href="/_fabric/dashboard">See your paired agents</a>
+      </p>
+      <p id="left" role="timer" hidden><span></span> <time></time></p>
       <p id="problem" role="alert"></p>
+      <button id="again" hidden>Make a new code</button>
     </main>
     <noscript>This page needs JavaScript.</noscript>
   </body>

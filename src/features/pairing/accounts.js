@@ -51,16 +51,18 @@ const methods = {
       return { id, agent, until };
     });
   },
+  // `left` is how many milliseconds something still works. A time would depend on the clock of the person's computer.
   /** What the page shows: who asks, if someone does, and which app it is about. */
   pairAsking(secret, id, app) {
     return outcome(async () => {
       const user = await this.signedIn(secret),
-        row = id && this.one("SELECT name, app, person FROM asked_to_pair WHERE id = ? AND until > ?", id, Date.now());
+        row = id && this.one("SELECT name, app, person, until FROM asked_to_pair WHERE id = ? AND until > ?", id, Date.now());
       if (id && (!row || row.person)) throw new Refused(404, "This link has been used, or is too old. Ask your agent for a new one");
       const about = (row ? row.app : app) || (this.env.HOME ? null : "own");
       return {
         user: { name: user.name },
         agent: row?.name ?? null,
+        left: row ? row.until - Date.now() : null,
         app: about && (await this.ownApp(user.id, about).catch(() => ({ id: about, title: null }))),
         one: !this.env.HOME,
       };
@@ -78,7 +80,7 @@ const methods = {
         ...[user.id, app, hash, Date.now() + 10 * MINUTE, id, Date.now()],
       );
       if (!row) throw new Refused(404, "This link has been used, or is too old. Ask your agent for a new one");
-      return { code, agent: row.name };
+      return { code, agent: row.name, left: 10 * MINUTE };
     });
   },
   pairConfirm(id, code) {
@@ -93,38 +95,40 @@ const methods = {
         throw new Refused(403, row.tries >= TRIES ? "That was the last try. Register again" : "That isn't the code");
       }
       this.sql.exec("DELETE FROM asked_to_pair WHERE id = ?", id);
-      return this.pair(row.person, row.app, row.name);
+      return this.pair(row, row.name);
     });
   },
   /** A code that the person gives to an agent first. Whoever has it is paired at once, so it works once and for ten minutes. */
   pairCode(secret, app) {
     return outcome(async () => {
       const user = await this.signedIn(secret),
+        id = `code:${crypto.randomUUID()}`,
         code = `PAIR-${hex(10)}`,
         until = Date.now() + 10 * MINUTE,
         hash = await sha256(code);
       const about = await this.ownApp(user.id, app);
       this.sql.exec("DELETE FROM asked_to_pair WHERE until < ?", Date.now());
-      this.sql.exec("INSERT INTO asked_to_pair (id, app, person, hash, until) VALUES (?, ?, ?, ?, ?)", `code:${crypto.randomUUID()}`, about?.id ?? null, user.id, hash, until);
-      return { code, until, app: about };
+      this.sql.exec("INSERT INTO asked_to_pair (id, app, person, hash, until) VALUES (?, ?, ?, ?, ?)", id, about?.id ?? null, user.id, hash, until);
+      return { id, code, left: 10 * MINUTE, app: about };
     });
   },
   pairClaim(code, name) {
     return outcome(async () => {
       const agent = nameOf(name),
         hash = await sha256(code.trim().toUpperCase());
-      const row = this.one("DELETE FROM asked_to_pair WHERE hash = ? AND id LIKE 'code:%' AND until > ? RETURNING person, app", hash, Date.now());
+      const row = this.one("DELETE FROM asked_to_pair WHERE hash = ? AND id LIKE 'code:%' AND until > ? RETURNING id, person, app", hash, Date.now());
       if (!row) throw new Refused(403, "That code has been used, or is too old. Ask the person for a new one");
-      return this.pair(row.person, row.app, agent);
+      return this.pair(row, agent);
     });
   },
-  async pair(person, app, name) {
+  /** The pairing keeps the id that it was asked for with, so the page can see that it is there now. */
+  async pair({ id, person, app }, name) {
     const token = `selvedge_agent_${random()}`,
       hash = await sha256(token),
       user = await this.person(person);
     if (!user) throw new Refused(403, "That account is gone");
     if (this.one("SELECT count(*) AS n FROM paired WHERE person = ?", person).n >= 50) throw new Refused(409, "This account has 50 agents. Disconnect one first");
-    this.sql.exec("INSERT INTO paired VALUES (?, ?, ?, ?, ?, ?, NULL)", crypto.randomUUID(), person, app, name, hash, Date.now());
+    this.sql.exec("INSERT INTO paired VALUES (?, ?, ?, ?, ?, ?, NULL)", id, person, app, name, hash, Date.now());
     return { token, agent: name, app, person: { id: user.id, name: user.name } };
   },
   /** Who a token acts for, or null. Asked for each request, so that Disconnect works at once. */
