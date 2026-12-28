@@ -17,13 +17,13 @@ An app's repository starts empty, and gets only `app/`, `agent/` and `AGENTS.md`
 
 ## The repositories
 
-    selvedge            the project: server, templates, and the homepage in app/ and agent/
+    selvedge            the project: server, templates, and the homepage in templates/home/
       ├─ packing-list   a fork: the same history, then "A blank page", "Make a packing list", ...
       │    └─ camping   a fork of that fork
       └─ poll           another fork
 
 - **The project's repository** is `selvedge` in Artifacts. `https://fabric.codes/_fabric/git` serves it, for anyone to clone.
-- **The homepage is the project's own app.** Its files move from `templates/home/` to `app/` and `agent/` at the top of the repository. When an admin changes the homepage through its agent, that is a commit in the project's repository.
+- **The homepage is the project's own app.** Its files stay in `templates/home/`, because a fork that takes in a later homepage change would conflict if they were in `app/`. When an admin changes the homepage through its agent, that is a commit in the project's repository.
 - **A new app** is an Artifacts fork of `selvedge`. Its first commit puts the blank page and the chosen agent in `app/` and `agent/`. Each request to the agent is a commit on top.
 - **A copy of an app** is an Artifacts fork of that app's repository, at the version that was live.
 - **Drafts (proposed).** Until someone saves an app, it stays without a repository, as now, so that strangers can't fill the account. It keeps the repository and the commit that it started from. Saving makes the fork and puts the draft's steps on top of that commit.
@@ -74,7 +74,7 @@ The command deploys the Worker, makes the setup code, and prints a link that mak
 1. **GitHub leads (first).** The project's repository goes into Artifacts, and each deploy brings it up to date from GitHub. Apps fork from it.
 2. **Artifacts leads.** Pushes and the homepage's agent change the Artifacts repository. Cloudflare's builds can deploy from an Artifacts repository on each push, so fabric.codes is then built from its own repository. GitHub pulls the changes in, and stays public because the button needs it.
 
-Until step 2, a change that an admin makes to the homepage has to be brought back to GitHub, or the next deploy would conflict with it. So step 2 should come before admins change the homepage through its agent, or together with it.
+Until step 2, a deploy merges what admins changed on the homepage with what comes from GitHub. When both changed the same lines, the admins' homepage stays. GitHub gets their changes with a `git pull` from the site.
 
 ## Approaches considered
 

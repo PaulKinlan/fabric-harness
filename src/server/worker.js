@@ -2,22 +2,21 @@
 //   selvedge.example          the blank page, and signing in
 //   <id>.selvedge.example     an app. Its /_fabric/ belongs to the server, and the rest to the app's own code
 import cordisFiles from "../../dist/templates/cordis.json";
-import homeFiles from "../../dist/templates/home.json";
 import piFiles from "../../dist/templates/pi.json";
 import { admin } from "./admin.js";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
 import { about, aboutHome } from "./fabric.js";
 import { passGit } from "./git.js";
+import { ADMINS } from "./home.js";
 import { askSiteModel, siteModel } from "./model.js";
 import { bringProject, PROJECT } from "./project.js";
 export { Accounts, Meter } from "./accounts.js";
 export { App } from "./app.js";
+export { Homepage } from "./home.js";
 
 const ID = /^[a-z0-9]{16}$/;
 const templates = { cordis: cordisFiles, pi: piFiles };
-// The main site's first page, as an app: its own app/, and the agent.
-const homeApp = { title: "A copy of Selvedge", harness: "cordis", files: { ...Object.fromEntries(Object.entries(cordisFiles).filter(([path]) => !path.startsWith("app/"))), ...homeFiles } };
 
 const json = (value, init = {}) => Response.json(value ?? null, { ...init, headers: { "cache-control": "no-store", ...init.headers } });
 const redirect = (to, headers = {}) => new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", ...headers } });
@@ -36,6 +35,8 @@ const senderOf = (request) => request.headers.get("cf-connecting-ip") ?? "local"
 // The server's own pages.
 const ownPolicy = (env) =>
   `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+// The homepage is an app, but at the address where people sign in. So its scripts have to be files of its own.
+const homePolicy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'");
 // An app's pages. They load only from the app itself. The router is there for the agent, and brings its own hidden frame.
 const appPolicy = (env) =>
   `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'`;
@@ -109,24 +110,33 @@ const fromHere = (request, url) => {
 
 async function home(request, env, url) {
   const [what, step, ...more] = url.pathname.split("/").filter(Boolean),
-    accounts = env.ACCOUNTS.getByName("all");
+    accounts = env.ACCOUNTS.getByName("all"),
+    homepage = env.HOMEPAGE.getByName("home"),
+    secret = cookieOf(request, url);
   if (what === "_fabric") {
     if (url.pathname.startsWith("/_fabric/git/")) return projectGit(request, env, url, url.pathname.slice("/_fabric/git/".length));
     if (request.method === "POST" && url.pathname === "/_fabric/start") return startApp(request, env, url);
-    if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, () => homeApp, "home");
+    if (request.method === "POST" && url.pathname === "/_fabric/fork") return forkApp(request, env, url, async () => unwrap(await homepage.copy()), "home");
     if (request.method === "GET" && url.pathname === "/_fabric/source")
-      return json({ id: "home", title: "Selvedge", from: null, files: homeApp.files }, { headers: { "access-control-allow-origin": "*" } });
+      return json(unwrap(await homepage.source()), { headers: { "access-control-allow-origin": "*" } });
     if (request.method === "GET" && url.pathname === "/_fabric")
-      return new Response(aboutHome(url.origin, homeApp), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+      return new Response(aboutHome(url.origin, unwrap(await homepage.source())), { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+    // The rest is the agent, for admins.
+    if (!BUILT_IN.test(url.pathname)) unwrap(await accounts.mustBeAdmin(secret));
+    if (!HOME_FABRIC.test(url.pathname)) throw new Refused(404, "Not found");
+    const { id, name } = (await accounts.who(secret)) ?? {};
+    return fabric(request, env, url, "home", homepage, { who: id ? { id: ADMINS, name } : null, payer: id });
   }
   if (what !== "api") {
-    if (request.method !== "GET" && request.method !== "HEAD") throw new Refused(405, "Not here");
-    if (!what) return ownPage(env, url, "home");
-    if ((what === "sign-in" || what === "admin") && !step) return ownPage(env, url, what);
-    return env.ASSETS.fetch(request);
+    if (request.method === "GET" || request.method === "HEAD") {
+      if ((what === "sign-in" || what === "admin") && !step) return ownPage(env, url, what);
+      const file = what && (await env.ASSETS.fetch(request));
+      if (file && file.status !== 404) return file;
+    }
+    const user = await accounts.who(secret);
+    return answerOf(request, env, url, homepage, user && { id: user.id, name: user.name }, () => Boolean(user?.admin), { policy: homePolicy(env), tail: HOME_TAIL });
   }
   if (more.length) throw new Refused(404, "Not found");
-  const secret = cookieOf(request, url);
   if (step === "me") {
     const user = await accounts.who(secret);
     return json({ user, apps: user ? (await accounts.appsOf(user.id)).map((app) => ({ ...app, url: appAddress(url, app.id, env.HOME) })) : [] });
@@ -161,13 +171,16 @@ async function atApp(request, env, url, id) {
   const app = env.APPS.getByName(id);
   if (url.pathname === "/_fabric" || url.pathname.startsWith("/_fabric/")) return fabric(request, env, url, id, app);
   const user = await app.who(cookieOf(request, url));
+  return answerOf(request, env, url, app, user, async () => unwrap(await app.state(user?.id ?? null)).owner, { policy: appPolicy(env), tail: TAIL });
+}
+async function answerOf(request, env, url, app, user, isOwner, around) {
   const got = await app.run(await askedOf(request, url), user);
   if (got.error) {
-    const { owner } = unwrap(await app.state(user?.id ?? null));
+    const owner = await isOwner();
     const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>This app failed</title><h1>This app failed</h1><p>${escape(owner ? got.error : "Its owner can put this right.")}</p>`;
-    return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, env);
+    return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, around);
   }
-  return shown(got.ok.body, got.ok, env);
+  return shown(got.ok.body, got.ok, around);
 }
 const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
 
@@ -179,24 +192,28 @@ async function askedOf(request, url) {
 const OWN_HEADERS =
   /^(set-cookie|clear-site-data|service-worker-allowed|strict-transport-security|content-security-policy.*|access-control-.*|link|refresh|report-to|reporting-endpoints|nel|document-policy.*|.*-authenticate|alt-svc|content-length|content-encoding|transfer-encoding)$/;
 // The agent's script takes a moment to come. Until then, what the app asks of `selvedge` waits for it.
-const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js"></script>`;
+const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js"></script>`,
+  HOME_TAIL = `<script type="module" src="/home-edge.js"></script>`;
 // The app's answer. A page gets the policy, and at its end the script that brings the agent.
-function shown(body, { status, headers }, env) {
+function shown(body, { status, headers }, { policy, tail }) {
   const kept = new Headers(headers.filter(([name]) => !OWN_HEADERS.test(name.toLowerCase())));
-  kept.set("content-security-policy", appPolicy(env));
+  kept.set("content-security-policy", policy);
   kept.set("x-content-type-options", "nosniff");
   kept.set("referrer-policy", "same-origin");
   const response = new Response([101, 204, 205, 304].includes(status) ? null : body, { status: status === 101 ? 500 : status, headers: kept });
   if (!/^text\/html/i.test(kept.get("content-type") ?? "")) return response;
   response.headers.append("cache-control", "no-transform"); // As in ownPage.
   return new HTMLRewriter()
-    .onDocument({ end: (end) => void end.append(TAIL, { html: true }) })
+    .onDocument({ end: (end) => void end.append(tail, { html: true }) })
     .transform(response);
 }
 
 const BUILT_IN = /^\/_fabric\/(agent\.js|lib\/[a-z]+\.js|built-in\/(?:cordis|pi)\/agent\/[\w./-]+|own\.css|edit\.js|favicon\.svg)$/;
 
-async function fabric(request, env, url, id, app) {
+// What of it the homepage has. People sign in there in another way, and its repository can't be pushed to.
+const HOME_FABRIC = new RegExp(`${BUILT_IN.source}|^/_fabric/(edit|files/.+|api/(state|history|files|model|begin|edit|try|finish|undo|undo-last|data))$`);
+
+async function fabric(request, env, url, id, app, { who = null, payer = null } = {}) {
   const path = url.pathname,
     get = request.method === "GET" || request.method === "HEAD";
   if (path.startsWith("/_fabric/git")) return git(request, url, app, path.slice("/_fabric/git/".length));
@@ -218,8 +235,8 @@ async function fabric(request, env, url, id, app) {
       return new Response(file.body, { status: file.status, headers });
     }
   }
-  const who = await app.who(cookieOf(request, url)),
-    me = who?.id ?? null;
+  who ??= await app.who(cookieOf(request, url));
+  const me = who?.id ?? null;
 
   // The agent's own files, as modules. The number in the address changes when they do.
   const own = /^\/_fabric\/files\/\w+\/(.+)$/.exec(path)?.[1];
@@ -247,7 +264,7 @@ async function fabric(request, env, url, id, app) {
   if (action === "model") {
     // The site pays for new apps. Whoever makes a copy brings an account of their own.
     if (unwrap(await app.state(me)).from) throw new Refused(403, "A copy doesn't use this site's account. Connect your own");
-    return askSiteModel(env, request, await readJson(request), { person: me?.startsWith("draft-") ? "" : (me ?? ""), app: id });
+    return askSiteModel(env, request, await readJson(request), { person: payer ?? (me?.startsWith("draft-") ? "" : (me ?? "")), app: id });
   }
   if (action === "undo-last") return json(unwrap(await app.undoLast(me)));
   const body = await readJson(request);

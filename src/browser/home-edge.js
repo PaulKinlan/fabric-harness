@@ -1,5 +1,6 @@
 // What the server adds to the main site's first page: the visitor's apps, and the agent. The page itself is an app that anyone can copy
-// (templates/home), and this isn't part of a copy. Here the agent changes nothing. A request makes a copy, and the agent in that takes it up.
+// (templates/home), and this isn't part of a copy. For a visitor, the agent changes nothing here. A request makes a copy, and the agent in
+// that takes it up. An admin gets the real agent, and changes the homepage itself.
 import { makeChat } from "../../templates/common/agent/chat.js";
 import css from "./home-edge.css";
 import { make } from "./ui.js";
@@ -24,9 +25,12 @@ const hello = {
   role: "assistant",
   content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. I'll make the change there with your own model account, which you connect first. This page stays as it is.",
 };
-const chat = makeChat(place.attachShadow({ mode: "open" }), { label: "Change this page", onSend: copyAndAsk, onStop() {} });
-chat.open(false);
-chat.show([hello]);
+let chat;
+function visitorsChat() {
+  chat = makeChat(place.attachShadow({ mode: "open" }), { label: "Change this page", onSend: copyAndAsk, onStop() {} });
+  chat.open(false);
+  chat.show([hello]);
+}
 async function copyAndAsk(text) {
   const talk = [hello, { role: "user", content: text }];
   chat.show(talk, { busy: true, live: "Making your copy…" });
@@ -39,7 +43,7 @@ async function copyAndAsk(text) {
   }
 }
 // Back from the copy, the page may be as it was left.
-addEventListener("pageshow", (event) => event.persisted && chat.show([hello]));
+addEventListener("pageshow", (event) => event.persisted && chat?.show([hello]));
 
 // --- The visitor's apps ---
 
@@ -58,6 +62,8 @@ const doing = (work) => async (event) => {
   }
 };
 const { user, apps } = await (await fetch("/api/me")).json();
+if (user?.admin) import("/_fabric/agent.js").catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
+else visitorsChat();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else
   yours.append(
