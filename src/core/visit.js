@@ -7,7 +7,7 @@ export const ID = /^[a-z0-9]{16}$/;
 export const json = (value, init = {}) => Response.json(value ?? null, { ...init, headers: { "cache-control": "no-store", ...init.headers } });
 export const redirect = (to, headers = {}) => new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", ...headers } });
 export const forAnyone = { headers: { "access-control-allow-origin": "*" } };
-export const markdown = (text) => new Response(text, { headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" } });
+export const plain = (text, headers) => new Response(text, { headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-cache", ...headers } });
 
 // __Host- keeps an app from setting a cookie for its neighbours. Browsers only take that name over https.
 const cookieName = (url) => (url.protocol === "https:" ? "__Host-selvedge" : "selvedge");

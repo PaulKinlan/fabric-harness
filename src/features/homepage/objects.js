@@ -104,6 +104,11 @@ export class Homepage extends App {
     this.bringSoon();
     return outcome(async () => ({ id: "home", title: "Selvedge", from: null, version: this.read("live") ?? projectCommit, files: this.shared() }));
   }
+  /** An older version, for anyone. AGENTS.md is a copy's, as in source(), without the notes for admins. */
+  async filesAt(version) {
+    const got = await super.filesAt(version);
+    return got.ok ? { ...got, ok: { ...got.ok, "AGENTS.md": kit["AGENTS.md"] } } : got;
+  }
   /** What a copy starts with. The site pays for no copies, so `from` is set where this is used. */
   copy() {
     this.bringSoon();

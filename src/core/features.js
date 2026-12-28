@@ -10,6 +10,7 @@
 //   links     where someone who is signed in can go from the first page: [{ place, href, text, show: (user) => true or false }]
 //   before    runs before every request. When it gives a Response, that is the answer
 //   gives     lists for another feature, by name, which that one reads with visit.site.given(name): { tools: [...] }
+//   names     what it adds to the JSON of /_fabric: [{ on: ["app", "site"], names: (visit, source) => ({ inbox: "/_fabric/inbox" }) }]
 //   about     its parts of what /_fabric tells people and agents (about.js)
 //
 // A handler gets the request as a Visit (visit.js), and gives a Response, or a value that goes out as JSON. A POST has to come from the
@@ -22,7 +23,7 @@ import { Refused } from "./core.js";
 import { json } from "./visit.js";
 
 const SCOPES = ["site", "app", "one"],
-  FIELDS = [...SCOPES, "objects", "state", "links", "before", "about", "gives"];
+  FIELDS = [...SCOPES, "objects", "state", "links", "before", "about", "names", "gives"];
 
 /** Gives the whole site from { name: feature }. `classes` are the Durable Objects, by name, which get their tables and methods here. */
 export function putTogether(features, classes) {
@@ -97,6 +98,8 @@ export function putTogether(features, classes) {
       const parts = await Promise.all(all.map(([, feature]) => feature.state?.(visit, state)));
       return Object.assign({}, state, ...parts);
     },
+    /** What the JSON of /_fabric says is here, for `on`, "app" or "site". */
+    names: (on, visit, source) => Object.assign({}, ...all.flatMap(([, feature]) => feature.names ?? []).filter((one) => one.on.includes(on)).map((one) => one.names(visit, source))),
     /** The parts of /_fabric for `on`, "app" or "site", in order. */
     about(on, visit, source) {
       const parts = all.flatMap(([, feature]) => feature.about ?? []).filter((part) => part.on.includes(on));
