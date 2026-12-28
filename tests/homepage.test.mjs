@@ -6,19 +6,19 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
-import { ask, startSite } from "./site.mjs";
+import { ask, startRouter, startSite } from "./site.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const run = promisify(execFile),
   root = new URL("../", import.meta.url).pathname,
   CODE = "a-setup-code-for-the-tests",
   shots = process.env.SHOTS;
-let at, browser, admin, folder, copy, keep;
+let at, router, browser, admin, folder, copy, keep;
 const git = async (...args) =>
   (await run("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "http.proxy=", ...args], { cwd: copy, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", no_proxy: "*" } })).stdout.trim();
 const start = async () => {
   await run("node", ["scripts/build.mjs"], { cwd: copy });
-  at = await startSite({ port: 8915, root: `${copy}/`, keep, vars: { SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000", ADMIN_CODE: CODE } });
+  at = await startSite({ port: 8915, root: `${copy}/`, keep, vars: { ROUTER: router.address, SITE_MODEL: "on", SITE_MODEL_EACH: "10000", SITE_MODEL_ALL: "10000", ADMIN_CODE: CODE } });
 };
 const deploy = async (message, path, was, now) => {
   const text = await readFile(`${copy}/${path}`, "utf8");
@@ -52,6 +52,7 @@ before(
     await symlink(`${root}node_modules`, `${copy}/node_modules`);
     await git("add", "-A");
     await git("commit", "-qm", "Selvedge");
+    router = await startRouter();
     await start();
     browser = await chromium.launch();
     if (shots) await mkdir(shots, { recursive: true });
@@ -61,6 +62,7 @@ before(
 after(async () => {
   await browser?.close();
   await at?.stop();
+  router?.stop();
   if (folder) await rm(folder, { recursive: true, force: true });
 });
 
