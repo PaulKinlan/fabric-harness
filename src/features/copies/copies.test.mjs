@@ -40,3 +40,23 @@ test("a fork is a copy with only the shared data, and the first app stays the sa
   assert.match(await fork.page(), /Forked/);
   assert.match(await app.page(), /<h1>Notes/);
 });
+test("no kind of copy uses the site's model", async () => {
+  const app = await start({ "app/index.js": NOTES }),
+    fork = async (address, body = {}) => enter((await ask(`${address}/_fabric/fork`, { body })).json),
+    question = { messages: [{ role: "user", content: "Hello" }] };
+  const ofApp = await fork(app.app),
+    ofHome = await fork(at.site);
+  const copies = {
+    "a copy of an app": ofApp,
+    "a copy of the homepage": ofHome,
+    "a copy of a copy": await fork(ofApp.app),
+    "a copy of a copy of the homepage": await fork(ofHome.app),
+    "a copy with other files": await fork(app.app, { files: (await ask(`${app.app}/_fabric/source`)).json.files, title: "Mine", from: null }),
+  };
+  for (const [name, copy] of Object.entries(copies)) {
+    assert.equal((await copy.api("state")).siteModel, false, name);
+    const { status } = await ask(`${copy.app}/_fabric/api/model`, { cookie: copy.cookie, body: question });
+    assert.equal(status, 403, name);
+  }
+  assert.equal((await ask(`${app.app}/_fabric/api/model`, { cookie: app.cookie, body: question })).status, 200);
+});

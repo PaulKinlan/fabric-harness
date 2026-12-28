@@ -192,6 +192,7 @@ test("an app moves with git clone, and keeps its code, history and data", { time
   assert.match(copy.host, new RegExp(`^[a-z0-9]{16}\\.localhost:${many.port}$`));
   assert.equal(await cy.text("#all"), "Hat, Socks");
   assert.equal(await cy.text("#last"), "none");
+  assert.equal(await cy.page.evaluate(() => fetch("/_fabric/api/model", { method: "POST", body: "{}" }).then((answer) => answer.status)), 403); // The site doesn't pay for this copy either.
   await cy.menu();
   await cy.page.getByRole("button", { name: "Save and share" }).click();
   await cy.passkey("Cy");

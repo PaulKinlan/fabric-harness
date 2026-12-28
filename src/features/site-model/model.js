@@ -16,7 +16,7 @@ const run = (env, model, { messages, tools, most = TOKENS }) =>
     { gateway: { id: env.SITE_GATEWAY, collectLog: false } },
   );
 
-/** `person` is an account's id, or "" for someone who isn't signed in. */
+/** `person` is an account's id, or "" for someone who isn't signed in. `visitor` is what the limit for each visitor is counted by. */
 export async function askSiteModel(env, body, { visitor, person, app }) {
   const none = () => new Refused(404, "This site doesn't offer a model of its own");
   if (!env.AI) throw none();

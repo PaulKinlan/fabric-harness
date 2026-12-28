@@ -100,7 +100,7 @@ function appRow(app) {
       { class: "about" },
       make("a", { href: app.url, click: enter() }, app.title),
       make("p", { class: "note" }, `Saved on ${date(app.at)}`),
-      asked > 0 && make("p", { class: "note" }, `Site's model, last 30 days: ${number(app.yours)} ${app.yours === 1 ? "question" : "questions"} from you, and ${number(app.others)} from visitors or before you saved it`),
+      asked > 0 && make("p", { class: "note" }, `Site's model, last 30 days: ${number(app.yours)} ${app.yours === 1 ? "question" : "questions"} from you, and ${number(app.others)} from anyone else or before you signed in`),
     ),
     make(
       "div",
@@ -122,7 +122,7 @@ function showUsage({ on, questions, each, usedUp }) {
   $("meter").ariaValueNow = Math.min(questions, each);
   $("meter").ariaValueText = `${number(questions)} of ${number(each)}`;
   $("meter").firstElementChild.style.inlineSize = `${share}%`;
-  $("usage-note").textContent = "The count starts again at midnight UTC. The limit is for your internet connection, so anyone who shares it counts too.";
+  $("usage-note").textContent = "The limit is for your account, and the count starts again at midnight UTC.";
 }
 
 function passkeyRow(passkey, only) {
