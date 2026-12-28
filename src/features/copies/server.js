@@ -77,7 +77,7 @@ const forking = (site) => `## Fork it
 
 \`POST ${site}/_fabric/fork\` with JSON \`{ "title": "...", "files": { "app/index.js": "..." } }\`. Leave out \`files\` for a plain copy, or send all of them to change it.
 The answer has \`url\`, where the fork runs, and \`enter\`, which makes one browser its owner. \`enter\` works once, for five minutes, so give it to the person you work for and to nobody else.
-A fork's agent works with its owner's own model account, which they connect in it. This site's account doesn't pay for forks.
+The owner of a fork pairs an agent of their own with it, such as you, or connects a model account of their own for the agent in its page. This site's account doesn't pay for forks.
 A fork is a draft for seven days. Its owner keeps it by choosing Save in it. \`problem\` says why the code doesn't start, if it doesn't.
 `;
 const forkingElsewhere = (site, at) =>

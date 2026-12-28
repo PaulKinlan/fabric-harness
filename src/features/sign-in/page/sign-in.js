@@ -9,6 +9,10 @@ let mine = false; // The setup code works once, and a second try may only be abo
 // `back` is one of the server's own pages, which sent the person here.
 const back = /^\/_fabric\/[\w/-]+(\?[\w=&-]*)?$/.exec(new URLSearchParams(location.search).get("back") ?? "")?.[0];
 const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : (back ?? "/");
+// Someone who came to pair an agent goes on to that, with what the agent is to do first.
+const toPair = app && new URLSearchParams(location.search).get("to") === "pair",
+  wish = new URLSearchParams(location.hash.slice(1)).get("wish"),
+  first = wish ? `#${new URLSearchParams({ wish })}` : "";
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
@@ -19,7 +23,7 @@ const onward = async () => {
   if (setup && !mine) await post("setup", { code: $("code").value });
   mine = true;
   if (bring) await bringApp();
-  location.replace(app ? (await post("enter", { app, claim })).url : next);
+  location.replace(app ? `${(await post("enter", { app, claim })).url}${toPair ? `&to=pair${first}` : ""}` : next + first);
 };
 async function bringApp() {
   $("doing").textContent = "Bringing your app here. This can take a minute.";
@@ -47,6 +51,7 @@ const doing = (work) => async (event) => {
 const { user } = await (await fetch(`${accounts}/me`)).json();
 if (claim) {
   $("why").textContent = "Saving gives your app a git repository, and keeps it. A passkey makes sure that only you can change it.";
+  if (toPair) $("why").textContent += " After that, you pair your agent with it.";
   document.querySelector("h1").textContent = "Save your app";
 }
 if (setup) {
@@ -57,7 +62,7 @@ if (setup) {
   $("code").value = new URLSearchParams(location.hash.slice(1)).get("code") ?? "";
   history.replaceState(null, "", location.pathname + location.search);
 }
-if (user && !app && !setup) location.replace(next);
+if (user && !app && !setup) location.replace(next + first);
 $(user ? "known" : "unknown").hidden = false;
 // A person decides here, because the app then learns their name.
 $("go").textContent = user ? (claim ? `Save as ${user.name}` : `Go on as ${user.name}`) : "";

@@ -24,7 +24,7 @@ async function post(address, body = {}) {
 const place = make("div");
 const hello = {
   role: "assistant",
-  content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. I'll make the change there with your own model account, which you connect first. This page stays as it is.",
+  content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. There, you pair your own agent, such as Claude Code, and it makes the change. Or you connect a model account, and I make it. This page stays as it is.",
 };
 let chat;
 function visitorsChat() {

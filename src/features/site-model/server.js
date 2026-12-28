@@ -116,7 +116,7 @@ export default {
       const { copy, account } = unwrap(await visit.app.asker(await visit.me())),
         person = visit.payer ?? account;
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
-      if (copy) throw new Refused(403, "A copy doesn't use this site's account. Connect your own");
+      if (copy) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
       // The limit is for the account, and for the IP address only when nobody is signed in.
       return askSiteModel(visit.env, await visit.body(), { visitor: person || (await visit.visitor()), person, app: visit.id });
     },
