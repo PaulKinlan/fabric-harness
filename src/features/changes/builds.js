@@ -14,14 +14,18 @@ async function ask({ BUILDS_API = "https://api.cloudflare.com/client/v4", BUILDS
 /** Whether the site was given what it needs to ask Cloudflare. */
 export const canSee = (env) => Boolean(env.BUILDS_ACCOUNT && env.BUILDS_TOKEN && env.BUILDS_WORKER);
 
-/** Why a branch can't be tested now, or null. A build runs the branch's own scripts, so nothing is pushed while such a build would get
- * the token that deploys. */
+/** Why a branch can't be tested now, or null. A build runs the branch's own scripts, so nothing is pushed unless such a build
+ * gets the one token that someone checked can't deploy, BUILDS_TEST_TOKEN. Cloudflare doesn't tell what a token may do, and those that it
+ * makes for builds can deploy. */
 export async function whyNoTests(env) {
   if (!canSee(env)) return "The setup isn't finished, so the site can't see how the tests of a change go. An admin finds the steps at /admin/changes";
   const { previews_enabled: on, previews_base_config: branches, production_settings: live } = await ask(env, `workers/${env.BUILDS_WORKER}`);
-  if (!on || !branches) return "“Builds for Preview branches” is off in Cloudflare, so nothing would test a change";
-  if (!branches.build_token_uuid || !live?.build_token_uuid || branches.build_token_uuid === live.build_token_uuid) return "In Cloudflare, the token under Previews Base is still the one that can deploy. Choose the one that can only read";
+  if (!branches) return "In Cloudflare, Previews Base has no settings yet";
+  const token = branches.build_token_uuid;
+  if (!token || !live?.build_token_uuid || token === live.build_token_uuid) return "In Cloudflare, the token under Previews Base is still the one that deploys this site. Make a new one there, as in step 3";
+  if (token !== env.BUILDS_TEST_TOKEN) return `In Cloudflare, Previews Base has a token that nobody has confirmed yet. Check that it can only read, as in step 4, and then do step 5 with its id, ${token}`;
   if (!TESTS.test(branches.build_command)) return "In Cloudflare, the build command under Previews Base doesn't run the tests. It has to be npm run build:live";
+  if (!on) return "“Builds for Preview branches” is off in Cloudflare, so nothing would test a change. Everything else is right, so turn it on";
   return null;
 }
 

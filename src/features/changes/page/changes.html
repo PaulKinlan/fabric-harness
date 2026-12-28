@@ -25,7 +25,9 @@
         <ol>
           <li><a href="https://dash.cloudflare.com/profile/api-tokens">Make an API token</a>. Choose a custom token, for this site's account only, with one permission: <b>Workers Builds Configuration: Read</b>.</li>
           <li>Open this site's Worker in <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages">Workers &amp; Pages</a>. Under <b>Settings</b>, <b>Variables and Secrets</b>, add two secrets: <code>BUILDS_TOKEN</code> is that token, and <code>BUILDS_ACCOUNT</code> is your account ID.</li>
-          <li>Under <b>Settings</b>, <b>Builds</b>, <b>Previews Base</b>, choose that same token. Set the build command to <code>npm run build:live</code>, and the Preview command to <code>echo Tested</code>.</li>
+          <li>Under <b>Settings</b>, <b>Builds</b>, <b>Previews Base</b>, open <b>API token</b> and choose <b>Create new token</b>. The token from step 1 isn't in that list, and the others there can deploy, so don't choose one of them. Set the build command to <code>npm run build:live</code>, and the Preview command to <code>echo Tested</code>.</li>
+          <li>That new token can still deploy. Open <a href="https://dash.cloudflare.com/profile/api-tokens">your API tokens</a>, edit it, remove all its permissions, and add only <b>Workers Builds Configuration: Read</b>. Leave the token that deploys this site as it is.</li>
+          <li>Load this page again. It shows the new token's id. Put that in <code>wrangler.jsonc</code> as <code>BUILDS_TEST_TOKEN</code>, in the settings of the live site. Until it is there and live, no change is sent.</li>
           <li>After that, and not before, turn on <b>Builds for Preview branches</b> in the same place.</li>
         </ol>
         <p class="note">Then load this page again. It checks the settings, and says what is still missing.</p>
