@@ -111,15 +111,17 @@ a {
   justify-content: flex-end;
   margin-top: 14px;
 }
-/* The commit this site was built from. Empty until the script fills it, so it takes no room on its own. */
+/* The footer is a band of indigo at the foot of the page, with the commit this site is running at its right.
+   It is there before the commit is known, so it doesn't jump in later. */
 .version {
   grid-row: 2;
-  justify-self: end;
+  margin: 24px -24px -24px -38px;
+  padding: 10px 24px 10px 38px;
+  background: var(--indigo);
+  color: var(--on-indigo);
   font-size: 0.75rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.04em;
-  color: var(--faint);
-}
-.version:empty {
-  display: none;
+  text-align: right;
+  min-height: 1.5em;
 }
