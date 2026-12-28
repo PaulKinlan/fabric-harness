@@ -61,11 +61,11 @@ test("an admin's own agent changes the homepage, until they are no admin any mor
 
   const use = agentAt(at.site, token),
     { version: base, files } = await use("list_files"),
-    change = (path) => ({ base, note: "Ask something else", changes: [{ path, old: "What should this page be?", new: "What shall we make?" }] });
+    change = (path) => ({ base, note: "Ask something else", changes: [{ path, old: "What do you want to make?", new: "What shall we make?" }] });
   assert.ok(files["app/page.html"]);
   assert.equal((await use("list_apps"))[0].app, "home");
   assert.match((await use("try_changes", { ...change("app/page.html"), path: "/" })).text, /What shall we make\?/);
-  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  assert.match((await ask(at.site)).text, /What do you want to make\?/);
   await use("publish", { base, note: "x", changes: [{ path: "agent/new.js", new: "x" }] }, true);
   await use("publish", { base, note: "x", changes: [{ path: "src/core/worker.js", new: "x" }] }, true);
   assert.equal((await use("publish", change("app/page.html"))).problem, null);
@@ -73,7 +73,7 @@ test("an admin's own agent changes the homepage, until they are no admin any mor
   const [{ n, message }] = await use("history");
   assert.equal(message, "Ask something else (Codex)");
   await use("undo", { step: n });
-  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  assert.match((await ask(at.site)).text, /What do you want to make\?/);
 
   // An agent for all of the admin's apps, and one for another app, don't get the homepage.
   await agentAt(at.site, await pair(ada, null))("list_files", { app: "home" }, true);

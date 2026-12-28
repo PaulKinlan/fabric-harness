@@ -1,4 +1,5 @@
 // The paired agents on the shelf above the chat, and who gets the next message.
+import { splitAttached } from "../../core/shared/attached.js";
 import { keepLooking, shelfPart } from "../../core/edge/shelf.js";
 
 const PICKED = "selvedgeSendTo";
@@ -52,6 +53,7 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
   function requestOf(one) {
     const agent = agents.find(({ id }) => id === one.agent),
       acts = [],
+      { text, files } = splitAttached(one.text),
       gone = (label) => link(label, async () => (await call("/remove", { id: one.id }), await look()));
     let how;
     if (one.finished !== null) {
@@ -68,7 +70,7 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
       if (agent?.state === "away") acts.push(link("Copy a prompt that wakes it", async () => (await navigator.clipboard.writeText(wakes(one)), say(`Copied. Paste it into ${one.name}`))));
       acts.push(gone("Take it back"));
     }
-    return make("div", {}, make("p", { class: "asked" }, one.text), make("p", { class: "faint" }, dot(one.finished === null && agent ? agent.state : "waiting"), how), one.answer && make("p", { class: "answer" }, one.answer), make("div", { class: "acts" }, acts));
+    return make("div", {}, make("p", { class: "asked" }, text, files.length > 0 && make("span", { class: "faint" }, `\nWith ${files.map(({ name }) => name).join(", ")}`)), make("p", { class: "faint" }, dot(one.finished === null && agent ? agent.state : "waiting"), how), one.answer && make("p", { class: "answer" }, one.answer), make("div", { class: "acts" }, acts));
   }
 
   function draw() {

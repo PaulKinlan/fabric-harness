@@ -13,12 +13,12 @@ test("the first page can be read and forked, and a fork makes new apps too", asy
   const made = (await ask(`${at.site}/_fabric/fork`, { body: {} })).json;
   assert.equal(made.problem, null);
   const app = await enter(made);
-  assert.match(await app.page(), /What should this page be\?/);
+  assert.match(await app.page(), /What do you want to make\?/);
   assert.match(await app.page("/home.mjs"), /_fabric\/start/);
   assert.equal((await app.api("state")).owner, true);
-  await app.change("Rename it", { "app/page.html": files["app/page.html"].replace("What should this page be?", "What do you need?") });
+  await app.change("Rename it", { "app/page.html": files["app/page.html"].replace("What do you want to make?", "What do you need?") });
   assert.match(await app.page(), /What do you need\?/);
-  assert.match((await ask(at.site)).text, /What should this page be\?/);
+  assert.match((await ask(at.site)).text, /What do you want to make\?/);
   // The site's account doesn't pay for a copy.
   assert.equal((await app.api("state")).siteModel, false);
   await app.api("model", { messages: [{ role: "user", content: "Hello" }] }, 403);

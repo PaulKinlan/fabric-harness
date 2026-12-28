@@ -5,8 +5,8 @@ const AGENT = { requests: 300, budget: 3 },
 /** The last thing the person asked for. */
 const wishIn = (messages) => String(messages.findLast((one) => one.role === "user")?.content ?? "");
 
-/** `instead` gives another way to get the work done than a model in this page, { label, text, address(wish) }, or nothing. `leave` goes to its address. */
-export function makeModel({ router, siteModel, dialog, changed, instead, leave }) {
+/** `files` puts attached files into the messages (attached.js). `instead` gives another way to get the work done than a model in this page, { label, text, address(wish) }, or nothing. `leave` goes to its address. */
+export function makeModel({ router, files, siteModel, dialog, changed, instead, leave }) {
   let kind = localStorage.selvedgeModel === "site" && siteModel ? "site" : localStorage.selvedgeModel === "own" ? "own" : null,
     ai = null,
     connecting = null,
@@ -99,8 +99,21 @@ export function makeModel({ router, siteModel, dialog, changed, instead, leave }
       lent[who] = null;
       throw new Error("The allowance is used up. Ask again to allow more");
     }
+    let heard = false;
+    const hear = (chunk) => ((heard = true), part(chunk)),
+      attached = who === "agent" && files.has(body.messages);
+    if (!attached) return send(who, body, body.messages, allowance, { part, signal });
+    try {
+      return await send(who, body, await files.put(body.messages), allowance, { part: hear, signal });
+    } catch (error) {
+      // Some models take only text, and refuse the whole question when it has a picture.
+      if (heard || signal?.aborted || error.status === 429 || ["no-grant", "closed"].includes(error.code)) throw error;
+      return send(who, body, await files.put(body.messages, { pictures: false }), allowance, { part, signal });
+    }
+  }
+  async function send(who, body, messages, allowance, { part, signal }) {
     const question = {
-      messages: body.messages,
+      messages,
       ...(who === "agent" && body.tools?.length && { tools: body.tools, tool_choice: "auto" }),
       stream: true,
       stream_options: { include_usage: true },

@@ -2,6 +2,7 @@
 // (templates/home), and this isn't part of a copy. For a visitor, the agent changes nothing here. A request makes a copy, and the agent in
 // that takes it up. An admin gets the real agent, and changes the homepage itself.
 import { makeChat } from "../../../../templates/blank/agent/chat.js";
+import { compose, ONLY_FILES, withAttached } from "../../../core/edge/compose.js";
 import { inEditor } from "../../../core/edge/framed.js";
 import css from "./edge.css";
 import { make } from "../../../core/edge/ui.js";
@@ -26,19 +27,24 @@ const hello = {
   role: "assistant",
   content: "I'm the agent behind this page. Tell me what to change, and you get a copy of the page that is yours. There, you pair your own agent, such as Claude Code, and it makes the change. Or you connect a model account, and I make it. This page stays as it is.",
 };
-let chat;
+let chat, box;
 function visitorsChat() {
-  chat = makeChat(place.attachShadow({ mode: "open" }), { label: "Change this page", onSend: copyAndAsk, onStop() {} });
+  const inside = place.attachShadow({ mode: "open" });
+  chat = makeChat(inside, { label: "Change this page", onSend: copyAndAsk, onStop() {} });
   chat.open(false);
+  const form = inside.querySelector("form"),
+    field = form.querySelector("textarea");
+  box = compose(form, field);
+  form.addEventListener("submit", () => box.holds && (field.value ||= ONLY_FILES), { capture: true });
   chat.show([hello]);
 }
 async function copyAndAsk(text) {
   const talk = [hello, { role: "user", content: text }];
   chat.show(talk, { busy: true, live: "Making your copy…" });
   try {
-    const { enter } = await post("/_fabric/fork");
+    const { enter, attached } = await post("/_fabric/fork", { attached: await box.take() });
     // After the #, so that what someone asks for isn't sent to the server.
-    location.assign(`${enter}#selvedge-ask=${encodeURIComponent(text)}`);
+    location.assign(`${enter}#selvedge-ask=${encodeURIComponent(withAttached(text, attached))}`);
   } catch (error) {
     chat.show(talk, { note: `The copy wasn't made: ${error.message}` });
   }

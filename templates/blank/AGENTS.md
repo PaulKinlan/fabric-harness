@@ -25,6 +25,7 @@ export default {
 - Escape what people typed before you put it into HTML.
 - Forms that post, links and `fetch()` to the app's own addresses all work. After a POST, answer with a redirect (303).
 - A page can load scripts, styles, pictures and fonts from the app itself, and from nowhere else.
+- All of the files are text, up to 1.5 MB together. A picture is a module such as `app/files/photo.js`, which the tool `use_attached` makes from what the owner attached. Answer an address with its `response()`.
 - `share({ store })` returns what a copy of the app may start with, and it is public. `seed(data, { store })` puts it into the copy. Without them, a copy starts empty.
 - When the shape of the data changes, change the records too, or read both shapes.
 
