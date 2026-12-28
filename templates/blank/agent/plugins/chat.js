@@ -3,7 +3,7 @@ import { makeChat } from "../chat.js";
 
 export function apply(ctx, agent) {
   ctx.effect(() => {
-    const chat = makeChat(agent.api.root, { onSend: (text) => agent.send(text), onStop: () => agent.stop() });
+    const chat = makeChat(agent.api.root, { onSend: (text) => agent.send(text), onStop: () => agent.stop(), inBar: agent.api.about.safe });
     agent.chat = chat;
     const show = () => chat.show(agent.messages, { busy: agent.busy, live: agent.live });
     show();

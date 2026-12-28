@@ -1,9 +1,12 @@
 // The answer of an app's own code, as a browser gets it.
 import { readBytes } from "./core.js";
 
+// The edit page sets this cookie while its preview is open. The owner then gets what isn't published yet, and nobody else does.
+const EDITS = /(?:^|;\s*)selvedge-edits=1(?:;|$)/;
+
 /** `user` is who asks, as the app is told. A page gets the `policy`, and the `tail` at its end. */
 export async function serve({ request, url }, app, user, { isOwner, policy, tail }) {
-  const got = await app.run(await askedOf(request, url), user);
+  const got = await app.run(await askedOf(request, url), user, { edits: EDITS.test(request.headers.get("cookie") ?? "") && Boolean(await isOwner()) });
   if (got.error) {
     const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>This app failed</title><h1>This app failed</h1><p>${escape((await isOwner()) ? got.error : "Its owner can put this right.")}</p>`;
     return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, { policy, tail });
@@ -17,9 +20,9 @@ async function askedOf(request, url) {
   return { url: url.href, method: request.method, headers, body: /^(GET|HEAD)$/.test(request.method) ? null : (await readBytes(request, 5_000_000)).buffer };
 }
 
-// An app's pages. They load only from the app itself. The router is there for the agent, and brings its own hidden frame.
+// An app's pages. They load only from the app itself, and only its own edit page can show them in a frame. The router is there for the agent, and brings its own hidden frame.
 export const appPolicy = (env) =>
-  `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'`;
+  `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' data: blob: ${env.ROUTER}; connect-src 'self' data: blob: ${env.ROUTER}; frame-src 'self' blob: data: ${env.ROUTER}; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'`;
 
 const OWN_HEADERS =
   /^(set-cookie|clear-site-data|service-worker-allowed|strict-transport-security|content-security-policy.*|access-control-.*|link|refresh|report-to|reporting-endpoints|nel|document-policy.*|.*-authenticate|alt-svc|content-length|content-encoding|transfer-encoding)$/;

@@ -57,7 +57,8 @@ const words = ({ name, arguments: text }) => {
   return `${what} ${args.path ?? args.key ?? ""}`.trim();
 };
 
-export function makeChat(root, { onSend, onStop, label = "Change this app" }) {
+/** With `inBar`, the page itself has a button that shows and hides this, as /_fabric/edit does. */
+export function makeChat(root, { onSend, onStop, label = "Change this app", inBar = false }) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
   root.adoptedStyleSheets = [sheet];
@@ -71,16 +72,20 @@ export function makeChat(root, { onSend, onStop, label = "Change this app" }) {
     opener = make("button", { type: "button", className: "open", textContent: label });
   root.replaceChildren(dock, opener);
   let busy = false;
+  const gone = new AbortController(),
+    tell = () => inBar && document.dispatchEvent(new CustomEvent("selvedge-chat-is", { detail: !dock.hidden }));
 
   const open = (yes, focus) => {
     dock.hidden = !yes;
-    opener.hidden = yes;
+    opener.hidden = yes || inBar;
     // Beside the app where there is room, and over it where there isn't.
     document.documentElement.style.marginInlineEnd = yes && innerWidth > 900 ? "400px" : "";
     sessionStorage.selvedgeOpen = yes ? "yes" : "no";
     if (focus) (yes ? field : opener).focus();
+    tell();
   };
-  open(sessionStorage.selvedgeOpen !== "no");
+  open(sessionStorage.selvedgeOpen ? sessionStorage.selvedgeOpen !== "no" : !inBar || innerWidth > 640);
+  if (inBar) document.addEventListener("selvedge-chat", ({ detail }) => (detail === "?" ? tell() : open(dock.hidden, true)), { signal: gone.signal });
   hide.addEventListener("click", () => open(false, true));
   opener.addEventListener("click", () => open(true, true));
   form.addEventListener("submit", (event) => {
@@ -118,6 +123,7 @@ export function makeChat(root, { onSend, onStop, label = "Change this app" }) {
       if (atEnd) talk.scrollTop = talk.scrollHeight;
     },
     remove() {
+      gone.abort();
       document.documentElement.style.marginInlineEnd = "";
       root.replaceChildren();
     },

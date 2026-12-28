@@ -101,6 +101,12 @@ export default {
     "POST /_fabric/history/go-back": async (visit) => unwrap(await visit.app.goBack(await visit.me(), numberIn((await visit.body(1000)).n))),
   },
   objects: { App: { methods } },
+  gives: {
+    editor: [
+      { place: 10, href: "/_fabric/history", text: "History" },
+      { place: 20, href: "/_fabric/history#git", text: "Git" },
+    ],
+  },
   about: [
     {
       on: ["app", "site"],

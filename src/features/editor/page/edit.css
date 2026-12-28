@@ -1,0 +1,366 @@
+:root {
+  --side: light-dark(#f4f6fa, #182135);
+  --mine: light-dark(#e2e7f3, #2a3654);
+  --string: light-dark(#7d4400, #f0c36d);
+  --number: light-dark(#0a6552, #7fd8c0);
+  --selection: light-dark(#cdd6f0, #3a4a78);
+  --line-here: light-dark(#f0f3fa, #1c2740);
+  --found: light-dark(#ffe28a, #6b5410);
+}
+.edit {
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  padding-left: 14px;
+  font-size: 15px;
+}
+/* Each has its row, also when another one is hidden. */
+.edit > header {
+  grid-row: 1;
+}
+#panes {
+  grid-row: 2;
+}
+#notes {
+  grid-row: 3;
+}
+#room {
+  grid-row: 4;
+}
+.edit > footer {
+  grid-row: 5;
+}
+.edit button,
+.edit a {
+  font-size: 15px;
+}
+.edit h1,
+.edit h2,
+.edit p {
+  margin: 0;
+}
+.edit h2 {
+  font-size: 15px;
+}
+.edit button {
+  min-height: 34px;
+  padding: 0 12px;
+}
+.edit [aria-pressed="true"] {
+  background: var(--mine);
+}
+.edit > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.edit h1 {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#unsaved {
+  flex: 1;
+  color: var(--faint);
+  white-space: nowrap;
+}
+#links {
+  display: flex;
+  gap: 14px;
+  margin-right: 6px;
+}
+#panes {
+  display: none;
+}
+#notes > * {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#clash {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* What fits depends on the room that the agent leaves. */
+#room {
+  container-type: inline-size;
+  min-height: 0;
+}
+main {
+  display: grid;
+  grid-template: minmax(0, 1fr) / var(--files, 200px) 7px minmax(200px, 1fr) 7px var(--preview, 42%);
+  height: 100%;
+}
+main > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.split {
+  border-left: 1px solid var(--line);
+  background: var(--side);
+  cursor: col-resize;
+  touch-action: none;
+}
+.split:hover,
+.split:focus-visible {
+  background: var(--indigo);
+}
+.no-preview main {
+  grid-template-columns: var(--files, 200px) 7px minmax(0, 1fr);
+}
+.no-preview :is(#preview, #size-preview) {
+  display: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 3px 8px 3px 12px;
+}
+.bar button {
+  min-height: 30px;
+  padding: 0 9px;
+}
+
+#files {
+  background: var(--side);
+}
+#files .bar {
+  justify-content: space-between;
+}
+#tree {
+  overflow: auto;
+  padding-bottom: 100px;
+}
+#tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#tree details {
+  border: 0;
+}
+#tree details > ul {
+  padding-left: 14px;
+}
+#tree summary {
+  padding: 5px 12px;
+}
+#tree li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#tree li button:hover {
+  background: var(--line-here);
+}
+#tree [aria-current="true"] {
+  background: var(--mine) !important;
+}
+#tree .gone span:first-child {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.mark {
+  color: var(--indigo);
+}
+
+#tabs {
+  display: flex;
+  overflow-x: auto;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+  list-style: none;
+}
+#tabs:empty {
+  display: none;
+}
+#tabs li {
+  display: flex;
+  flex: none;
+  border-right: 1px solid var(--line);
+}
+#tabs li:has([aria-current="true"]) {
+  background: var(--cloth);
+  box-shadow: inset 0 2px var(--indigo);
+}
+#tabs button {
+  border: 0;
+  border-radius: 0;
+}
+#tabs button:last-child {
+  padding: 0 10px 0 2px;
+  color: var(--faint);
+}
+#tabs :focus-visible,
+#tree :focus-visible {
+  outline-offset: -3px;
+}
+#path {
+  flex: 1;
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#empty {
+  padding: 24px;
+  color: var(--faint);
+}
+#editor {
+  flex: 1;
+  min-height: 0;
+}
+
+#preview {
+  background: var(--side);
+}
+#preview .bar {
+  border-bottom: 1px solid var(--line);
+}
+#address {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  background: var(--cloth);
+}
+#preview iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+#paused {
+  padding: 20px;
+}
+
+.edit > footer {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px 2px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--side);
+  color: var(--faint);
+  font-size: 14px;
+}
+#said {
+  flex: 1;
+}
+
+.edit dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cloth);
+  color: var(--ink);
+}
+.edit dialog::backdrop {
+  background: #131a2b80;
+}
+.edit dialog h2 {
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+.edit dialog input {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: none;
+}
+.edit dialog .warn {
+  margin-top: 8px;
+  color: var(--madder);
+}
+.edit dialog .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* The preview goes under the code. */
+@container (max-width: 860px) {
+  main {
+    grid-template: minmax(0, 1fr) minmax(0, 1fr) / var(--files, 200px) 7px minmax(0, 1fr);
+  }
+  .no-preview main {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #files,
+  #size-files {
+    grid-row: 1 / -1;
+  }
+  #size-preview {
+    display: none;
+  }
+  #preview {
+    grid-area: 2 / 3;
+    border-top: 1px solid var(--line);
+  }
+}
+/* On a phone, one at a time. */
+@media (max-width: 640px) {
+  :root {
+    --code-size: 16px; /* An iPhone zooms in on anything smaller that someone types in. */
+  }
+  .edit #panes {
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #panes button {
+    flex: 1;
+    min-height: 40px;
+  }
+  #show-preview,
+  #unsaved,
+  .split {
+    display: none !important;
+  }
+  .edit > header {
+    flex-wrap: wrap;
+  }
+  .edit h1 {
+    flex: 1 1 60%;
+  }
+  .edit main,
+  .no-preview main {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  main > section {
+    grid-area: 1 / 1 !important;
+  }
+  [data-pane="files"] main > :not(#files),
+  [data-pane="code"] main > :not(#code),
+  [data-pane="preview"] main > :not(#preview) {
+    display: none;
+  }
+}
