@@ -11,7 +11,7 @@ export async function startSite({ port, vars = {} }) {
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
   const text = (await readFile(`${root}wrangler.jsonc`, "utf8")).replace(/^\s*\/\/.*$/gm, "").replace(/(["\d\]}],?)\s*\/\/ .*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1");
   const config = JSON.parse(text);
-  delete config.ai;
+  delete config.env;
   delete config.$schema;
   config.main = `${root}${config.main}`;
   config.assets.directory = `${root}${config.assets.directory}`;

@@ -31,8 +31,10 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 | `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent |
 | `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and [the design](docs/design.md) |
 
-## Before it goes live
+## The live site
 
-- A domain with a wildcard, because each app has a subdomain. Set `HOME` in `wrangler.jsonc` to it, and add routes for it and for `*.` in front of it.
+It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Cloudflare builds a push to `main` with `npm run build` and `npx wrangler deploy --env live`. It needs:
+
+- A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
-- To let people start on the site's own account: an AI Gateway called `selvedge` with a spending limit, the `ai` binding in `wrangler.jsonc`, and `SITE_MODEL` set to `on`. It is off now.
+- An AI Gateway called `selvedge` with a spending limit, for people who start on the site's own account. To turn that off, set `SITE_MODEL` to `off`.

@@ -10,9 +10,6 @@
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
   // Runs the apps' code, with no network. Needs the Workers Paid plan when deployed.
   "worker_loaders": [{ "binding": "LOADER" }],
-  // The site's own model. To offer it, put this back, set SITE_MODEL below to "on", and give the gateway a spending limit in the dashboard.
-  // `wrangler dev` then needs a Cloudflare sign-in, and what it asks the model costs money.
-  // "ai": { "binding": "AI" },
   "durable_objects": {
     "bindings": [
       { "name": "APPS", "class_name": "App" },
@@ -31,4 +28,35 @@
     "SITE_MODEL_ALL": "1000", // And for everyone together.
   },
   "observability": { "enabled": true },
+  // The live site: `wrangler deploy --env live`. An environment doesn't take over the bindings and vars above, so they are here again.
+  // The rest is for local use, which has no `ai` binding, because that needs a Cloudflare sign-in and costs money.
+  "env": {
+    "live": {
+      "name": "selvedge",
+      "workers_dev": false,
+      "routes": [
+        { "pattern": "fabric.codes", "custom_domain": true },
+        { "pattern": "*.fabric.codes/*", "zone_name": "fabric.codes" }, // Needs a proxied AAAA record for * to 100::.
+      ],
+      "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
+      "worker_loaders": [{ "binding": "LOADER" }],
+      "ai": { "binding": "AI" },
+      "durable_objects": {
+        "bindings": [
+          { "name": "APPS", "class_name": "App" },
+          { "name": "ACCOUNTS", "class_name": "Accounts" },
+          { "name": "METER", "class_name": "Meter" },
+        ],
+      },
+      "vars": {
+        "HOME": "fabric.codes",
+        "ROUTER": "https://llmchannel.dev",
+        "SITE_MODEL": "on",
+        "SITE_MODEL_ID": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+        "SITE_GATEWAY": "selvedge", // An AI Gateway with a spending limit of $5 a day.
+        "SITE_MODEL_EACH": "300",
+        "SITE_MODEL_ALL": "2000",
+      },
+    },
+  },
 }

@@ -2,7 +2,7 @@
 // router does. SITE_MODEL turns it off. Money is limited in the AI Gateway, and questions are limited here.
 import { Refused, sha256 } from "./core.js";
 
-const TOKENS = 16_000; // The most for one answer.
+const TOKENS = 64_000; // The most for one answer. Without a number, Workers AI may stop after a few hundred.
 
 export const siteModel = (env) => env.SITE_MODEL === "on" && Boolean(env.AI);
 
@@ -20,7 +20,7 @@ export async function askSiteModel(env, request, body) {
   try {
     const stream = await env.AI.run(
       env.SITE_MODEL_ID,
-      { messages, ...(tools?.length && { tools }), stream: true, max_tokens: Math.min(Number(body.max_completion_tokens) || TOKENS, TOKENS) },
+      { messages, ...(tools?.length && { tools }), stream: true, stream_options: { include_usage: true }, reasoning_effort: "none", max_tokens: Math.min(Number(body.max_completion_tokens) || TOKENS, TOKENS) },
       { gateway: { id: env.SITE_GATEWAY, collectLog: false } },
     );
     return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
