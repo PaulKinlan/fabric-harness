@@ -16,10 +16,16 @@ async function page(visit) {
 // What the homepage has of an app's own addresses. People sign in here in another way, and its repository can't be pushed to.
 const AGENT = /^\/_fabric\/(edit|files\/.+|api\/(state|history|files|model|begin|edit|try|finish|undo|undo-last|data))$/;
 
-/** The files of our own pages, for everyone, and the agent, for admins. */
+const HISTORY = /^\/_fabric\/history(\/|$)/;
+
+/** The files of our own pages and the versions, for everyone, and the agent, for admins. */
 async function agent(visit) {
   const file = await visit.file();
   if (file) return file;
+  if (HISTORY.test(visit.path)) {
+    const user = await visit.account();
+    return visit.site.answer(visit.to({ id: "home", app: visit.homepage, who: user?.admin ? { id: Homepage.owner, name: user.name } : null }));
+  }
   unwrap(await visit.accounts.mustBeAdmin(visit.secret));
   if (!AGENT.test(visit.path)) throw new Refused(404, "Not found");
   const { id, name } = await visit.account();
