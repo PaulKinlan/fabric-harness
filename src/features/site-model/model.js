@@ -25,7 +25,7 @@ export async function askSiteModel(env, body, { visitor, person, app }) {
   const meter = meterOf(env),
     { off, full, settings } = await meter.ask(visitor, person, app);
   if (off) throw none();
-  if (full) throw new Refused(429, full !== visitor ? "This site's model is used up for today. Connect an account of your own to go on" : "You have used today's free questions. Connect an account of your own to go on");
+  if (full) throw new Refused(429, full !== visitor ? "This site's model is used up for today. Pair your own agent or connect a model account to go on" : "You have used today's free questions. Pair your own agent or connect a model account to go on");
   try {
     const stream = await run(env, settings.model, { messages, tools, most: Number(body.max_completion_tokens) || TOKENS });
     const [answer, counted] = stream.tee(); // Counted to the end, also when the visitor leaves.
