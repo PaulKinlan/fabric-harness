@@ -110,9 +110,9 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   await refused("", { title: "x", base: change.commit, files: { "a.txt": "x" } }, 400, /isn't a version/);
   // Nor anything while a branch would be built with the token that deploys.
   cloudflare.settings.previews_base_config.build_token_uuid = "deploys";
-  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /can deploy/);
+  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /deploys this site/);
   await page.goto(`${at.site}/admin/changes`);
-  await page.getByText(/^Still missing: .*can deploy/).waitFor();
+  await page.getByText(/^Still missing: .*deploys this site/).waitFor();
   await page.getByRole("heading", { name: "This isn't switched on yet" }).waitFor();
   await shot("changes-setup");
   cloudflare.settings.previews_base_config.build_token_uuid = "reads";

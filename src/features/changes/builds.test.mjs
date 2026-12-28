@@ -18,12 +18,16 @@ test("a branch is only built with a token of its own, and by the tests", async (
     assert.match(await whyNoTests(env), why);
   };
   await refuses((now) => (now.previews_enabled = false), /is off/);
-  await refuses((now) => (now.previews_base_config = null), /is off/);
-  await refuses((now) => (now.previews_base_config.build_token_uuid = "deploys"), /can deploy/);
-  await refuses((now) => delete now.previews_base_config.build_token_uuid, /can deploy/);
-  await refuses((now) => delete now.production_settings.build_token_uuid, /can deploy/);
+  await refuses((now) => (now.previews_base_config = null), /no settings/);
+  await refuses((now) => (now.previews_base_config.build_token_uuid = "deploys"), /deploys this site/);
+  await refuses((now) => (now.previews_base_config.build_token_uuid = "another"), /nobody has confirmed.*another$/);
+  // The token comes first, so that nobody is told to turn the builds on while it is wrong.
+  await refuses((now) => ((now.previews_enabled = false), (now.previews_base_config.build_token_uuid = "deploys")), /deploys this site/);
+  await refuses((now) => delete now.previews_base_config.build_token_uuid, /deploys this site/);
+  await refuses((now) => delete now.production_settings.build_token_uuid, /deploys this site/);
   await refuses((now) => (now.previews_base_config.build_command = "npm run build"), /doesn't run the tests/);
   cloudflare.settings = good;
+  assert.match(await whyNoTests({ ...env, BUILDS_TEST_TOKEN: undefined }), /nobody has confirmed/);
   assert.match(await whyNoTests({ ...env, BUILDS_TOKEN: "" }), /setup isn't finished/);
   await assert.rejects(whyNoTests({ ...env, BUILDS_TOKEN: "wrong" }), /Not allowed/);
 });

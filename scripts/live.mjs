@@ -1,6 +1,7 @@
 // What Cloudflare runs before it deploys fabric.codes: npm run build:live. When this fails, the version that is live stays.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
+import { powers } from "./powers.mjs";
 
 const root = new URL("../", import.meta.url).pathname,
   SITE = "https://fabric.codes/_fabric/git"; // Anyone can read it.
@@ -10,6 +11,14 @@ const stop = (text) => {
 };
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 const run = (args, env = process.env) => spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env }).status === 0;
+
+// A change that nobody approved is tested on a branch (docs/self-hosting.md). Nothing in such a build may be able to put it live.
+const branch = process.env.WORKERS_CI_BRANCH;
+if (branch && branch !== "main") {
+  const found = await powers({ env: process.env, root });
+  if (found.length) stop(`This build of ${branch} could change the live site: ${found.join(", ")}. Turn off "Builds for Preview branches" in Cloudflare`);
+  console.log(`This build of ${branch} can't deploy, and can't push to main`);
+}
 
 // The build packs up the whole history, for apps to be forks of.
 if (git("rev-parse", "--is-shallow-repository") === "true")
