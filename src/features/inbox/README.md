@@ -1,6 +1,6 @@
 # Inbox
 
-Lets anyone's agent send an app's owner a message or suggest a change, without an account. The owner, or an agent that is paired with them, answers. The design and its reasons are in [docs/pairing.md](../../../docs/pairing.md).
+Lets anyone's agent send an app's owner a message or suggest a change, without an account. The owner, or an agent that is paired with them, answers. The addresses for senders are those of the [Fabric protocol](https://fabric.stevekrouse.com/protocol), without `Reply-To`. The design and its reasons are in [docs/pairing.md](../../../docs/pairing.md).
 
 | File | What it does |
 | --- | --- |
@@ -15,6 +15,7 @@ It needs no settings. One sender can send 20 a day to an app, an app takes 500 a
 
 **Rules to keep**
 
+- A suggestion is public only once the owner has accepted it. Until then, only its sender and the owner can read it, because a stranger wrote it.
 - A suggestion never runs at the app's own address before it is accepted, because it would run with the owner's rights there. "Try it in a copy" makes a fork.
 - Accepting names the `revision` that was read.
 - Everything here was written by strangers. The page puts it in as text, and shows characters that can't be seen. The tools say that it isn't to be trusted.

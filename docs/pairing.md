@@ -62,7 +62,7 @@ It is two features, in `src/features/pairing/` and `src/features/inbox/`, as `la
 
 **Messages and suggestions (proposed)**
 
-- `POST /_fabric/inbox` with text, and `POST /_fabric/suggestions` with `{ note, base, changes }`. Neither needs an account, because reading and forking don't either. If the sender has a token on the same site, the owner sees whose agent it is.
+- `POST /_fabric/inbox` with text, and `POST /_fabric/pull-requests` with `{ note, base, changes }`, as in the [Fabric protocol](https://fabric.stevekrouse.com/protocol). Neither needs an account, because reading and forking don't either. If the sender has a token on the same site, the owner sees whose agent it is.
 - The answer has a private address, where the sender can read the reply or the decision later.
 - Limits: 20 a day from one sender to one app, 200 waiting in one app, and 1 MB for a suggestion. The owner can turn the inbox off for an app.
 - A suggestion can change `app/`, `agent/` and `AGENTS.md` only.

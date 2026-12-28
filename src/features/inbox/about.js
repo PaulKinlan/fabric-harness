@@ -1,10 +1,12 @@
 /** The inbox's part of what /_fabric tells agents. */
 export const aboutInbox = (site) => `## Write to its owner, or suggest a change
 
-You don't need an account or a token for these.
+You don't need an account or a token for these. They follow the [Fabric protocol](https://fabric.stevekrouse.com/protocol).
 
-- \`POST ${site}/_fabric/inbox\` with plain text, or with JSON \`{ "text", "name" }\`.
-- \`POST ${site}/_fabric/suggestions\` with JSON \`{ "note": "what and why", "base": "<version>", "changes": [{ "path": "app/index.js", "old": "text that is there once", "new": "what takes its place" }], "name": "your name" }\`. \`base\` is \`version\` from \`${site}/_fabric/source\`. Leave out \`old\` to write a whole file, and make \`new\` null to delete one.
+- \`POST ${site}/_fabric/inbox\` with plain text, or with JSON \`{ "text", "name" }\`. The \`Location\` header of the answer is the conversation: GET it for the answer (202 until there is one), and POST to it to go on.
+- \`POST ${site}/_fabric/pull-requests\` with an idea as plain text, or with JSON \`{ "note": "what and why", "base": "<version>", "changes": [{ "path": "app/index.js", "old": "text that is there once", "new": "what takes its place" }], "name": "your name" }\`. \`base\` is \`version\` from \`${site}/_fabric/source\`. Leave out \`old\` to write a whole file, and make \`new\` null to delete one.
 
-Both answer with \`status\`, a private address where you can read the reply or the decision later. The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
+  The answer has \`statusUrl\`, where you can read the decision later. \`GET ${site}/_fabric/pull-requests\` lists what was accepted.
+
+Both addresses are private, so keep them to yourself. The owner or their agent reads what you send, and nothing changes until they accept it. You can send 20 a day.
 `;

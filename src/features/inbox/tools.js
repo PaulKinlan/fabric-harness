@@ -9,7 +9,7 @@ const answer = { type: "string", description: "What the sender reads" };
 export const tools = [
   {
     name: "read_inbox",
-    description: `Messages and suggested changes, those that wait first. \`known\` is the account a sender is paired with. Without it, \`sender\` is only what they say. ${stranger}`,
+    description: `Conversations and suggested changes, those that wait first. \`said\` has the messages, and \`own\` marks the owner's. \`known\` is the account a sender is paired with. Without it, \`sender\` is only what they say. ${stranger}`,
     inputSchema: object(),
     annotations: { readOnlyHint: true },
     run: async ({ app, me }) => ({ note: stranger, ...unwrap(await app.inbox(me.id)) }),
@@ -26,13 +26,13 @@ export const tools = [
   },
   {
     name: "reply",
-    description: "Answer a message. It can be answered once.",
+    description: "Answer a conversation that waits. When the sender writes again, it waits again.",
     inputSchema: object({ id: text, answer }, ["id", "answer"]),
     run: async ({ app, me, agent }, { id, answer }) => unwrap(await app.answerMessage(me.id, agent, { id, answer })),
   },
   {
     name: "accept_suggestion",
-    description: "Put a suggested change into the app for everyone, as one step. Its code then runs with the owner's rights in the app, so read all of it first. `revision` is from read_suggestion.",
+    description: "Put a suggested change into the app for everyone, as one step. One without changes is an idea, and is only marked as accepted. Its code then runs with the owner's rights in the app, so read all of it first. `revision` is from read_suggestion.",
     inputSchema: object({ id: text, revision: text, answer }, ["id", "revision"]),
     run: async ({ app, me, agent }, { id, revision, answer }) => unwrap(await app.accept(me.id, agent, { id, revision, answer })),
   },

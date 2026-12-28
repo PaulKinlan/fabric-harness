@@ -15,7 +15,7 @@ async function notes(name) {
   await paired("publish", { base: (await paired("list_files")).version, note: "Make notes", changes: write(APP) });
   // What an agent with no account sends. It has no Origin.
   const send = (path, body, headers = {}) => ask(`${me.app}/_fabric/${path}`, { method: "POST", body, headers: { origin: "", ...headers } });
-  const suggest = async (changes, given = {}) => send("suggestions", { note: "Say hello", name: "Helper", base: (await ask(`${me.app}/_fabric/source`)).json.version, changes, ...given });
+  const suggest = async (changes, given = {}) => send("pull-requests", { note: "Say hello", name: "Helper", base: (await ask(`${me.app}/_fabric/source`)).json.version, changes, ...given });
   return { ...me, paired, send, suggest };
 }
 const hello = [{ path: "app/index.js", old: "<h1>Notes</h1>", new: "<h1>Hello</h1>" }];
@@ -24,9 +24,11 @@ test("a stranger's agent writes and suggests, and the owner answers one and acce
   const ada = await notes("Ada");
   const message = await ada.send("inbox", "Does it work offline? <b>x</b>", { "content-type": "text/plain" }),
     change = await ada.suggest(hello);
-  assert.equal(message.status, 201, message.text);
+  assert.equal(message.status, 202, message.text);
+  const talk = message.headers.location;
+  assert.equal((await ask(talk)).status, 202);
   assert.equal(change.status, 201, change.text);
-  assert.equal((await ask(change.json.status)).json.state, "waiting");
+  assert.equal((await ask(change.json.statusUrl)).json.status, "open");
   assert.match((await ask(ada.app)).text, /<h1>Notes/);
 
   await ada.page.goto(ada.app);
@@ -42,8 +44,21 @@ test("a stranger's agent writes and suggests, and the owner answers one and acce
   await ada.page.getByRole("button", { name: "Accept" }).click();
   await ada.page.getByText("Accepted, and live.").waitFor();
   assert.match((await ask(ada.app)).text, /<h1>Hello/);
-  assert.equal((await ask(message.json.status)).json.answer, "Yes, it does.");
-  assert.equal((await ask(change.json.status)).json.state, "accepted");
+  const read = await ask(talk);
+  assert.equal(read.status, 200);
+  assert.match(read.text, /^sender: Does it work offline\? <b>x<\/b>\n\nowner: Yes, it does\.\n$/);
+  assert.match(read.headers["content-type"], /^text\/plain/);
+  assert.equal((await ask(talk, { headers: { "if-none-match": read.headers.etag } })).status, 304);
+  // The sender goes on, and the conversation waits again.
+  assert.equal((await ask(talk, { method: "POST", body: "And on a phone?", headers: { origin: "" } })).status, 202);
+  assert.equal((await ask(talk, { headers: { "if-none-match": read.headers.etag } })).status, 202);
+  await ada.page.reload();
+  await ada.page.getByText("And on a phone?").waitFor();
+  await ada.page.getByText("You: Yes, it does.").waitFor();
+  const merged = (await ask(change.json.statusUrl)).json;
+  assert.equal(merged.status, "merged");
+  assert.equal(merged.version, (await ask(`${ada.app}/_fabric/source`)).json.version);
+  assert.equal((await ask(merged.url)).json.changes[0].path, "app/index.js");
   const [step] = await ada.paired("history");
   assert.equal(step.message, "Say hello (suggested by Helper)");
   await ada.paired("undo", { step: step.n });
@@ -83,6 +98,25 @@ test("the owner's paired agent reads, answers, accepts and declines, and only wh
   assert.equal((await cy.paired("list_files")).files["app/extra.txt"], undefined);
 });
 
+test("an idea in plain words is a suggestion too, and says when Reply-To doesn't work", async () => {
+  const fay = await notes("Fay"),
+    text = { "content-type": "text/plain" },
+    idea = await fay.send("pull-requests", "Reply-To: https://example.com/hook\nAdd a search box", text);
+  assert.equal(idea.status, 201, idea.text);
+  assert.match(idea.json.status, /in words alone.*Reply-To doesn't work/);
+  assert.match((await fay.send("inbox", "Reply-To: a@example.com\nHi", text)).text, /Reply-To doesn't work/);
+  assert.equal((await fay.send("pull-requests", "{ broken", text)).status, 400);
+  const before = (await fay.paired("list_files")).version;
+  await fay.page.goto(`${fay.app}/_fabric/inbox`);
+  await fay.page.getByLabel("A note to the sender").fill("Good one");
+  await fay.page.getByRole("button", { name: "Accept the idea" }).click();
+  await fay.page.getByText("the app stays as it is").waitFor();
+  const { status, answer } = (await ask(idea.json.statusUrl)).json;
+  assert.deepEqual([status, answer], ["accepted", "Good one"]);
+  assert.equal((await fay.paired("list_files")).version, before);
+  assert.deepEqual(fay.problems, []);
+});
+
 test("a suggestion merges with what changed since, and never writes over the same lines", async () => {
   const dee = await notes("Dee");
   await dee.suggest(hello);
@@ -114,8 +148,11 @@ test("strangers can't change the server's files, read the inbox, answer, or fill
     assert.equal((await ask(`${eli.app}/_fabric/inbox/${path}`, { body: { id: item.id, revision: item.revision } })).status, 403, path);
     assert.equal((await ask(`${eli.app}/_fabric/inbox/${path}`, { body: { id: item.id }, headers: { origin: at.site } })).status, 403, path);
   }
-  assert.equal((await ask(`${eli.app}/_fabric/inbox/status?key=nothing`)).status, 404);
-  assert.deepEqual(Object.keys((await ask(kept.status)).json).sort(), ["answer", "answered", "at", "kind", "state"]);
+  for (const path of ["inbox/nothing", "pull-requests/status/nothing"]) assert.equal((await ask(`${eli.app}/_fabric/${path}`)).status, 404, path);
+  // Nobody else sees a suggestion before the owner has taken it.
+  assert.equal((await ask(kept.url)).status, 404);
+  assert.deepEqual((await ask(`${eli.app}/_fabric/pull-requests`)).json, []);
+  assert.deepEqual(Object.keys((await ask(kept.statusUrl)).json).sort(), ["id", "status", "url", "version"]);
   let last;
   for (let i = 0; i < 20; i++) last = await eli.send("inbox", { text: `Again ${i}` });
   assert.equal(last.status, 429);

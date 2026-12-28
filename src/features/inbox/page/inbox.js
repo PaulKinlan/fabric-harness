@@ -59,7 +59,8 @@ let canTry;
 function itemOf(item) {
   const place = make("div"),
     about = make("p", { className: "faint" }, `${from(item)}, ${when(item.at)}`),
-    text = make("p", { className: "text" }, ...item.text.split("\n").flatMap((line, i) => [i ? "\n" : "", ...shown(line)]));
+    textOf = (text) => make("p", { className: "text" }, ...text.split("\n").flatMap((line, i) => [i ? "\n" : "", ...shown(line)])),
+    text = make("div", {}, ...(item.said ?? [item]).map((one) => textOf(one.own ? `You${one.by ? ` (${one.by})` : ""}: ${one.text}` : one.text)));
   if (item.state !== "waiting")
     return make(
       "li",
@@ -78,6 +79,11 @@ function itemOf(item) {
   };
   if (item.kind === "message") {
     place.append(...asks("Your answer"), make("div", { className: "row" }, button("Send", () => done("answer", {}, "Sent. The sender sees it when they look."), true), button("Close without an answer", () => done("decline", {}, "Closed."))));
+    return make("li", {}, about, text, place);
+  }
+  if (!item.paths) {
+    const accept = button("Accept the idea", () => done("accept", { revision: item.revision }, "Accepted. This only tells the sender, and the app stays as it is."), true);
+    place.append(make("p", { className: "faint" }, "An idea, without code"), ...asks("A note to the sender, if you like"), make("div", { className: "row" }, accept, button("Decline", () => done("decline", {}, "Declined."))));
     return make("li", {}, about, text, place);
   }
   place.append(

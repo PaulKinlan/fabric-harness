@@ -4,13 +4,17 @@ import { outcome, random, Refused, sha256 } from "../../core/core.js";
 import { mergeFiles } from "../../core/shared/merge.js";
 
 const WAITING = 200,
+  LONGEST = 50, // Messages in one conversation.
   KEEP = 90 * 86_400_000,
   MOST = 1_000_000;
 
+// `said` has the messages of a conversation. A suggestion has its one answer in `inbox`.
 const tables = `
-  CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, kind TEXT, hash TEXT, sender TEXT, known TEXT, text TEXT, files TEXT, revision TEXT, at INTEGER,
-    state TEXT, answer TEXT, by TEXT, answered INTEGER);
-  CREATE INDEX IF NOT EXISTS inbox_state ON inbox (state, at);`;
+  CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, kind TEXT, hash TEXT UNIQUE, sender TEXT, known TEXT, text TEXT, files TEXT, revision TEXT, at INTEGER,
+    state TEXT, answer TEXT, by TEXT, answered INTEGER, version TEXT);
+  CREATE INDEX IF NOT EXISTS inbox_state ON inbox (state, at);
+  CREATE TABLE IF NOT EXISTS said (n INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT, own INTEGER, by TEXT, text TEXT, at INTEGER);
+  CREATE INDEX IF NOT EXISTS said_item ON said (item);`;
 
 const words = (text, most) => {
   const kept = String(text ?? "").trim();
@@ -45,22 +49,33 @@ function diff([before, after]) {
   return shown;
 }
 
+// What the Fabric protocol calls the state of a suggestion. "Accepted" is an idea that was taken up without the sender's own code.
+const statusOf = ({ state, files }) => (state === "accepted" ? (files ? "merged" : "accepted") : state === "declined" ? "closed" : "open");
+
 const methods = {
   // `known` is the person and agent that a token stands for, or null. A name without one is only what the sender says.
   async receive(kind, { name, known, text, files = null }) {
-    if (this.read("inbox-off")) throw new Refused(403, "This app's owner doesn't take messages");
-    this.sql.exec("DELETE FROM inbox WHERE at < ? AND state <> 'waiting'", Date.now() - KEEP);
     const key = random(),
       id = random(9),
       hash = await sha256(key),
       kept = files && JSON.stringify(files),
       revision = await sha256(JSON.stringify([text, kept]));
-    if (this.sql.exec("SELECT count(*) AS n FROM inbox WHERE state = 'waiting'").one().n >= WAITING) throw new Refused(429, "This app's inbox is full. Try again later");
+    this.takes();
+    this.sql.exec("DELETE FROM inbox WHERE at < ? AND state <> 'waiting'", Date.now() - KEEP);
+    this.sql.exec("DELETE FROM said WHERE item NOT IN (SELECT id FROM inbox)");
     this.sql.exec(
       "INSERT INTO inbox (id, kind, hash, sender, known, text, files, revision, at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')",
       ...[id, kind, hash, known?.agent ?? nameOf(name), known?.person.name ?? null, text, kept, revision, Date.now()],
     );
-    return key;
+    if (kind === "message") this.say(id, text);
+    return { id, key };
+  },
+  takes() {
+    if (this.read("inbox-off")) throw new Refused(403, "This app's owner doesn't take messages");
+    if (this.sql.exec("SELECT count(*) AS n FROM inbox WHERE state = 'waiting'").one().n >= WAITING) throw new Refused(429, "This app's inbox is full. Try again later");
+  },
+  say(item, text, own = false, by = null) {
+    this.sql.exec("INSERT INTO said (item, own, by, text, at) VALUES (?, ?, ?, ?, ?)", item, own ? 1 : 0, by, text, Date.now());
   },
   sendMessage({ text, name, known }) {
     return outcome(async () => {
@@ -68,11 +83,25 @@ const methods = {
       return this.receive("message", { name, known, text: words(text, 10_000) });
     });
   },
+  /** The sender goes on with a conversation. */
+  sendMore(key, text) {
+    return outcome(async () => {
+      const { id } = await this.byKey(key, "message"),
+        more = words(text, 10_000);
+      this.takes();
+      if (this.sql.exec("SELECT count(*) AS n FROM said WHERE item = ?", id).one().n >= LONGEST) throw new Refused(409, "This conversation is too long. Start another one");
+      this.say(id, more);
+      this.sql.exec("UPDATE inbox SET state = 'waiting', at = ? WHERE id = ?", Date.now(), id);
+      return {};
+    });
+  },
+  /** A change, or an idea in words alone when there are no `changes`. */
   suggest({ note, base, changes, name, known }) {
     return outcome(async () => {
       this.need();
-      const text = words(note, 2000),
-        which = base && ["live", "head"].find((one) => this.read(one) === base);
+      const text = words(note, 2000);
+      if (changes === undefined || changes === null) return this.receive("suggestion", { name, known, text });
+      const which = base && ["live", "head"].find((one) => this.read(one) === base);
       if (!which) throw new Refused(409, "`base` isn't the app's version now. Read /_fabric/source again, and send its `version`");
       const was = this.files(which),
         now = this.fitChanges(was, changes); // From pairing, so that both take changes in the same shape.
@@ -85,12 +114,37 @@ const methods = {
       return this.receive("suggestion", { name, known, text, files });
     });
   },
-  /** What the sender sees at the private address. */
-  sent(key) {
+  async byKey(key, kind) {
+    const row = this.sql.exec("SELECT * FROM inbox WHERE hash = ? AND kind = ?", await sha256(String(key)), kind).toArray()[0];
+    if (!row) throw new Refused(404, "There is nothing here, or it was too long ago");
+    return row;
+  },
+  /** What the sender of a message sees at its private address. */
+  conversation(key) {
     return outcome(async () => {
-      const row = this.sql.exec("SELECT kind, state, answer, at, answered FROM inbox WHERE hash = ?", await sha256(String(key))).toArray()[0];
-      if (!row) throw new Refused(404, "There is nothing here, or it was too long ago");
-      return row;
+      const { id, state } = await this.byKey(key, "message");
+      return { state, said: this.saidIn(id) };
+    });
+  },
+  saidIn(id) {
+    return this.sql.exec("SELECT own, by, text, at FROM said WHERE item = ? ORDER BY n", id).toArray().map((one) => ({ ...one, own: Boolean(one.own) }));
+  },
+  /** What became of a suggestion, for its sender. */
+  suggested(key) {
+    return outcome(async () => {
+      const row = await this.byKey(key, "suggestion");
+      return { id: row.id, status: statusOf(row), version: row.version, ...(row.answer && { answer: row.answer }) };
+    });
+  },
+  /** The suggestions that the owner took, for everyone. The others stay between the sender and the owner, and so does what the owner wrote. */
+  taken(id) {
+    return outcome(async () => {
+      this.need();
+      const rows = this.sql.exec(`SELECT id, text, files, state, version, at FROM inbox WHERE kind = 'suggestion' AND state = 'accepted' ${id ? "AND id = ?" : ""} ORDER BY at DESC LIMIT 100`, ...(id ? [id] : [])).toArray(),
+        shown = rows.map((row) => ({ id: row.id, note: row.text, status: statusOf(row), version: row.version, at: row.at }));
+      if (!id) return shown;
+      if (!rows.length) throw new Refused(404, "There is no such suggestion, or the owner hasn't accepted it");
+      return { ...shown[0], changes: Object.entries(JSON.parse(rows[0].files ?? "{}")).map(([path, [, after]]) => ({ path, new: after })) };
     });
   },
 
@@ -107,7 +161,11 @@ const methods = {
       const rows = this.sql.exec("SELECT id, kind, sender, known, text, files, revision, at, state, answer, by, answered FROM inbox ORDER BY state = 'waiting' DESC, at DESC LIMIT 250").toArray();
       return {
         on: !this.read("inbox-off"),
-        items: rows.map(({ files, ...row }) => ({ ...row, ...(files && { paths: Object.keys(JSON.parse(files)) }) })),
+        items: rows.map(({ files, ...row }) => ({
+          ...row,
+          ...(files && { paths: Object.keys(JSON.parse(files)) }),
+          ...(row.kind === "message" && { said: this.saidIn(row.id) }),
+        })),
       };
     });
   },
@@ -116,7 +174,7 @@ const methods = {
     return outcome(async () => {
       this.need(who);
       const { files, ...row } = this.item(id, "suggestion");
-      return { ...row, changes: Object.entries(files).map(([path, both]) => ({ path, before: both[0], after: both[1], lines: diff(both) })) };
+      return { ...row, changes: Object.entries(files ?? {}).map(([path, both]) => ({ path, before: both[0], after: both[1], lines: diff(both) })) };
     });
   },
   item(id, kind) {
@@ -132,19 +190,23 @@ const methods = {
     return outcome(async () => {
       this.need(who);
       this.item(id, "message");
-      this.decide(id, "answered", words(answer, 10_000), agent);
+      const text = words(answer, 10_000);
+      this.decide(id, "answered", null, agent);
+      this.say(id, text, true, agent);
       return {};
     });
   },
   decline(who, agent, { id, answer }) {
     return outcome(async () => {
       this.need(who);
-      this.item(id);
-      this.decide(id, "declined", answer ? words(answer, 10_000) : null, agent);
+      const { kind } = this.item(id),
+        text = answer ? words(answer, 10_000) : null;
+      this.decide(id, "declined", kind === "suggestion" ? text : null, agent);
+      if (text && kind === "message") this.say(id, text, true, agent);
       return {};
     });
   },
-  /** Makes a suggestion the app's newest version. `revision` says which text the owner read. */
+  /** Makes a suggestion the app's newest version. An idea without code is only marked. `revision` says which text the owner read. */
   accept(who, agent, { id, revision, answer }) {
     return outcome(async () => {
       this.need(who);
@@ -153,6 +215,7 @@ const methods = {
         const one = this.item(id, "suggestion");
         if (one.state !== "waiting") throw new Refused(409, "Someone has answered this already");
         if (one.revision !== revision) throw new Refused(409, "This isn't the suggestion that you read. Read it again");
+        if (!one.files) return void this.decide(id, "accepted", said, agent);
         const [before, after] = sides(one.files),
           from = `suggested by ${one.sender ?? "someone"}${agent ? `, accepted by ${agent}` : ""}`;
         const made = await this.change(async (repo, head) => {
@@ -162,16 +225,19 @@ const methods = {
           return { was: now, ...merged, step: { message: `${short(one.text)} (${from})`, by: who } };
         });
         this.decide(id, "accepted", said, agent);
+        this.sql.exec("UPDATE inbox SET version = ? WHERE id = ?", made.head, String(id));
         return made;
       });
-      return { version: done.head, live: done.live, problem: done.problem };
+      return done ? { version: done.head, live: done.live, problem: done.problem } : { problem: null };
     });
   },
   /** A fork's files with the suggestion in them, to try it away from this app. */
   tryFiles(who, id) {
     return outcome(async () => {
       this.need(who);
-      const [before, after] = sides(this.item(id, "suggestion").files),
+      const { files: kept } = this.item(id, "suggestion");
+      if (!kept) throw new Refused(400, "This suggestion has no code to try");
+      const [before, after] = sides(kept),
         { files, conflicts } = mergeFiles(before, this.files("live"), after);
       if (conflicts.length) throw new Refused(409, `The app has changed the same lines in ${conflicts.join(", ")} since`);
       return files;
