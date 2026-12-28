@@ -1,8 +1,9 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
-//   { for: "owner", "visitor" or "both", in: "top", "buttons", "steps" or "links", place, show: (tools) => element or nothing }
+//   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
+// The latest changes to the app come from the history feature, with `in: "steps"`.
 // which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them. And one feature can have
 //   { for: "owner", instead: (tools) => ({ label, text, address: async (wish) => "https://...", open: async () => {} }) }
 // which is offered first when the agent needs a model: another way to get the work done, at that address. open() starts it beside this page.
