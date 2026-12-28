@@ -39,25 +39,27 @@ const methods = {
       return key;
     });
   },
-  // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push.
+  // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push. Another feature can take other
+  // passwords with on.gitKey({ key }), and says there who has it, which the step then names.
   async git(key, writes, path, request) {
     if (!this.read("about")) return new Response("There is no app here", { status: 404 });
     const { id, draft } = this.need();
     if (draft) return new Response("This app is a draft, and has no repository yet", { status: 404 });
+    let from;
     if (writes) {
-      const kept = this.read("key");
-      const right = key && ((await sha256(key)) === kept || (await Promise.all(this.tell("gitKey", { key }))).some(Boolean));
-      if (!right)
+      const own = key && (await sha256(key)) === this.read("key");
+      if (key && !own) from = (await Promise.all(this.tell("gitKey", { key }))).find(Boolean);
+      if (!own && !from)
         return new Response("This needs the app's git password", { status: 401, headers: { "www-authenticate": 'Basic realm="Selvedge"' } });
     }
     if (path !== "git-receive-pack") return (await passGit(this.env, id, path, request)).response;
     return this.inTurn(async () => {
       const { pushed, response } = await passGit(this.env, id, path, request);
-      if (pushed) await this.afterPush();
+      if (pushed) await this.afterPush(from);
       return response;
     });
   },
-  async afterPush() {
+  async afterPush(from) {
     const { owner } = this.need();
     await this.repo(async (repo) => {
       const head = await repo.head();
@@ -69,7 +71,7 @@ const methods = {
       } catch (error) {
         problem = error.message;
       }
-      this.step({ oid: head, message: "Pushed with git", by: owner });
+      this.step({ oid: head, message: `Pushed with git${from ? ` (${from})` : ""}`, by: owner });
       if (!problem) return void (await this.settle(head, files));
       this.write("head", head);
       this.write("problem", problem);

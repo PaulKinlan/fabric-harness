@@ -1,0 +1,23 @@
+# Pairing
+
+Lets an outside agent, such as Claude Code or Codex, act as the owner of one app or of all of someone's apps. The design and its reasons are in [docs/pairing.md](../../../docs/pairing.md).
+
+| File | What it does |
+| --- | --- |
+| `server.js` | The addresses, for agents and for signed-in people |
+| `accounts.js` | The pairings, kept in the `Accounts` object. Only hashes of tokens and codes are stored |
+| `app.js` | What a paired agent does in the `App` object |
+| `tools.js` | The tools, as MCP over HTTP |
+| `where.js` | The addresses of the main site and of an app |
+| `changes.js` | Puts an agent's changes into an app's files |
+| `edge.js` | The line in the owner's menu |
+| `page/` | `/_fabric/pair`, where a person approves an agent or makes a code for one |
+| `about.js` | What `/_fabric` tells agents |
+
+It needs no settings.
+
+**Rules to keep**
+
+- A token never works for an address that a signed-in person uses, so an agent can't pair another one or stay after Disconnect.
+- Pairing starts on the main site and not in an app, because an app's own code could otherwise pair an agent in its owner's name. On a site with one app, both share an address, so there the app's code can do that. The owner sees every pairing in `GET /_fabric/agents`.
+- A paired agent doesn't use the working copy. There is one, and the built-in agent has it.

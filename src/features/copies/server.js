@@ -23,9 +23,9 @@ async function makeApp(visit, given) {
 /** A new blank app, asked for from the first page or a copy of it. */
 async function start(visit) {
   oneOnly(visit);
-  const { harness } = await visit.body(1000);
+  const { harness, title = UNNAMED } = await visit.body(1000);
   if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
-  return makeApp(visit, { harness, title: UNNAMED, files: templates[harness] });
+  return makeApp(visit, { harness, title: String(title), files: templates[harness] });
 }
 /** A copy of an app, with the files that the asker sent in place of its own. */
 const fork = (from, copy) => ({
