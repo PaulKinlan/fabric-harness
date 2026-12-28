@@ -118,7 +118,7 @@ export default {
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
       if (copy) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
       // The limit is for the account, and for the IP address only when nobody is signed in.
-      return askSiteModel(visit.env, await visit.body(), { visitor: person || (await visit.visitor()), person, app: visit.id });
+      return askSiteModel(visit.env, await visit.body(12_000_000), { visitor: person || (await visit.visitor()), person, app: visit.id });
     },
   },
   objects: {

@@ -64,6 +64,7 @@ await Promise.all([
   build({ ...options, entryPoints: [`${root}src/core/edge/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   build({ ...options, entryPoints: scripts, outdir: `${fabric}/page`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   checkFeatures(),
+  build({ ...options, entryPoints: [`${root}src/core/edge/compose.js`], outfile: `${fabric}/lib/compose.js`, loader: { ".css": "text" } }),
   build({ ...options, stdin: { contents: 'export * from "cordis";', resolveDir: root }, outfile: `${fabric}/lib/cordis.js` }),
 ]);
 

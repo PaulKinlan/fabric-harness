@@ -67,7 +67,9 @@ a {
   display: none !important;
 }
 
-#start button {
+#start .box > button:last-child {
+  padding: 0 22px;
+  font-weight: 600;
   background: var(--indigo);
   border-color: var(--indigo);
   color: var(--on-indigo);
@@ -80,36 +82,35 @@ a {
 #start {
   align-self: center;
   width: 100%;
-  max-width: 660px;
+  max-width: 720px;
   margin: 0 auto;
 }
 #start > label {
   display: block;
-  margin-bottom: 14px;
-  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  margin-bottom: 6px;
+  font-size: clamp(2rem, 7vw, 3rem);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 #start textarea {
-  width: 100%;
-  padding: 14px 16px;
-  border: 1.5px solid var(--faint);
-  border-radius: 8px;
-  background: none;
   resize: none;
   field-sizing: content;
-  min-height: 82px;
-  max-height: 40dvh;
+  min-height: 132px;
+  max-height: 45dvh;
+  font-size: 1.2rem;
 }
 #start textarea::placeholder {
   color: var(--faint);
 }
-.under {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
+#about {
+  margin: 0 0 18px;
+  color: var(--faint);
+}
+#start .box {
+  padding: 12px;
+  border-color: var(--indigo);
 }
 /* The commit this site was built from. Empty until the script fills it, so it takes no room on its own. */
 .version {

@@ -1,0 +1,140 @@
+/* A field for a message, with files and speech in the same box. It goes into the page that has the box, so every name starts with "compose". */
+.compose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1.5px solid var(--faint, light-dark(#56607c, #a3aec8));
+  border-radius: 16px;
+}
+.compose:has(textarea:focus-visible) {
+  outline: 3px solid var(--indigo, light-dark(#2f3f9e, #a9b8ff));
+  outline-offset: 1px;
+}
+.compose.compose-over {
+  border-style: dashed;
+  background: light-dark(#e8ecf6, #27324d);
+}
+.compose textarea {
+  flex: 1 0 100%;
+  order: 1;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.compose-files {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.compose-files:empty {
+  display: none;
+}
+.compose-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 56px;
+  border: 1px solid var(--line, light-dark(#c3cbdc, #3a4766));
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.compose-file img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.compose-file span {
+  min-width: 0;
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}
+.compose-file small {
+  display: block;
+  color: var(--faint, light-dark(#56607c, #a3aec8));
+}
+.compose-status {
+  flex: 1;
+  order: 3;
+  min-width: 0;
+  margin: 0;
+  color: var(--faint, light-dark(#56607c, #a3aec8));
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.compose .compose-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  min-width: 0;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line, light-dark(#c3cbdc, #3a4766));
+  border-radius: 50%;
+  background: none;
+  color: var(--ink, light-dark(#1a2340, #e6eaf4));
+  cursor: pointer;
+}
+.compose .compose-add {
+  order: 2;
+}
+.compose .compose-speak {
+  order: 4;
+  border-color: transparent;
+  background: light-dark(#e8ecf6, #27324d);
+  color: var(--indigo, light-dark(#2f3f9e, #a9b8ff));
+}
+.compose .compose-speak[aria-pressed="true"] {
+  background: light-dark(#a8263a, #ff9da8);
+  color: light-dark(#fff, #131a2b);
+  animation: compose-heard 1.4s ease-in-out infinite;
+}
+.compose .compose-remove {
+  width: 40px;
+  height: 44px;
+  border: 0;
+}
+.compose > button:not(.compose-button) {
+  order: 5;
+  border-radius: 22px;
+}
+.compose-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes compose-heard {
+  50% {
+    box-shadow: 0 0 0 7px light-dark(#a8263a2e, #ff9da82e);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compose .compose-speak[aria-pressed="true"] {
+    animation: none;
+  }
+}
+/* In the chat, where the box is the form. */
+form.compose {
+  margin: 8px 12px max(12px, env(safe-area-inset-bottom));
+}
+.compose-sent {
+  margin-bottom: 6px;
+}
+.compose-sent:last-child {
+  margin-bottom: 0;
+}

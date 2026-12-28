@@ -10,6 +10,8 @@
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
 import features from "../../../dist/edge.js";
+import { splitAttached } from "../shared/attached.js";
+import { haveFiles, useAttached, withFiles } from "./attached.js";
 import { inEditor } from "./framed.js";
 import { makeModel } from "./model.js";
 import { fromPi } from "./pi-talk.js";
@@ -66,6 +68,7 @@ let working = false; // The agent is at a request.
 const here = (all) => all.filter((one) => state.id !== "home" || one.home);
 const model = makeModel({
   router: state.router,
+  files: { has: haveFiles, put: withFiles },
   siteModel: state.siteModel,
   dialog: (given) => ask(root, given),
   changed: () => changed.forEach((one) => one()),
@@ -255,7 +258,7 @@ function apiFor({ builtInFiles, notice }) {
       delete: (path) => api("edit", { path, text: null }),
     },
     /** What this site adds to the agent. */
-    tools: given.flatMap((one) => one.tools),
+    tools: [useAttached((path, text) => api("edit", { path, text })), ...given.flatMap((one) => one.tools)],
     notes: given.map((one) => one.notes),
     /** Asks the working copy for a page, before anyone else sees it: { path, method, body, type }. */
     try: (request) => api("try", request),
@@ -265,7 +268,7 @@ function apiFor({ builtInFiles, notice }) {
       delete: (key) => api("data", { op: "delete", key }),
     },
     /** One request from the person. Everything until finish() is one step, and Undo takes it back whole. On the edit page it waits there until it is published. */
-    begin: (message) => ((working = true), api(safe ? "editor/begin" : "begin", { message })),
+    begin: (message) => ((working = true), api(safe ? "editor/begin" : "begin", { message: splitAttached(message).text })),
     async finish() {
       const done = await api(safe ? "editor/finish" : "finish", {}).finally(() => (working = false));
       leave();
