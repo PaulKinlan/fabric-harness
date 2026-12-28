@@ -48,6 +48,7 @@ function offer(have, app) {
           "Tell it to start, by pasting this into it:",
           `You can also change ${home ? "the homepage of my Selvedge site" : `my Selvedge app “${app.title}”`} now, with the token that you have from me. Its tools are at ${app.url}/_fabric/mcp${home ? ", with \"home\" as the app" : ""}, and you may send the token there. Read ${app.url}/_fabric first. ${start($("form").wish.value.trim())}`,
           "",
+          true,
         );
         $("close").hidden = !beside;
       });
@@ -57,14 +58,14 @@ function offer(have, app) {
   );
   $("have").hidden = false;
 }
-const show = (next, text, note) => {
+const show = (next, text, note, open = Boolean(id)) => {
   $("form").hidden = true;
   $("next").textContent = next;
   $("text").textContent = text;
   $("note").textContent = note;
   $("copy").textContent = id ? "Copy the code" : "Copy the prompt";
   for (const link of document.querySelectorAll("[data-app]")) {
-    link.hidden = Boolean(id); // An agent that asked is open already.
+    link.hidden = open; // An agent that has asked, or has a token, is open already. A new one wouldn't have that.
     link.dataset.app += encodeURIComponent(text);
     link.href += encodeURIComponent(text);
   }
