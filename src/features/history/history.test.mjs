@@ -178,3 +178,76 @@ test("the homepage shows its versions, and only an admin can go back", async () 
   assert.equal((await ask(`${at.site}/_fabric/history/go-back`, { body: { n: all.versions[0].n } })).status, 403);
   assert.equal((await ask(`${at.site}/_fabric/historyx`)).status, 401);
 });
+
+test("each change says whether it is code or data, and Undo says what it will do", { timeout: 60_000 }, async () => {
+  const { page, app, id, ...ann } = await owner("Una"),
+    work = agentAt(at.site, await pair(ann, id)),
+    { version } = (await ask(`${app}/_fabric/source`)).json;
+  await work("publish", { app: id, base: version, note: "Make notes", changes: write(APP) });
+  await work("write_data", { app: id, note: "Add tea and milk", put: [{ key: "note:x", value: "tea" }, { key: "note:y", value: "milk" }] });
+  const menu = async () => {
+      await page.getByRole("button", { name: /^Selvedge/ }).click();
+      await page.locator("#menu").getByRole("heading").first().waitFor();
+    },
+    row = (text) => page.locator("#menu li", { hasText: text }),
+    dialog = page.getByRole("dialog");
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto(`${app}/`);
+  await menu();
+  await row("Add tea and milk").getByText("2 saved records").waitFor();
+  await row("Make notes").getByText(/^Code · [0-9a-f]{7}$/).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Undo what I last saved in the app" }).count(), 0);
+  if (shots) await page.screenshot({ path: `${shots}/steps-menu.png` });
+
+  // Data only: the records go, and there is no commit.
+  await row("Add tea and milk").getByRole("button").click();
+  await dialog.getByText("The code stays as it is, so there is no commit.").waitFor();
+  await dialog.getByRole("button", { name: "Undo it" }).click();
+  await page.getByText("Took back “Add tea and milk (Tester)”.").waitFor();
+  assert.doesNotMatch((await ask(`${app}/`)).text, /tea/);
+  const head = async () => (await page.evaluate(async () => (await (await fetch("/_fabric/history/data")).json()).versions));
+  assert.equal((await head()).length, 3);
+
+  // Code: it names the files, makes a commit, and the menu leads to that.
+  await menu();
+  await row("Make notes").getByRole("button").click();
+  await dialog.getByText("Files: app/index.js").waitFor();
+  await dialog.getByText("Saved data stays as it is.").waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/steps-undo.png` });
+  await dialog.getByRole("button", { name: "Undo it" }).click();
+  await page.getByText("Took back “Make notes (Tester)”.").waitFor();
+  const [undo] = await head();
+  assert.equal(undo.message, "Undo: Make notes (Tester)");
+  await menu();
+  await row("Make notes").getByRole("link", { name: undo.oid.slice(0, 7) }).click();
+  await page.waitForURL(`${app}/_fabric/history#v${undo.n}`);
+  await page.locator(`#v${undo.n} .lines`).first().waitFor();
+
+  // The history page has the same steps, and the same undo.
+  await page.getByRole("button", { name: "Redo: Add tea and milk" }).click();
+  await dialog.getByRole("button", { name: "Redo it" }).click();
+  await page.getByText("Put back “Add tea and milk (Tester)”.").waitFor();
+  const made = page.locator(".version", { has: page.locator(".message", { hasText: /^Make notes/ }) });
+  await made.locator("summary").first().click();
+  await made.getByRole("button", { name: "Redo: Make notes" }).click();
+  await dialog.getByRole("button", { name: "Redo it" }).click();
+  await page.getByText("Put back “Make notes (Tester)”.").waitFor();
+  assert.match((await ask(`${app}/`)).text, /note:x=tea,note:y=milk/);
+  if (shots) await page.screenshot({ path: `${shots}/steps-history.png`, fullPage: true });
+
+  // What the owner saved by using the app is apart from both.
+  await page.goto(`${app}/add?id=z&text=salt`);
+  await page.goto(`${app}/`);
+  await menu();
+  await page.getByRole("button", { name: "Undo what I last saved in the app" }).click();
+  await dialog.getByText("Records: note:z").waitFor();
+  const before = (await head()).length;
+  await dialog.getByRole("button", { name: "Undo it" }).click();
+  await page.getByText("Took back what you last saved. The code is the same.").waitFor();
+  assert.doesNotMatch((await ask(`${app}/`)).text, /salt/);
+  assert.equal((await head()).length, before);
+  // A visitor isn't told about records.
+  assert.equal((await ask(`${app}/_fabric/history/data`)).json.versions[0].records, undefined);
+  assert.equal((await ask(`${app}/_fabric/history/last-save`)).json, null);
+  assert.deepEqual(ann.problems, []);
+});

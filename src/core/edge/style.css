@@ -147,12 +147,22 @@ li {
   padding: 7px 0;
   border-top: 1px solid var(--line);
 }
+li small {
+  color: var(--faint);
+  font-size: 13px;
+}
+.more {
+  margin: 8px 0 0;
+}
 li span {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+li > div {
+  min-width: 0;
 }
 li.undone span {
   text-decoration: line-through;

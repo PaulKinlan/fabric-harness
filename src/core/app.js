@@ -398,8 +398,23 @@ export class App extends WithParts {
   history(who) {
     return outcome(async () => {
       this.need(who);
-      return this.sql.exec("SELECT n, oid, turn, message, at, undoes, undone FROM steps ORDER BY n DESC LIMIT 100").toArray();
+      return this.steps("1 ORDER BY n DESC LIMIT 100");
     });
+  }
+  /** Steps with what each changed. `oid` is its commit, or null when it only changed data. `records` is how many records it wrote, as far
+   * as the log goes back. `undoneIn` is the last step that undid or redid it, when that made a commit. */
+  steps(where, ...values) {
+    const rows = this.sql.exec(
+      `SELECT n, oid, turn, message, at, undoes, undone, (SELECT min(n) FROM steps) AS first,
+        (SELECT count(DISTINCT json_array(scope, key)) FROM log WHERE log.turn = steps.turn AND log.undoes IS NULL) AS records,
+        (SELECT max(later.n) FROM steps AS later WHERE later.undoes = CAST(steps.n AS TEXT)) AS then_n FROM steps WHERE ${where}`,
+      ...values,
+    );
+    return rows.toArray().map(({ first, then_n: n, ...step }) => ({
+      ...step,
+      undoable: step.n !== first && !step.undoes && Boolean(step.oid || step.records),
+      undoneIn: n && { n, oid: this.sql.exec("SELECT oid FROM steps WHERE n = ?", n).one().oid },
+    }));
   }
 
   /** The agent's own reads and writes. */
