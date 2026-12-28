@@ -1,5 +1,6 @@
 // Puts this app on your own Cloudflare: npm run deploy -- [--name my-app] [--bring '<move code>']
 // The first time, it also makes a setup code, and prints a link that makes you the app's owner.
+// Cloudflare's own builds run it too, after the deploy button and after each push to the repository that the button made.
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -13,6 +14,12 @@ const stop = (text) => {
   process.exit(1);
 };
 const run = (args, options) => spawnSync(process.execPath, [`${root}node_modules/wrangler/bin/wrangler.js`, ...args], { cwd: root, encoding: "utf8", ...options });
+
+if (process.env.WORKERS_CI) {
+  // The name and the setup code were given in Cloudflare, and wrangler knows the name there by itself.
+  execFileSync(process.execPath, [`${root}scripts/build.mjs`], { cwd: root, stdio: "inherit" });
+  process.exit(run(["deploy", "--env="], { stdio: "inherit" }).status ?? 1);
+}
 
 let values;
 try {

@@ -47,7 +47,7 @@ The build packs up this repository, and the site puts it into Cloudflare Artifac
 
 ## On your own Cloudflare
 
-An app's repository is a whole site for that one app. You need Node 22 and a Cloudflare account on the Workers Paid plan. In the app's menu, choose “Move to your own Cloudflare”, and it gives you these commands with a code that brings the app's data:
+An app's repository is a whole site for that one app. You need Node 22 and a Cloudflare account on the Workers Paid plan. In the app's menu, choose “Move to your own Cloudflare”. It leads to Cloudflare's deploy button, which needs no command line, and gives you these commands with a code that brings the app's data:
 
     git clone https://<id>.fabric.codes/_fabric/git my-app
     cd my-app
@@ -55,6 +55,8 @@ An app's repository is a whole site for that one app. You need Node 22 and a Clo
     npm run deploy -- --bring '<move code>'
 
 The last one prints a link that makes you the owner. After that, `npm run deploy` puts a changed server live. To take what was changed on the site into your clone, `git pull` from `https://<your site>/_fabric/git` first. If you lose your passkey, save a new secret called `SETUP_CODE`, and open `/_fabric/sign-in?setup`. [The design](docs/own-infrastructure.md) has the details.
+
+The button copies this repository to your GitHub or GitLab, and Cloudflare deploys that copy after each push. The app itself comes into the site's own repository in Artifacts, not into that copy.
 
 A clone of this repository deploys in the same way, as a blank page. `npm run dev:one` runs such a site on your own computer.
 

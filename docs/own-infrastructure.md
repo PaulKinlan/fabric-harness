@@ -52,9 +52,11 @@ The command deploys the Worker, makes the setup code, and prints a link that mak
 
 **With the button**, without a command line:
 
-1. Press **Deploy to Cloudflare**. Cloudflare copies Selvedge from GitHub, because the button takes only GitHub and GitLab, and asks for a setup code, which our page has made for you to paste.
-2. Open the new site, enter the setup code and make a passkey.
-3. Paste the move code. The app replaces the blank page.
+1. **Use the button** opens `https://fabric.codes/move`, which makes a setup code to copy.
+2. Press **Deploy to Cloudflare**. Cloudflare copies Selvedge from GitHub, because the button takes only GitHub and GitLab, and asks for the setup code.
+3. Give our page the new site's address. It opens the new site with both codes filled in. Make a passkey there, and the app replaces the blank page.
+
+Both codes stay after the `#` in the address, which browsers don't send to a server.
 
 **What comes along:** the code with its whole git history, the list of steps, the data that everyone shares, and the owner's own private data. Two things stay behind (proposed): other people's private data, which the owner can't see today either, and the log for undoing data. So a step from before the move can have its code undone, but not its data.
 
@@ -95,7 +97,7 @@ Each is a pull request of its own. Apps saved before step 1 keep working, but ha
 
 ## Where it stands
 
-On 28 December 2026, steps 1 and 2 are built and tested on one computer, with local copies of Cloudflare's services. The tests move an app from a site with many apps to its own, change it there, deploy a changed server, and copy it back to the first site. A site with one app is what the settings at the top of `wrangler.jsonc` make, because it has no `HOME`. `npm run dev:one` runs one locally.
+On 28 December 2026, steps 1 to 3 are built and tested on one computer, with local copies of Cloudflare's services. For the button, the test starts the new site itself, in place of Cloudflare. The tests move an app from a site with many apps to its own, change it there, deploy a changed server, and copy it back to the first site. A site with one app is what the settings at the top of `wrangler.jsonc` make, because there is no `HOME` there. `npm run dev:one` runs one locally.
 
 How a deploy and the app's repository go together:
 
@@ -112,6 +114,7 @@ None of these has been tried.
 - `fork()` in Artifacts keeps the whole history, as it does in the local copy that the tests use, and a forced push works.
 - `npm run deploy` on an empty account: what wrangler says when there is no Worker with that name yet, and the address it gives.
 - The button works with the `artifacts` and `worker_loaders` settings. Cloudflare's list of what it sets up names neither. An example of its own uses `worker_loaders` with the button, and Artifacts makes a namespace the first time it is used.
+- The deploy after the button may put things in Artifacts and use `worker_loaders`: Cloudflare's list of what its builds' own token may do names neither. The setup code is there when the site starts.
 - llmchannel.dev accepts a site at a `workers.dev` address.
 - A real move from fabric.codes to a second Cloudflare account, by both ways.
 

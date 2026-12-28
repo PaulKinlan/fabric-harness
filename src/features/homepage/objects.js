@@ -22,7 +22,7 @@ A change goes live for everyone who opens the site.
 
 - Only \`app/\` can change. The agent here came with the server, so \`agent/\` and this file stay as they are.
 - A page can't have scripts in its HTML, because people sign in at this address. Put them in files that the app answers with, as \`app/home.mjs\` is. Styles can be anywhere.
-- The addresses \`/sign-in\`, \`/admin\`, \`/api/\` and \`/_fabric/\` are the server's. It also adds the visitor's own apps and the agent to the page.
+- The addresses \`/sign-in\`, \`/admin\`, \`/api/\` and \`/_fabric/\` are the server's. It also adds the visitor's links, such as their dashboard, and the agent to the page.
 - \`selvedge.ask()\` and \`selvedge.undo()\` aren't there for visitors.
 - Keep \`POST /_fabric/start\` working in \`app/home.mjs\`. It makes the new apps.
 `;

@@ -45,10 +45,10 @@ async function copyAndAsk(text) {
 // Back from the copy, the page may be as it was left.
 addEventListener("pageshow", (event) => event.persisted && chat?.show([hello]));
 
-// --- The visitor's apps ---
+// --- Where the visitor can go ---
 
 const problem = make("p", { role: "alert" }),
-  yours = make("nav", { "aria-label": "Your apps" });
+  yours = make("nav", { "aria-label": "Your account" });
 root.append(yours, problem, place);
 document.body.append(host);
 
@@ -61,13 +61,12 @@ const doing = (work) => async (event) => {
     problem.textContent = error.message;
   }
 };
-const { user, apps, links } = await (await fetch("/api/me")).json();
+const { user, links } = await (await fetch("/api/me")).json();
 if (user?.admin) import("/_fabric/agent.js").catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
 else visitorsChat();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else
   yours.append(
     ...links.map(({ href, text }) => make("a", { href }, text)),
-    ...apps.map((app) => make("a", { href: app.url, click: doing(async () => location.assign((await post("/api/enter", { app: app.id })).url)) }, app.title)),
     make("button", { type: "button", click: doing(async () => (await post("/api/sign-out"), location.reload())) }, `Sign out ${user.name}`),
   );

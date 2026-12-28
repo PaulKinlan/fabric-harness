@@ -2,6 +2,7 @@
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { outcome, random, Refused, sha256, toBytes, toText, unwrap } from "../../core/core.js";
 import { ID, json, personOf } from "../../core/visit.js";
+import { passkeys } from "./passkeys.js";
 
 const MINUTES = 5 * 60_000;
 
@@ -159,7 +160,7 @@ export default {
       tables: `
         CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, person TEXT, key TEXT, counter INTEGER);
         CREATE TABLE IF NOT EXISTS asked (id TEXT PRIMARY KEY, value TEXT, until INTEGER);`,
-      methods: inAccounts,
+      methods: { ...inAccounts, ...passkeys },
     },
   },
   state: ({ env, home, id }) => ({ signIn: env.HOME ? `${home}/sign-in?app=${id}` : "/_fabric/sign-in" }),
