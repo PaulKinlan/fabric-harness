@@ -4,6 +4,8 @@ import { Refused, unwrap } from "./core.js";
 import { forAnyone, json, plain, redirect } from "./visit.js";
 
 const PROTOCOL = "https://fabric.stevekrouse.com/protocol";
+// Where a ticket can lead, besides the app itself.
+const ENTRANCES = new Map([["edit", "/_fabric/edit"], ["history", "/_fabric/history"]]);
 const TYPES = { js: "text/javascript", css: "text/css", json: "application/json" };
 
 /** /_fabric, in words, or in JSON for a program that asks for it: https://fabric.stevekrouse.com/protocol */
@@ -39,7 +41,7 @@ export const routes = (site) => ({
     /** Lets one browser in, with a ticket. */
     async "GET /_fabric/in"(visit) {
       const secret = unwrap(await visit.app.enter(visit.url.searchParams.get("ticket") ?? ""));
-      return redirect(visit.url.searchParams.get("to") === "edit" ? "/_fabric/edit" : "/", visit.cookie(secret, 30));
+      return redirect(ENTRANCES.get(visit.url.searchParams.get("to")) ?? "/", visit.cookie(secret, 30));
     },
     /** The agent's own files, as modules. The number in the address changes when they do. */
     async "GET /_fabric/files/*"(visit) {

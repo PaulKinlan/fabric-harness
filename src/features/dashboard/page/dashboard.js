@@ -106,6 +106,7 @@ function appRow(app) {
       "div",
       { class: "row" },
       make("button", { click: enter("edit"), "aria-label": `Edit ${app.title}` }, "Edit"),
+      make("button", { click: enter("history"), "aria-label": `History and git of ${app.title}` }, "History and git"),
       make("button", { click: rename, "aria-label": `Rename ${app.title}` }, "Rename"),
       make("button", { click: remove, "aria-label": `Delete ${app.title}` }, "Delete"),
     ),

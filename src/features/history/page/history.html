@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/history/history.css" />
+    <title>History and git · Selvedge</title>
+    <script type="module" src="/_fabric/page/history/history.js"></script>
+  </head>
+  <body class="history">
+    <main>
+      <header>
+        <h1>History and git</h1>
+        <a href="/">Back to the app</a>
+      </header>
+      <p id="problem" role="alert"></p>
+      <p id="said" role="status"></p>
+      <div id="all" hidden>
+        <section id="git" aria-labelledby="git-title">
+          <h2 id="git-title">Git repository</h2>
+          <p id="origin"></p>
+          <p id="no-git" hidden>This app is a draft. It gets a git repository when it is saved.</p>
+          <div id="clone" hidden>
+            <div class="copy">
+              <code id="command"></code>
+              <button id="copy-command" type="button">Copy</button>
+            </div>
+            <p class="note">Anyone can clone it. It holds this app and its whole history, on top of Selvedge's own code.</p>
+          </div>
+          <div class="row">
+            <button id="fork" type="button" hidden>Make my own copy</button>
+            <button id="key" type="button" hidden>Push with git</button>
+          </div>
+          <p id="fork-note" class="note" hidden>A copy is a git fork once you save it, so its repository has this history too.</p>
+        </section>
+        <section aria-labelledby="versions-title">
+          <h2 id="versions-title">Versions</h2>
+          <p id="broken" class="warn" hidden></p>
+          <p id="none" hidden>Only this app's owner can see the versions of a draft.</p>
+          <ol id="versions"></ol>
+          <button id="more" type="button" hidden>Show older versions</button>
+        </section>
+      </div>
+      <noscript>This page needs JavaScript.</noscript>
+    </main>
+  </body>
+</html>

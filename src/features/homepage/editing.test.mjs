@@ -141,6 +141,17 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await page.locator("#menu").getByRole("button", { name: "Undo", exact: true }).first().click();
   await page.getByLabel("What should this page be?").waitFor();
   assert.match((await ask(at.site)).text, /What should this page be\?/);
+
+  // Its versions are at the same address as an app's, and an admin can go back to one.
+  const history = `${at.site}/_fabric/history`,
+    { owner, versions } = (await ask(`${history}/data`, { cookie: await admin.cookie() })).json,
+    goBack = async (n, who = admin) => assert.equal((await ask(`${history}/go-back`, { body: { n }, cookie: await who.cookie() })).status, who === admin ? 200 : 403);
+  assert.equal(owner, true);
+  await goBack(versions.at(-2).n, await person("Val"));
+  await goBack(versions.at(-2).n);
+  assert.match((await ask(at.site)).text, /What shall we make\?/);
+  await goBack(versions.at(-1).n);
+  assert.match((await ask(at.site)).text, /What should this page be\?/);
   assert.deepEqual(admin.problems, []);
 });
 

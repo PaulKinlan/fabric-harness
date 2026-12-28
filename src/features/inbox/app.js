@@ -1,6 +1,6 @@
 // Messages and suggested changes from agents that aren't the owner's, in the App object. Nothing here changes the app until it is accepted.
-import { diffComm } from "node-diff3";
 import { outcome, random, Refused, sha256 } from "../../core/core.js";
+import { diff } from "../../core/shared/diff.js";
 import { mergeFiles } from "../../core/shared/merge.js";
 import * as replies from "./reply-to.js";
 
@@ -35,23 +35,6 @@ const sides = (files) => {
   const side = (at) => Object.fromEntries(Object.entries(files).flatMap(([path, both]) => (both[at] === null ? [] : [[path, both[at]]])));
   return [side(0), side(1)];
 };
-// What a page shows of a change: [" ", "-" or "+", line], with "…" for lines that stay the same.
-function diff([before, after]) {
-  const was = before === null ? [] : before.split("\n"),
-    now = after === null ? [] : after.split("\n");
-  // Comparing takes much longer for long files, and a stranger chose how long this one is.
-  const parts = was.length + now.length > 6000 ? [{ buffer1: was, buffer2: now }] : diffComm(was, now),
-    shown = [];
-  parts.forEach(({ common, buffer1, buffer2 }, i) => {
-    if (!common) return void shown.push(...buffer1.map((line) => ["-", line]), ...buffer2.map((line) => ["+", line]));
-    const start = i ? common.slice(0, 3) : [],
-      end = i < parts.length - 1 ? common.slice(Math.max(start.length, common.length - 3)) : [];
-    const left = common.length - start.length - end.length;
-    shown.push(...start.map((line) => [" ", line]), ...(left ? [["…", `${left} ${left === 1 ? "line" : "lines"} the same`]] : []), ...end.map((line) => [" ", line]));
-  });
-  return shown;
-}
-
 // What the Fabric protocol calls the state of a suggestion. "Accepted" is an idea that was taken up without the sender's own code.
 const statusOf = ({ state, files }) => (state === "accepted" ? (files ? "merged" : "accepted") : state === "declined" ? "closed" : "open");
 
