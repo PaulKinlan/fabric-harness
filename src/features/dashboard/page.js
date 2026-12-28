@@ -148,6 +148,35 @@ function passkeyRow(passkey, only) {
     !only && make("button", { click: remove, "aria-label": `Remove ${name}, added on ${date(passkey.at)}` }, "Remove"),
   );
 }
+function agentRow(agent, apps) {
+  const reach = agent.app ? `Can change ${apps.find((app) => app.id === agent.app)?.title ?? "an app that is gone"}` : "Can change all your apps";
+  const disconnect = () =>
+    dialog({
+      title: `Disconnect ${agent.name}?`,
+      inside: [make("p", {}, "It loses access at once. What it changed stays. To use it again, pair it again.")],
+      yes: "Disconnect",
+      act: async () => {
+        await call("/_fabric/agents/revoke", { id: agent.id });
+        await load(`${agent.name} was disconnected.`);
+        $("agents-title").focus();
+      },
+    });
+  return make(
+    "li",
+    {},
+    make("div", { class: "about" }, make("strong", {}, agent.name), make("p", { class: "note" }, `${reach}. Paired on ${date(agent.at)}, ${agent.used ? `last used on ${date(agent.used)}` : "not used yet"}`)),
+    make("button", { click: disconnect, "aria-label": `Disconnect ${agent.name}, paired on ${date(agent.at)}` }, "Disconnect"),
+  );
+}
+/** The agents, or null on a site without pairing. */
+async function pairedAgents() {
+  const response = await fetch("/_fabric/agents");
+  if (response.status === 404) return null;
+  const agents = await response.json();
+  if (!response.ok) throw new Error(agents.error);
+  return agents;
+}
+
 // Lets the browser's password manager forget passkeys that were removed here. Not every browser can.
 async function tellManager({ signal, passkeys }) {
   try {
@@ -157,10 +186,18 @@ async function tellManager({ signal, passkeys }) {
   }
 }
 
+// Goes away after a while, because it can cover something.
+let fading;
+function say(text) {
+  clearTimeout(fading);
+  $("done").textContent = text;
+  if (text) fading = setTimeout(() => ($("done").textContent = ""), 6000);
+}
 async function load(done = "") {
   let all;
   try {
     all = await call("/_fabric/dashboard/data");
+    all.agents = await pairedAgents();
   } catch (error) {
     $("all").hidden = true;
     $("signed-out").hidden = error.status !== 401;
@@ -172,11 +209,13 @@ async function load(done = "") {
   $("admin").hidden = !all.user.admin;
   $("none").hidden = all.apps.length > 0;
   $("apps").replaceChildren(...all.apps.map(appRow));
+  $("pairing").hidden = !all.agents;
+  $("agents").replaceChildren(...(all.agents ?? []).map((one) => agentRow(one, all.apps)));
   showUsage(all.usage);
   $("account").textContent = `${all.user.name}, here since ${date(all.joined)}`;
   $("only").hidden = all.passkeys.length > 1;
   $("passkeys").replaceChildren(...all.passkeys.map((one) => passkeyRow(one, all.passkeys.length === 1)));
-  $("done").textContent = done;
+  say(done);
   void tellManager(all);
 }
 
@@ -210,7 +249,7 @@ $("sign-out").addEventListener(
     location.assign("/");
   }),
 );
-for (const id of ["apps-title", "account-title"]) $(id).tabIndex = -1; // The focus goes there when what had it is gone.
+for (const id of ["apps-title", "agents-title", "account-title"]) $(id).tabIndex = -1; // The focus goes there when what had it is gone.
 // Back from an app, its name or its count may have changed.
 addEventListener("pageshow", (event) => event.persisted && load().catch(() => {}));
 await load().catch((error) => ($("problem").textContent = error.message));

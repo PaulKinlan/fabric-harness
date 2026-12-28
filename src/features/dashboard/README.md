@@ -6,4 +6,6 @@
 - **Usage:** today's free questions, out of the limit for each visitor, and each app's questions in the last 30 days. It reads what the site's model counts and keeps no numbers of its own. The limit is counted by network address and not by account, and the page says so. What goes through someone's own account at llmchannel.dev isn't known here.
 - **Account:** passkeys. Losing the only one loses the account, so people can add more. Removing one also signs out the person's other devices, on the main site and in their own apps. The last one can't be removed.
 
-Left out: visits and errors of an app, which nothing records yet. Paired agents will get a list here when pairing is built.
+- **Paired agents:** a list, and Disconnect. They come from `/_fabric/agents`, which pairing owns. On a site without that address, the section is hidden.
+
+Left out: visits and errors of an app, which nothing records yet.

@@ -176,6 +176,26 @@ test("someone adds a second passkey, and removing the first signs out other devi
   assert.equal((await other.api("/_fabric/dashboard/data")).status, 401);
   assert.equal((await ask(`${app.app}/_fabric/api/state`, { cookie: app.cookie })).json.owner, false);
 
+  // Paired agents, with a stand-in for what the pairing feature answers. Without it, the section is hidden.
+  assert.equal(await page.locator("#pairing").isVisible(), false);
+  let agents = [
+    { id: "a", name: "Helper", app: null, at: Date.now(), used: null },
+    { id: "b", name: "Tidy", app: app.id, at: Date.now(), used: Date.now() },
+  ];
+  await page.route("**/_fabric/agents", (route) => route.fulfill({ json: agents }));
+  await page.route("**/_fabric/agents/revoke", (route) => {
+    agents = agents.filter((agent) => agent.id !== route.request().postDataJSON().id);
+    return route.fulfill({ json: {} });
+  });
+  await page.reload();
+  await page.getByText(/^Can change all your apps\. Paired on .* not used yet$/).waitFor();
+  await page.getByText(/^Can change A new app\. Paired on .* last used on/).waitFor();
+  if (shots) await page.screenshot({ path: `${shots}/dashboard-agents.png`, fullPage: true });
+  await page.getByRole("button", { name: /^Disconnect Helper/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+  await page.getByText("Helper was disconnected.").waitFor();
+  assert.equal(await page.locator("#agents li").count(), 1);
+
   // The new one signs in, and the removed one doesn't.
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(`${at.site}/`);
