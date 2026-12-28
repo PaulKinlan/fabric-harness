@@ -18,6 +18,8 @@
       { "name": "METER", "class_name": "Meter" },
       { "name": "HOMEPAGE", "class_name": "Homepage" },
     ],
+    // See the live site's, below.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 10 },
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] },
@@ -59,6 +61,9 @@
           { "name": "METER", "class_name": "Meter" },
           { "name": "HOMEPAGE", "class_name": "Homepage" },
         ],
+        // After a deploy, a busy object runs the old code for this many seconds at most, to finish what it is doing. Without this it is
+        // five minutes, and the new pages then ask it for things that it doesn't know yet.
+        "code_update_strategy": { "mode": "deferred", "max_delay": 10 },
       },
       "vars": {
         "HOME": "fabric.codes",
