@@ -1,0 +1,102 @@
+main {
+  max-width: 860px;
+  padding: 40px 24px 60px 38px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+h2 {
+  margin: 28px 0 0;
+  font-size: 1.15rem;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+li p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.text {
+  white-space: pre-wrap;
+}
+.faint {
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+li label {
+  display: block;
+  margin-bottom: 4px;
+}
+textarea {
+  display: block;
+  inline-size: 100%;
+  min-height: 72px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: none;
+  field-sizing: content;
+}
+.file {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.file h3 {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 600 14px/1.5 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.lines {
+  max-height: 60vh;
+  margin: 0;
+  overflow: auto;
+}
+.lines div {
+  min-width: max-content;
+  padding: 0 12px;
+  white-space: pre;
+}
+.lines .added {
+  background: light-dark(#e0f3e4, #17382a);
+}
+.lines .gone {
+  background: light-dark(#fbe3e5, #43202a);
+}
+.lines .same {
+  color: var(--faint);
+}
+mark {
+  background: var(--madder);
+  color: var(--cloth);
+}
+#on {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 28px;
+}
+#on input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--indigo);
+}
