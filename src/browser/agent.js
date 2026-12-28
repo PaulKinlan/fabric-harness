@@ -169,6 +169,7 @@ async function fillMenu() {
   const steps = await api("history");
   fill(
     ...about,
+    state.id === "home" && make("p", { class: "faint" }, "This is the site's homepage. What you change here goes live for everyone."),
     state.problem && make("p", { class: "warn" }, `The newest version doesn't start, so people still get the one before. ${state.problem}`),
     state.draft && make("p", { class: "faint" }, `This is a draft. It is deleted on ${new Date(state.ends).toLocaleDateString(undefined, { day: "numeric", month: "long" })} unless you save it.`),
     make(
@@ -196,8 +197,8 @@ async function fillMenu() {
       !safe && make("a", { href: "/_fabric/edit" }, "Open with the built-in agent"),
       safe && link("Put the built-in agent back into the app", restoreAgent),
       link(model.name() ? `Model: ${model.name()}` : "Connect a model", async () => ((await model.choose()), fillMenu())),
-      !state.draft && link("Use git", gitAddress),
-      !state.draft && !state.one && link("Move to your own Cloudflare", moveOut),
+      !state.draft && state.id !== "home" && link("Use git", gitAddress),
+      !state.draft && state.id !== "home" && !state.one && link("Move to your own Cloudflare", moveOut),
       state.one && steps.length === 1 && link("Bring an app here", bringHere),
       make("a", { href: "/_fabric" }, "For agents and developers"),
     ),

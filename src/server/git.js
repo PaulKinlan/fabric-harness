@@ -60,8 +60,9 @@ export async function headOf(env, name) {
   }
 }
 
-/** Opens the repository `name` in memory. `use` gets { files, head, commit, push }. `files` are the app's own: isAppFile() says which. */
-export async function withRepo(env, name, use) {
+/** Opens the repository `name` in memory. `use` gets { files, head, commit, push }. `files` are the app's own: isAppFile() says which.
+ * With a `folder`, the app is in there, and its paths start from it. */
+export async function withRepo(env, name, use, { folder: at = "" } = {}) {
   const repo = await openRepo(env, name),
     { remote } = await repo.info(),
     token = await repo.createToken("write", 300);
@@ -78,7 +79,12 @@ export async function withRepo(env, name, use) {
       head: () => git.resolveRef({ ...base, ref: REF }).catch(() => null),
       has: (oid) => git.readCommit({ ...base, oid }).then(() => true, () => false),
       parentOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.parent[0] ?? null,
-      files: (oid) => readFiles(base, oid),
+      files: (oid) => readFiles(base, oid, at),
+      messageOf: async (oid) => (await git.readCommit({ ...base, oid })).commit.message.trim(),
+      /** Where two versions parted, or null. */
+      parting: async (one, other) => (await git.findMergeBase({ ...base, oids: [one, other] }))[0] ?? null,
+      /** Whether anything outside `folder` differs between two versions. */
+      differsOutside: (one, other) => differsOutside(base, one, other, at),
       /** Goes on from commit `oid`, and leaves what came after it. */
       async startFrom(oid) {
         await git.writeRef({ ...base, ref: `refs/heads/${REF}`, value: oid, force: true });
@@ -97,9 +103,10 @@ export async function withRepo(env, name, use) {
       takeFrom: (url) => git.fetch({ ...base, http, url, ref: REF, singleBranch: true, tags: false }),
       comesAfter: (oid, ancestor) => git.isDescendent({ ...base, oid, ancestor, depth: -1 }),
       // Changes only the paths that differ, so a picture that someone pushed stays as it is.
-      async commit(before, after, message) {
-        for (const path of changedPaths(before, after)) {
-          if (after[path] === undefined) {
+      async commit(before, after, message, parent) {
+        for (const name of changedPaths(before, after)) {
+          const path = at + name;
+          if (after[name] === undefined) {
             await fs.promises.unlink(`${DIR}/${path}`);
             await git.remove({ ...base, filepath: path });
             continue;
@@ -111,10 +118,10 @@ export async function withRepo(env, name, use) {
               if (error.code !== "EEXIST") throw error;
             });
           }
-          await fs.promises.writeFile(`${DIR}/${path}`, after[path]);
+          await fs.promises.writeFile(`${DIR}/${path}`, after[name]);
           await git.add({ ...base, filepath: path });
         }
-        return git.commit({ ...base, message, author: AUTHOR });
+        return git.commit({ ...base, message, author: AUTHOR, ...(parent && { parent }) });
       },
       /** False when someone else pushed first. */
       async push({ force = false } = {}) {
@@ -150,7 +157,7 @@ export async function withDraft(sql, use) {
 }
 
 // The app's text files. The rest of the repository is the server, for whoever hosts the app themselves. What isn't text stays in the repository, and the app doesn't see it.
-async function readFiles(base, oid) {
+async function readFiles(base, oid, at) {
   const files = {},
     decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   await git.walk({
@@ -158,17 +165,35 @@ async function readFiles(base, oid) {
     trees: [git.TREE({ ref: oid })],
     async map(path, [entry]) {
       if (path === ".") return;
-      if ((await entry.type()) !== "blob") return path === "app" || path === "agent" || isAppFile(path) ? undefined : null; // null: don't look inside.
-      if (!isAppFile(path)) return;
+      const name = path.startsWith(at) ? path.slice(at.length) : null,
+        ours = name !== null && isAppFile(name);
+      if ((await entry.type()) !== "blob") return ours || name === "app" || name === "agent" || at.startsWith(`${path}/`) ? undefined : null; // null: don't look inside.
+      if (!ours) return;
       try {
         const text = decoder.decode(await entry.content());
-        if (!text.includes("\0")) files[path] = text;
+        if (!text.includes("\0")) files[name] = text;
       } catch {
         // Not text.
       }
     },
   });
   return files;
+}
+
+async function differsOutside(base, one, other, at) {
+  let differs = false;
+  await git.walk({
+    ...base,
+    trees: [git.TREE({ ref: one }), git.TREE({ ref: other })],
+    async map(path, [a, b]) {
+      if (differs || `${path}/` === at) return null;
+      if (path !== "." && (await a?.oid()) === (await b?.oid())) return null;
+      if (path === "." || at.startsWith(`${path}/`)) return;
+      differs = true;
+      return null;
+    },
+  });
+  return differs;
 }
 
 /** Passes a git client on to the repository, with a token that lasts for this one question. */

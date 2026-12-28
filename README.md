@@ -46,6 +46,10 @@ The build packs up this repository, and the site puts it into Cloudflare Artifac
 
 https://fabric.codes/admin shows every account and app, and what the site's model costs by day, account and app. Admins choose the model, turn it off, set its limits, and make other accounts admins. The `SITE_` settings in `wrangler.jsonc` count only until an admin changes them.
 
+Admins also change the homepage itself, by talking to its agent there. Everyone gets the change at once, and Undo takes it back. Each change is a commit to `templates/home/` in the site's own repository. A deploy keeps those changes and adds its own. When both changed the same lines, or lines next to each other, the admins' homepage stays as it is, and the homepage changes in that deploy aren't shown. To bring the admins' changes into your clone:
+
+    git pull https://fabric.codes/_fabric/git main
+
 To become the first admin, make a code of at least 20 characters, for example with `openssl rand -hex 16`, and save it with `npx wrangler secret put ADMIN_CODE --env live`. Then sign in, open `/admin` and enter it. A code works once. If every admin loses their passkey, save a new one.
 
 ## On your own Cloudflare

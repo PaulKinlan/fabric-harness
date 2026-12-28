@@ -74,7 +74,7 @@ The command deploys the Worker, makes the setup code, and prints a link that mak
 1. **GitHub leads (first).** The project's repository goes into Artifacts, and each deploy brings it up to date from GitHub. Apps fork from it.
 2. **Artifacts leads.** Pushes and the homepage's agent change the Artifacts repository. Cloudflare's builds can deploy from an Artifacts repository on each push, so fabric.codes is then built from its own repository. GitHub pulls the changes in, and stays public because the button needs it.
 
-Until step 2, a change that an admin makes to the homepage has to be brought back to GitHub, or the next deploy would conflict with it. So step 2 should come before admins change the homepage through its agent, or together with it.
+Until step 2, a deploy merges what admins changed on the homepage with what comes from GitHub. When both changed the same lines, the admins' homepage stays. GitHub gets their changes with a `git pull` from the site.
 
 ## Approaches considered
 
