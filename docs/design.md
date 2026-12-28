@@ -71,6 +71,10 @@ In the DeepSeek version, Cordis events let the agent's plugins stop a tool, and 
 
 Share gives a link to the app as it is now. People who open it use the same data. If they change the app, they get their own fork: a copy of the repository, with only the data the app marks as public, as in the starter kit.
 
+**The homepage is an app too.** Paul asked for this on 28 December 2026. Its files are in `templates/home/`, and a visitor can read them, copy them and ask its agent for a change. The request goes along to a copy of their own, where the agent does it, and the homepage stays as it is. The sign-in link and the list of someone's apps are added by the server, and aren't in a copy.
+
+Paul also decided that only admins may change the real homepage by talking to its agent. That isn't built yet, because it needs the admin role. Until then the homepage changes with a deploy.
+
 ## Order of work
 
 1. The shared base: server, repositories, `/_fabric`, model connection, data log.

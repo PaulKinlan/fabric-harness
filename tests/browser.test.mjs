@@ -209,6 +209,42 @@ test("cordis: a new plugin works in the same request, and a broken one doesn't t
   assert.match(talk[2], /no dice/);
   assert.equal(talk[3], "rolled 4");
 });
+test("a visitor asks the first page's agent for a change, and gets a copy that the agent changes", { timeout: 60_000 }, async () => {
+  const one = await person(),
+    { page } = one;
+  await page.goto(at.site);
+  await page.getByRole("link", { name: "Sign in" }).waitFor();
+  await one.shot("home-1");
+  await page.getByRole("button", { name: "Change this page" }).click();
+  await one.shot("home-2-agent");
+  await one.say(script({ name: "edit_file", path: "app/page.html", old: "What should this page be?", new: "What shall we make?" }, "Changed the question."));
+  await page.getByRole("button", { name: "Start on this site's account" }).click();
+  await page.getByLabel("What shall we make?").waitFor();
+  await page.getByText("Changed the question.", { exact: true }).waitFor();
+  await one.shot("home-3-copy");
+  const copy = new URL(page.url()).origin;
+  assert.notEqual(copy, at.site);
+  // The copy does what the first page does.
+  await page.getByLabel("What shall we make?").fill(script(make, "Made."));
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Start on this site's account" }).click();
+  await page.getByRole("heading", { name: "Packing list" }).waitFor();
+  assert.ok(![copy, at.site].includes(new URL(page.url()).origin));
+  await page.goto(at.site);
+  await page.getByLabel("What should this page be?").waitFor();
+  assert.deepEqual(one.problems, []);
+});
+test("on a phone, the first page has room for its agent", async () => {
+  const one = await person();
+  await one.page.setViewportSize({ width: 390, height: 800 });
+  await one.page.goto(at.site);
+  const button = one.page.getByRole("button", { name: "Change this page" }),
+    link = await one.page.getByRole("link", { name: "Sign in" }).boundingBox();
+  assert.ok(link.x + link.width < (await button.boundingBox()).x);
+  await one.shot("phone-home-1");
+  await button.click();
+  await one.shot("phone-home-2");
+});
 test("on a phone, the chat leaves room for the app", async () => {
   const one = await person();
   await one.page.setViewportSize({ width: 390, height: 800 });

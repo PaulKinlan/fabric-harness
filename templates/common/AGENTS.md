@@ -33,3 +33,4 @@ export default {
 - `await selvedge.ask("A question", { system, part })` asks the model of whoever is using the app, after they agree to it. `part(text)` hears the answer as it comes. It throws when they say no.
 - `await selvedge.undo()` takes back the last thing this person did in the app, and gives `{ undone, kept }`.
 - Both are there once the page has loaded, so call them from a click and not from a script that runs at once.
+- `POST /_fabric/start` with `{ "harness": "cordis" }` or `"pi"` makes a new blank app for whoever is using this one. Send them to the `enter` address it gives. Add `#selvedge-ask=` and an encoded request, and the new app's agent starts on it.
