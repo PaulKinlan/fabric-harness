@@ -41,6 +41,7 @@ const methods = {
   },
   // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push.
   async git(key, writes, path, request) {
+    if (!this.read("about")) return new Response("There is no app here", { status: 404 });
     const { id, draft } = this.need();
     if (draft) return new Response("This app is a draft, and has no repository yet", { status: 404 });
     if (writes) {

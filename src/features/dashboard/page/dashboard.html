@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/dashboard/dashboard.css" />
+    <title>Dashboard · Selvedge</title>
+    <script type="module" src="/_fabric/page/dashboard/dashboard.js"></script>
+  </head>
+  <body class="dashboard">
+    <main>
+      <header>
+        <h1>Dashboard</h1>
+        <nav aria-label="Site">
+          <a id="admin" href="/admin" hidden>Admin</a>
+          <a href="/">Selvedge</a>
+        </nav>
+      </header>
+      <p id="problem" role="alert"></p>
+      <p id="signed-out" hidden><a href="/sign-in?back=/_fabric/dashboard">Sign in</a> to see your apps and your account.</p>
+
+      <div id="all" hidden>
+        <section aria-labelledby="apps-title">
+          <h2 id="apps-title">Your apps</h2>
+          <p id="none" hidden>You have no saved apps yet. <a href="/">Make one</a>, then choose Save in its menu.</p>
+          <ul id="apps"></ul>
+        </section>
+
+        <section id="pairing" aria-labelledby="agents-title" hidden>
+          <h2 id="agents-title">Paired agents</h2>
+          <p class="note">An agent of yours, outside Selvedge, that can work on your apps for you.</p>
+          <ul id="agents"></ul>
+          <p><a href="/_fabric/pair">Pair an agent</a></p>
+        </section>
+
+        <section aria-labelledby="usage-title">
+          <h2 id="usage-title">The site's model today</h2>
+          <p id="usage"></p>
+          <div id="meter" role="meter" aria-labelledby="usage-title" aria-valuemin="0"><i></i></div>
+          <p id="usage-note" class="note"></p>
+          <p class="note">
+            Questions that go through your own model account aren't counted here. See those at <a id="router" href="https://llmchannel.dev/">llmchannel.dev</a>.
+          </p>
+        </section>
+
+        <section aria-labelledby="account-title">
+          <h2 id="account-title">Your account</h2>
+          <p id="account"></p>
+          <h3>Passkeys</h3>
+          <p id="only" class="note">You have one passkey. If you lose it, nobody can get you back in, so add another on a second device or a security key.</p>
+          <ul id="passkeys"></ul>
+          <div class="row">
+            <button id="add" class="primary">Add a passkey</button>
+            <button id="sign-out">Sign out</button>
+          </div>
+        </section>
+      </div>
+      <p id="done" role="status"></p>
+    </main>
+    <noscript>This page needs JavaScript.</noscript>
+  </body>
+</html>

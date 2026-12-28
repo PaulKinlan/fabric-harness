@@ -6,7 +6,9 @@ const accounts = location.pathname.startsWith("/_fabric/") ? "/_fabric/account" 
   setup = new URLSearchParams(location.search).has("setup"),
   bring = setup && new URLSearchParams(location.hash.slice(1)).get("bring"); // A move code, when someone comes from the page with the deploy button.
 let mine = false; // The setup code works once, and a second try may only be about the app.
-const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : "/";
+// `back` is one of the server's own pages, which sent the person here.
+const back = /^\/_fabric\/[\w/-]+(\?[\w=&-]*)?$/.exec(new URLSearchParams(location.search).get("back") ?? "")?.[0];
+const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : (back ?? "/");
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
