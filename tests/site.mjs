@@ -4,10 +4,21 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 
-const root = new URL("../", import.meta.url).pathname;
+const here = new URL("../", import.meta.url).pathname;
 
-export async function startSite({ port, vars = {} }) {
-  const folder = await mkdtemp(`${tmpdir()}/selvedge-`);
+/** A port that nothing uses. */
+export async function freePort() {
+  const server = http.createServer();
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  const { port } = server.address();
+  await new Promise((next) => server.close(next));
+  return port;
+}
+
+/** `root` is another clone to run, and `keep` a folder for its data that stays when it stops. */
+export async function startSite({ port, vars = {}, root = here, keep } = {}) {
+  port ??= await freePort();
+  const folder = keep ?? (await mkdtemp(`${tmpdir()}/selvedge-`));
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
   const text = (await readFile(`${root}wrangler.jsonc`, "utf8")).replace(/^\s*\/\/.*$/gm, "").replace(/(["\d\]}],?)\s*\/\/ .*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1");
   const config = JSON.parse(text);
@@ -16,13 +27,13 @@ export async function startSite({ port, vars = {} }) {
   config.main = `${root}${config.main}`;
   config.assets.directory = `${root}${config.assets.directory}`;
   config.services = [{ binding: "AI", service: "scripted-model", entrypoint: "Model" }];
-  Object.assign(config.vars, vars);
+  Object.assign(config.vars, { HOME: "localhost" }, vars);
   const model = { name: "scripted-model", main: `${root}tests/model-worker.js`, compatibility_date: config.compatibility_date };
   await writeFile(`${root}.wrangler-test-${port}.json`, JSON.stringify(config));
   await writeFile(`${folder}/model.json`, JSON.stringify(model));
   const child = spawn(
     `${root}node_modules/.bin/wrangler`,
-    ["dev", "-c", `${root}.wrangler-test-${port}.json`, "-c", `${folder}/model.json`, "--port", String(port), "--persist-to", folder, "--show-interactive-dev-session=false"],
+    ["dev", "-c", `${root}.wrangler-test-${port}.json`, "-c", `${folder}/model.json`, "--port", String(port), "--inspector-port", String(await freePort()), "--persist-to", folder, "--show-interactive-dev-session=false"],
     { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, detached: true },
   );
   let log = "";
@@ -30,7 +41,7 @@ export async function startSite({ port, vars = {} }) {
   const site = `http://localhost:${port}`;
   for (let i = 0; ; i++) {
     if (child.exitCode !== null || i > 240) throw new Error(`The site didn't start:\n${log}`);
-    if (await ask(`${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
+    if (await ask(vars.HOME === "" ? `${site}/_fabric/account/me` : `${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
     await new Promise((next) => setTimeout(next, 250));
   }
   return {
@@ -43,7 +54,7 @@ export async function startSite({ port, vars = {} }) {
       } catch {
         // It has stopped.
       }
-      await rm(folder, { recursive: true, force: true });
+      if (!keep) await rm(folder, { recursive: true, force: true });
       await rm(`${root}.wrangler-test-${port}.json`, { force: true });
     },
   };
@@ -54,8 +65,23 @@ export async function startRouter() {
   const server = http.createServer(async (request, response) => {
     const name = /^\/(router|script)\.js$/.exec(request.url)?.[1];
     response.writeHead(name ? 200 : 404, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
-    response.end(name && (await readFile(`${root}tests/${name}.js`)));
+    response.end(name && (await readFile(`${here}tests/${name}.js`)));
   });
+  await new Promise((next) => server.listen(0, "127.0.0.1", next));
+  return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** The address of a server that passes everything on to `address`, for a Worker that can't look up <id>.localhost. */
+export async function startProxy(address) {
+  const to = new URL(address),
+    server = http.createServer((request, response) => {
+      const on = http.request({ host: "127.0.0.1", port: to.port, path: request.url, method: request.method, headers: { ...request.headers, host: to.host } }, (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+      on.on("error", () => response.destroy());
+      request.pipe(on);
+    });
   await new Promise((next) => server.listen(0, "127.0.0.1", next));
   return { address: `http://127.0.0.1:${server.address().port}`, stop: () => (server.closeAllConnections(), server.close()) };
 }

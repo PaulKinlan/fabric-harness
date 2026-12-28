@@ -8,4 +8,6 @@
 
 - **Paired agents:** a list, and Disconnect. They come from `/_fabric/agents`, which pairing owns. On a site without that address, the section is hidden.
 
-Left out: visits and errors of an app, which nothing records yet.
+The passkey methods are in `sign-in/passkeys.js`, because the passkeys are its table.
+
+Left out: visits and errors of an app, which nothing records yet. A site with one app has no dashboard yet, so its owner can't add a passkey there. The setup code gets them back in.
