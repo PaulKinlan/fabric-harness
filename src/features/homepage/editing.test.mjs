@@ -113,7 +113,16 @@ test("an admin changes the homepage by talking to its agent, and can undo it", {
   await page.getByRole("button", { name: "Start on this site's account" }).click();
   await page.getByText("Changed the question.", { exact: true }).waitFor();
   await page.getByLabel("What shall we make?").waitFor();
-  await page.getByRole("button", { name: "Sign out Ada" }).waitFor();
+  const signOut = page.getByRole("button", { name: "Sign out Ada" });
+  await signOut.waitFor();
+  // The links and the button are different elements, and their text is on one line.
+  const textTop = (one) => one.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().top;
+  });
+  const gap = Math.abs((await textTop(page.getByRole("link", { name: "Admin" }))) - (await textTop(signOut)));
+  assert.ok(gap < 1, `Admin and Sign out are ${gap}px apart`);
   await shot("home-admin-1");
   const talk = await page.evaluate(() => JSON.parse(localStorage.selvedgeTalk).messages.filter((one) => one.role === "tool").map((one) => one.content));
   assert.ok(talk.some((text) => /can be changed in a copy|exactly once|times/.test(text)));
