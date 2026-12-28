@@ -51,6 +51,10 @@ The branches are all that is kept. Anyone who can clone the repository can read 
 - A change could weaken its own tests. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
 - An approved change can do whatever the server can. The tests don't show that it is harmless, so read it.
 
+### Apps and forks are never built
+
+Paul decided on 28 December 2026 that this is for Selvedge's own code only. Cloudflare builds just the repository `selvedge`, which is the one that the Worker is connected to. An app's repository is a separate one, also when it is a fork, so a push there starts no build and runs no tests, and the Worker has no code that would start one. Don't connect an app's repository to a build in this account: anyone can make an app, and a build would run whatever is in it.
+
 ### Setting it up
 
 Until this is done, the agent is told that changes can't be tested, and pushes nothing.
