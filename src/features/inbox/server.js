@@ -102,7 +102,36 @@ async function mailSays({ app, env, request }) {
 // For the owner, from the app's own pages.
 const own = (work) => async (visit) => unwrap(await work(visit.app, await visit.me(), visit.request.method === "POST" ? await visit.body(50_000) : visit.url.searchParams));
 
+// The same for someone's apps from the main site, where they are signed in. `app` says which one.
+const mine = async (visit) => (await visit.account()) ?? Promise.reject(new Refused(401, "Sign in first"));
+async function everywhere(visit) {
+  const user = await mine(visit),
+    apps = await visit.accounts.appsOf(user.id);
+  const items = await Promise.all(
+    apps.map(async ({ id, title }) => {
+      const app = visit.env.APPS.getByName(id),
+        waiting = await app.waiting(user.id);
+      if (!waiting.ok) return []; // One that is broken or gone doesn't hide the others.
+      return unwrap(await app.inbox(user.id)).items.filter((one) => one.state === "waiting").map((one) => ({ ...one, app: { id, title, url: `${visit.appAt(id)}/` } }));
+    }),
+  );
+  return { items: items.flat().sort((a, b) => b.at - a.at) };
+}
+const inOne = (work) => async (visit) => {
+  const user = await mine(visit),
+    given = visit.request.method === "POST" ? await visit.body(50_000) : Object.fromEntries(visit.url.searchParams);
+  if (!(await visit.accounts.appsOf(user.id)).some(({ id }) => id === given.app)) throw new Refused(404, "You have no such app");
+  return unwrap(await work(visit.env.APPS.getByName(given.app), user.id, given));
+};
+
 export default {
+  site: {
+    "GET /_fabric/inbox/items": everywhere,
+    "GET /_fabric/inbox/suggestion": inOne((app, me, { id }) => app.suggestion(me, id)),
+    "POST /_fabric/inbox/answer": inOne((app, me, given) => app.answerMessage(me, null, given)),
+    "POST /_fabric/inbox/decline": inOne((app, me, given) => app.decline(me, null, given)),
+    "POST /_fabric/inbox/accept": inOne((app, me, given) => app.accept(me, null, given)),
+  },
   app: {
     "POST /_fabric/inbox": { outside: true, run: message },
     // A conversation, at its private address.

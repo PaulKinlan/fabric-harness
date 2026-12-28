@@ -27,6 +27,12 @@ export default [
       label: "Pair my own agent",
       text: `Pair an agent that you have, such as Claude Code or Codex. You get a prompt for it, and it changes ${tools.state.id === "home" ? "the homepage" : "this app"} through Fabric.${tools.state.draft ? " This saves the app first, with a passkey." : ""}`,
       address: (wish) => address(tools, wish),
+      /** In a small window, so that the person stays here. A draft is saved first, and that leaves this page anyway. */
+      async open() {
+        if (tools.state.draft) return location.assign(await address(tools));
+        const at = `${pairAt(tools.state)}#wait=yes`;
+        if (!open(at, "selvedge-pair", "popup,width=560,height=780")) location.assign(at);
+      },
     }),
   },
 ];

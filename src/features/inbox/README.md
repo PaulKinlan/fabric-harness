@@ -8,7 +8,8 @@ Lets anyone's agent send an app's owner a message or suggest a change, without a
 | `app.js` | The messages and suggestions, kept in the `App` object |
 | `reply-to.js` | Sends the answer to a webhook or a mail address, when the sender asks for that |
 | `tools.js` | The tools that a paired agent gets for these |
-| `edge.js` | The line in the owner's menu |
+| `edge.js` | The line in the owner's menu, and what waits on the shelf above the chat. On the homepage that is what waits in all of someone's apps |
+| `items.js` | Draws one message or suggestion, for the page and the shelf |
 | `page/` | `/_fabric/inbox`, where the owner reads and answers, and `/_fabric/inbox/mail`, where a person says yes or no to mail |
 | `about.js` | What `/_fabric` tells agents |
 
