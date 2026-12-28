@@ -35,7 +35,7 @@ test("someone pairs an agent from the chat, hands it a request, and reads what c
   const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text),
     { token } = (await ask(to, { body: { code, name: "Claude Code" } })).json,
     use = agentAt(ada.app, token);
-  await page.getByText("Claude Code is paired").waitFor();
+  await page.getByText("Claude Code can work here now").waitFor();
   await small.getByRole("button", { name: "Close this window" }).waitFor();
   await Promise.all([small.waitForEvent("close"), small.getByRole("button", { name: "Close this window" }).click()]);
 

@@ -88,6 +88,7 @@ const forPeople = {
   "POST /_fabric/agents/revoke": own(({ accounts, secret }, { id }) => accounts.unpair(secret, String(id))),
   "GET /_fabric/agents/asking": asking,
   "POST /_fabric/agents/approve": own(({ accounts, secret }, { id, app }) => accounts.pairApprove(secret, String(id), app ? String(app) : null)),
+  "POST /_fabric/agents/also": own(({ accounts, secret }, { id, app }) => accounts.pairAlso(secret, String(id), app ? String(app) : null)),
   "POST /_fabric/agents/code": own(({ accounts, secret }, { app }) => accounts.pairCode(secret, app ? String(app) : null)),
 };
 

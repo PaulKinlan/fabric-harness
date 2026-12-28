@@ -3,6 +3,24 @@ form {
   gap: 16px;
   justify-items: start;
 }
+h2 {
+  margin: 22px 0 6px;
+  font-size: 1.1rem;
+}
+#agents {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+#agents li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  border-top: 1px solid var(--line);
+}
 form p {
   margin: 0;
 }

@@ -1,7 +1,7 @@
 // The pairings, in the Accounts object. `asked_to_pair` has those under way, and `paired` those that work. Only hashes of tokens and codes are kept.
 import { outcome, random, Refused, sha256 } from "../../core/core.js";
 import { ID } from "../../core/visit.js";
-import { HOMEPAGE } from "./where.js";
+import { HOMEPAGE, reaches } from "./where.js";
 
 const MINUTE = 60_000,
   TRIES = 5;
@@ -22,7 +22,8 @@ const isApp = (id, env) => (env.HOME ? ID.test(id) : id === "own");
 const tables = `
   CREATE TABLE IF NOT EXISTS asked_to_pair (id TEXT PRIMARY KEY, name TEXT, app TEXT, person TEXT, hash TEXT, tries INTEGER DEFAULT 0, until INTEGER);
   CREATE TABLE IF NOT EXISTS paired (id TEXT PRIMARY KEY, person TEXT, app TEXT, name TEXT, hash TEXT UNIQUE, at INTEGER, used INTEGER);
-  CREATE INDEX IF NOT EXISTS paired_person ON paired (person);`;
+  CREATE INDEX IF NOT EXISTS paired_person ON paired (person);
+  CREATE TABLE IF NOT EXISTS paired_also (agent TEXT, app TEXT, PRIMARY KEY (agent, app));`;
 
 const methods = {
   async signedIn(secret) {
@@ -70,7 +71,20 @@ const methods = {
         left: row ? row.until - Date.now() : null,
         app: about && (await this.ownApp(user.id, about).catch(() => ({ id: about, title: null }))),
         one: !this.env.HOME,
+        have: id ? [] : this.agentsOf(user.id).map((one) => ({ id: one.id, name: one.name, app: one.app, can: Boolean(about) && reaches(one, about) })),
       };
+    });
+  },
+  /** Lets an agent that is paired already change one more app, or the homepage. It keeps its token. */
+  pairAlso(secret, id, app) {
+    return outcome(async () => {
+      const user = await this.signedIn(secret);
+      if (!app) throw new Refused(400, "Say which app");
+      const about = await this.ownApp(user.id, app),
+        agent = this.agentsOf(user.id).find((one) => one.id === id);
+      if (!agent) throw new Refused(404, "That agent isn't paired with your account");
+      if (!reaches(agent, app)) this.sql.exec("INSERT OR IGNORE INTO paired_also VALUES (?, ?)", id, app);
+      return { agent: agent.name, app: about };
     });
   },
   /** Gives the code that the person passes back to the agent. */
@@ -143,20 +157,28 @@ const methods = {
       "UPDATE paired SET used = ? WHERE hash = ? AND person IN (SELECT id FROM people) RETURNING id, app, name, person, (SELECT name FROM people WHERE id = person) AS called, person IN (SELECT person FROM admins) AS admin",
       ...[Date.now(), await sha256(token)],
     );
-    return row ? { id: row.id, agent: row.name, app: row.app, person: { id: row.person, name: row.called }, admin: Boolean(row.admin) } : null;
+    return row ? { id: row.id, agent: row.name, app: row.app, person: { id: row.person, name: row.called }, admin: Boolean(row.admin), also: this.alsoOf(row.id) } : null;
   },
   pairedOf(secret) {
     return outcome(async () => {
       const { id } = await this.signedIn(secret);
-      return this.sql.exec("SELECT id, name, app, at, used FROM paired WHERE person = ? ORDER BY at DESC", id).toArray();
+      return this.agentsOf(id);
     });
+  },
+  alsoOf(agent) {
+    return this.sql.exec("SELECT app FROM paired_also WHERE agent = ?", agent).toArray().map((one) => one.app);
+  },
+  agentsOf(person) {
+    return this.sql.exec("SELECT id, name, app, at, used FROM paired WHERE person = ? ORDER BY at DESC", person).toArray().map((one) => ({ ...one, also: this.alsoOf(one.id) }));
   },
   /** The agents that can change this app of `person`. Those paired with all apps don't get the homepage. For other features, which check who asks. */
   pairedWith(person, app) {
-    return this.sql.exec("SELECT id, name, app, at, used FROM paired WHERE person = ? AND (app = ? OR (app IS NULL AND ? <> ?)) ORDER BY at DESC", person, app, app, HOMEPAGE).toArray();
+    return this.agentsOf(person).filter((one) => reaches(one, app));
   },
   disconnect(person, id) {
-    return Boolean(this.one("DELETE FROM paired WHERE id = ? AND person = ? RETURNING id", id, person));
+    const gone = Boolean(this.one("DELETE FROM paired WHERE id = ? AND person = ? RETURNING id", id, person));
+    if (gone) this.sql.exec("DELETE FROM paired_also WHERE agent = ?", id);
+    return gone;
   },
   unpair(secret, id) {
     return outcome(async () => {
@@ -168,6 +190,7 @@ const methods = {
   /** For when an app is deleted. */
   async unpairApp(person, app) {
     this.sql.exec("DELETE FROM paired WHERE person = ? AND app = ?", person, app);
+    this.sql.exec("DELETE FROM paired_also WHERE app = ? OR agent NOT IN (SELECT id FROM paired)", app);
     this.sql.exec("DELETE FROM asked_to_pair WHERE person = ? AND app = ?", person, app);
   },
 };

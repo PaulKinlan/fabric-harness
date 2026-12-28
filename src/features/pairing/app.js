@@ -4,6 +4,7 @@ import { runApp } from "../../core/run.js";
 import { DataLog, MemoryBackend } from "../../core/shared/datalog.js";
 import { mergeFiles } from "../../core/shared/merge.js";
 import { applyChanges } from "./changes.js";
+import { reaches } from "./where.js";
 
 // Who did it stands in the message, so it is in the app's steps and in git as well.
 const signed = (note, agent) =>
@@ -96,7 +97,7 @@ const on = {
   async gitKey({ key }) {
     const { id, owner } = this.need(),
       paired = await this.env.ACCOUNTS.getByName("all").pairedAs(key);
-    return paired?.person.id === owner && (!paired.app || paired.app === (this.env.HOME ? id : "own")) && paired.agent;
+    return paired?.person.id === owner && reaches(paired, this.env.HOME ? id : "own") && paired.agent;
   },
 };
 export const app = { methods, on };

@@ -149,7 +149,9 @@ function passkeyRow(passkey, only) {
   );
 }
 function agentRow(agent, apps) {
-  const reach = agent.app === "home" ? "Can change the site's homepage, while you are an admin" : agent.app ? `Can change ${apps.find((app) => app.id === agent.app)?.title ?? "an app that is gone"}` : "Can change all your apps";
+  const nameOf = (id) => (id === "home" ? "the site's homepage, while you are an admin" : (apps.find((app) => app.id === id)?.title ?? "an app that is gone")),
+    also = (agent.also ?? []).map(nameOf), // What it was let into after it was paired.
+    reach = `Can change ${[agent.app ? nameOf(agent.app) : "all your apps", ...also].join(", and ")}`;
   const disconnect = () =>
     dialog({
       title: `Disconnect ${agent.name}?`,
