@@ -13,7 +13,7 @@ You need Node 22 or newer.
     npm install
     npm run dev
 
-Open http://localhost:8787, say what you want, and connect a model when it asks. Your key stays in [llmchannel.dev](https://llmchannel.dev/), which works with DeepSeek, OpenRouter and others. Each app gets an address such as `http://<id>.localhost:8787`. Chrome and Firefox find those by themselves.
+Open http://localhost:8787, say what you want, and pair your own agent or connect a model account when it asks. Your key stays in [llmchannel.dev](https://llmchannel.dev/), which works with DeepSeek, OpenRouter and others. Each app gets an address such as `http://<id>.localhost:8787`. Chrome and Firefox find those by themselves.
 
 `npm test` runs everything in local copies of Cloudflare's services, with a scripted model. The browser tests need Playwright and its Chromium.
 
