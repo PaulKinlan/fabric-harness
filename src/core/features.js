@@ -7,7 +7,9 @@
 //             `tables` is SQL that can run again and again. In the others, `this` is the object. `on` hears what happens
 //             there, such as { passkey({ id, made }) {} }, which signing in tells
 //   state     what it adds to the answer of /_fabric/api/state
-//   links     where someone who is signed in can go from the first page: [{ place, href, text, show: (user) => true or false }]
+//   links     where someone who is signed in can go: [{ place, href, text, show: (user) => true or false }]. The first page, the menu and the
+//             bar on our own pages show them. With `under`, the address of another one, it is a part of that one, and not on the first page.
+//             `short` is its text in the bar, `bar: true` keeps it out of the menu, and `waiting: (visit) => number` counts what waits there
 //   before    runs before every request. When it gives a Response, that is the answer
 //   gives     lists for another feature, by name, which that one reads with visit.site.given(name): { tools: [...] }
 //   names     what it adds to the JSON of /_fabric: [{ on: ["app", "site"], names: (visit, source) => ({ inbox: "/_fabric/inbox" }) }]
@@ -93,7 +95,13 @@ export function putTogether(features, classes) {
         .flatMap(([, feature]) => feature.links ?? [])
         .filter((link) => !link.show || link.show(user))
         .sort((a, b) => a.place - b.place)
-        .map(({ href, text }) => ({ href, text })),
+        .map(({ place, show, waiting, ...link }) => ({ ...link, ...(waiting && { counts: true }) })),
+    /** [href, number] for each place where something can wait. One that doesn't answer is left out. */
+    async waitingFor(user, visit) {
+      const links = user ? all.flatMap(([, feature]) => feature.links ?? []).filter((link) => link.waiting && (!link.show || link.show(user))) : [];
+      const counts = await Promise.allSettled(links.map(async (link) => [link.href, await link.waiting(visit)]));
+      return counts.flatMap(({ value, reason }) => (value ? [value] : (console.error("waiting", reason), [])));
+    },
     async state(visit, state) {
       const parts = await Promise.all(all.map(([, feature]) => feature.state?.(visit, state)));
       return Object.assign({}, state, ...parts);

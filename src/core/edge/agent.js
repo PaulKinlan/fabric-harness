@@ -1,5 +1,5 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
-//   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
+//   { for: "owner", "visitor" or "both", in: "places", "top", "buttons" or "links", place, show: (tools) => element or nothing }
 // They come in the order of `place`. `tools` is below. In "shelf" and "send", a line goes into the owner's chat, above the talk or the text field.
 // Those are shown once, and keep themselves up to date. It can also have
 //   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
@@ -187,7 +187,8 @@ async function fillMenu() {
     part = (name) => lines.filter((one) => one.in === name).flatMap((one) => one.show({ ...tools, steps }) || []),
     buttons = part("buttons");
   menu.replaceChildren(
-    make("h2", {}, state.title),
+    ...part("places"),
+    make("h2", {}, state.id === "home" ? "Home" : state.title),
     ...part("top"),
     ...(buttons.length ? [make("div", { class: "row" }, buttons)] : []),
     ...part("steps"),

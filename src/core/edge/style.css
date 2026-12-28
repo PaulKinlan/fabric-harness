@@ -227,3 +227,39 @@ code {
     transition: none;
   }
 }
+
+/* The site's places, at the top of the menu. */
+.places {
+  display: grid;
+  margin: -8px 0 14px;
+}
+.places a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.places a:hover {
+  text-decoration: underline;
+}
+.places .under {
+  padding-left: 18px;
+}
+.places [aria-current] {
+  font-weight: 600;
+  color: var(--indigo);
+}
+.places .count {
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--madder);
+  color: light-dark(#fff, #131a2b);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 21px;
+  text-align: center;
+}

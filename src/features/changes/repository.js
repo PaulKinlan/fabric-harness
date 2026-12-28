@@ -83,6 +83,19 @@ export const listChanges = (env) =>
     return changes.sort((a, b) => b.at - a.at);
   });
 
+/** How many wait. It looks at less than listChanges() does. */
+export const countChanges = (env) =>
+  open(env, async (repo) => {
+    const main = await repo.head();
+    let count = 0;
+    for (const [name, commit] of await tipsOf(repo)) {
+      await fetchBranch(repo, name);
+      const parted = await repo.parting(main, commit);
+      if (parted && parted !== commit) count++;
+    }
+    return count;
+  });
+
 /** All of Selvedge's text files, in the newest version or in a change. */
 export const filesOf = (env, name) =>
   open(env, async (repo) => {

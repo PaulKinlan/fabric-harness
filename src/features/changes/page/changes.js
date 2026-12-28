@@ -15,6 +15,7 @@ const show = makeChange({
   dialog: (given) => ask(document.body, given),
   async after(said) {
     await load();
+    document.dispatchEvent(new Event("selvedge-waiting"));
     $("said").textContent = said;
   },
 });

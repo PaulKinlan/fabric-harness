@@ -254,7 +254,10 @@ $("code-form").addEventListener(
     await call("admin-code", { code: $("code").value });
     $("code").value = "";
     await load();
+    document.dispatchEvent(new Event("selvedge-who"));
   }),
 );
 
 await load().catch((error) => ($("problem").textContent = error.message));
+// The sections were hidden when the browser looked for the one in the address.
+if (/^#(people|apps)-title$/.test(location.hash)) document.querySelector(location.hash).scrollIntoView();
