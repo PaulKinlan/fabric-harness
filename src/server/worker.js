@@ -3,6 +3,7 @@
 //   <id>.selvedge.example     an app. Its /_fabric/ belongs to the server, and the rest to the app's own code
 import cordisFiles from "../../dist/templates/cordis.json";
 import piFiles from "../../dist/templates/pi.json";
+import { admin } from "./admin.js";
 import { newId, readBytes, readJson, Refused, unwrap } from "./core.js";
 import { UNNAMED } from "./app.js";
 import { about } from "./fabric.js";
@@ -75,6 +76,7 @@ async function makeApp(request, env, url, given) {
   const id = newId(),
     { ticket, problem } = unwrap(await env.APPS.getByName(id).create(id, given)),
     at = appAddress(url, id, env.HOME);
+  await env.ACCOUNTS.getByName("all").madeApp(id, given.harness);
   return { id, url: `${at}/`, enter: `${at}/_fabric/in?ticket=${ticket}`, problem };
 }
 
@@ -90,7 +92,7 @@ async function home(request, env, url) {
   if (what !== "api") {
     if (request.method !== "GET" && request.method !== "HEAD") throw new Refused(405, "Not here");
     if (!what) return ownPage(env, url, "home");
-    if (what === "sign-in" && !step) return ownPage(env, url, "sign-in");
+    if ((what === "sign-in" || what === "admin") && !step) return ownPage(env, url, what);
     return env.ASSETS.fetch(request);
   }
   if (more.length) throw new Refused(404, "Not found");
@@ -99,8 +101,10 @@ async function home(request, env, url) {
     const user = await accounts.who(secret);
     return json({ user, apps: user ? (await accounts.appsOf(user.id)).map((app) => ({ ...app, url: appAddress(url, app.id, env.HOME) })) : [] });
   }
+  if (request.method === "GET" && /^admin(-models)?$/.test(step)) return json(await admin(env, secret, step));
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
+  if (/^admin-(code|person|settings)$/.test(step)) return json(await admin(env, secret, step, await readJson(request, 5000)));
   if (step === "start") {
     const { harness } = await readJson(request, 1000);
     if (!Object.hasOwn(templates, harness)) throw new Refused(400, "Choose an agent: cordis or pi");
@@ -117,7 +121,7 @@ async function home(request, env, url) {
     if (!user) throw new Refused(401, "Sign in first");
     if (!ID.test(app ?? "")) throw new Refused(404, "There is no app here");
     if (claim && !(await accounts.mayAdd(user.id))) throw new Refused(409, "You can have up to 100 apps");
-    const { claimed, title, ticket } = unwrap(await env.APPS.getByName(app).welcome(user, claim));
+    const { claimed, title, ticket } = unwrap(await env.APPS.getByName(app).welcome({ id: user.id, name: user.name }, claim)); // The app's code isn't told who is an admin.
     if (claimed) await accounts.addApp(user.id, app, title);
     return json({ url: `${appAddress(url, app, env.HOME)}/_fabric/in?ticket=${ticket}` });
   }
@@ -212,12 +216,12 @@ async function fabric(request, env, url, id, app) {
 
   const action = /^\/_fabric\/api\/([a-z-]+)$/.exec(path)?.[1];
   if (!action) throw new Refused(404, "Not found");
-  if (action === "state") return json({ ...unwrap(await app.state(me)), user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: siteModel(env) });
+  if (action === "state") return json({ ...unwrap(await app.state(me)), user: who, home: homeAddress(url, env), router: env.ROUTER, siteModel: await siteModel(env) });
   if (action === "history") return json(unwrap(await app.history(me)));
   if (action === "files") return json(unwrap(await app.work(me)));
   if (request.method !== "POST") throw new Refused(405, "Not here");
   fromHere(request, url);
-  if (action === "model") return askSiteModel(env, request, await readJson(request));
+  if (action === "model") return askSiteModel(env, request, await readJson(request), { person: me?.startsWith("draft-") ? "" : (me ?? ""), app: id });
   if (action === "undo-last") return json(unwrap(await app.undoLast(me)));
   const body = await readJson(request);
   if (action === "begin") return json(unwrap(await app.begin(me, body.message)));
