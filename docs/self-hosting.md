@@ -47,6 +47,7 @@ The branches are all that is kept. Anyone who can clone the repository can read 
 ### What keeps it safe
 
 - A build runs the branch's own scripts. So the server asks Cloudflare before each push, and refuses when a branch would be built with any token but the one that an admin checked (`BUILDS_TEST_TOKEN`), when branches aren't built, or when their build doesn't run the tests.
+- The build of a branch first looks at what it was given, and stops when its token can see the account's Workers or its clone can push to `main` (`scripts/powers.mjs`). This finds a wrong setup with the first harmless change. It is no guard against a harmful one, which could take the check out.
 - The agent has no tool to approve. Approving needs an admin's session and a press on the page.
 - A change could weaken its own tests. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
 - An approved change can do whatever the server can. The tests don't show that it is harmless, so read it.
@@ -72,4 +73,4 @@ A change's code can read the token of step 3 while it is built. With it, someone
 
 - Whether a commit by the Worker itself starts a build, as a push through the site does.
 - The action on GitHub with a change that GitHub doesn't have yet. GitHub doesn't let it bring in changes to files in `.github/workflows/`, so make those on GitHub.
-- A build of a branch with a token that can only read. Cloudflare may want more permissions to clone from Artifacts, or a Preview command that makes a preview. Whether what Cloudflare uses to clone a branch could also push to `main` has to be checked before the first real change, because then a build could go live without an admin.
+- A build of a branch with a token that can only read. The first one should be of a harmless change, to see that `scripts/powers.mjs` finds nothing.

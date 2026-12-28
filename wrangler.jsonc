@@ -80,6 +80,7 @@
         // This Worker's tag, to see how the tests of a change went (docs/self-hosting.md). With it go the secrets BUILDS_ACCOUNT and BUILDS_TOKEN.
         // BUILDS_TEST_TOKEN is the id of the build token for changes that nobody approved, once someone has checked that it can't deploy.
         "BUILDS_WORKER": "bc58c6f6b4f0452c898cf261ceb7613d",
+        "BUILDS_TEST_TOKEN": "ed85d7df-47fb-4843-aa17-e3808ef9fbc6",
       },
     },
   },
