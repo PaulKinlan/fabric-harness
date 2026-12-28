@@ -309,12 +309,14 @@ export class App extends WithParts {
     });
   }
 
-  run(asked, user) {
+  /** `edits` is true for an owner who looks at what they haven't published. */
+  run(asked, user, { edits = false } = {}) {
     return outcome(async () => {
       this.need();
-      if (!this.read("live")) throw new Refused(503, "This app has no version that starts yet");
+      const unpublished = edits && this.read("edits") !== null;
+      if (!unpublished && !this.read("live")) throw new Refused(503, "This app has no version that starts yet");
       try {
-        return await runApp(this.env, this.files("live"), this.log, asked, user, { who: user?.id ?? null, run: random(9) });
+        return await runApp(this.env, this.files(unpublished ? "edits" : "live"), this.log, asked, user, { who: user?.id ?? null, run: random(9) });
       } catch (error) {
         throw new Refused(500, `The app failed: ${String(error?.message ?? error).slice(0, 500)}`);
       }

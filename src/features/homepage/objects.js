@@ -95,9 +95,9 @@ export class Homepage extends App {
       return unwrap(await super.begin(who, message));
     });
   }
-  run(asked, user) {
+  run(asked, user, how) {
     this.bringSoon();
-    if (this.read("live")) return super.run(asked, user);
+    if (this.read("live")) return super.run(asked, user, how);
     return outcome(() => runApp(this.env, deployed, this.log, asked, user, { who: user?.id ?? null, run: null }));
   }
   source() {
