@@ -115,5 +115,6 @@ export default {
   },
   objects: { App: app },
   gives: { tools },
+  names: [{ on: ["app"], names: () => ({ pullRequests: "/_fabric/pull-requests", inbox: "/_fabric/inbox" }) }],
   about: [{ on: ["app"], in: "sections", place: 50, text: ({ url }) => aboutInbox(url.origin) }],
 };

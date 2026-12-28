@@ -28,6 +28,7 @@ export const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);wi
 // The app's answer. A page gets the policy, and at its end the script that brings the agent.
 function shown(body, { status, headers }, { policy, tail }) {
   const kept = new Headers(headers.filter(([name]) => !OWN_HEADERS.test(name.toLowerCase())));
+  kept.set("link", '</_fabric>; rel="fabric"'); // How a program finds out what it can do with the app.
   kept.set("content-security-policy", policy);
   kept.set("x-content-type-options", "nosniff");
   kept.set("referrer-policy", "same-origin");
