@@ -33,6 +33,6 @@ Nothing is built until these are answered. Each has a recommendation, and none i
 - **A copy of its kernel, without pairing with outside agents (recommended).**
 - **Only the protocol,** with new code.
 
-## 7. What is it called, and who can see it?
+## 7. What is it called?
 
-The repository started as `fabric-harness`, and private. Both can change.
+`fabric-harness` is a working name, and can change.
