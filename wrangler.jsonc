@@ -77,6 +77,8 @@
         "SITE_MODEL_ALL": "2000",
         "SITE_DOLLARS": "5",
         "SITE_MODEL_PRICE": "0.30 0.006 1.20",
+        // This Worker's tag, to see how the tests of a change went (docs/self-hosting.md). With it go the secrets BUILDS_ACCOUNT and BUILDS_TOKEN.
+        "BUILDS_WORKER": "bc58c6f6b4f0452c898cf261ceb7613d",
       },
     },
   },

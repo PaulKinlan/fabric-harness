@@ -1,6 +1,8 @@
 // The server adds this to every page of an app. A feature adds lines to its menu with an edge.js, which gives a list of
 //   { for: "owner", "visitor" or "both", in: "top", "buttons" or "links", place, show: (tools) => element or nothing }
-// They come in the order of `place`. `tools` is below.
+// They come in the order of `place`. `tools` is below. It can also have
+//   { home: true, agent: (tools) => ({ tools: [...], notes: "..." }) or nothing }
+// which gives the homepage's agent more tools, as in templates/blank/agent/tools.js, and says how to use them.
 //
 // It draws the tab at the edge of the page, gives the app `window.selvedge`, and starts the
 // agent for the app's owner. The agent itself is among the app's own files, in agent/. When those don't start, the built-in ones do.
@@ -198,6 +200,7 @@ async function restoreAgent() {
 }
 
 const place = make("div", { id: "agent" });
+const given = state.id === "home" ? features.flatMap((one) => one.agent?.(tools) ?? []) : [];
 function apiFor({ builtInFiles, notice }) {
   const element = make("div");
   place.replaceChildren(element);
@@ -220,6 +223,9 @@ function apiFor({ builtInFiles, notice }) {
       write: (path, text) => api("edit", { path, text }),
       delete: (path) => api("edit", { path, text: null }),
     },
+    /** What this site adds to the agent. */
+    tools: given.flatMap((one) => one.tools),
+    notes: given.map((one) => one.notes),
     /** Asks the working copy for a page, before anyone else sees it: { path, method, body, type }. */
     try: (request) => api("try", request),
     data: {

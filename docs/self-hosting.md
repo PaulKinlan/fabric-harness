@@ -36,16 +36,34 @@ To go back, disconnect Artifacts and connect GitHub again.
 
 ## The agent and the server's code
 
-Paul decided on 28 December 2026 that the site's own agent may change the server's code, and that each change goes live only after an admin approves it. This is the next pull request, and isn't built yet. The plan:
+Paul decided on 28 December 2026 that the site's own agent may change the server's code, that each change goes live only after an admin approves it, and that the tests of a change run on Cloudflare. The code is in `src/features/changes/`.
 
-1. An admin asks the agent for a change to Selvedge itself. It works in a branch of the repository, and not in `main`.
-2. The tests run on that branch.
-3. The admin sees what changed and whether the tests passed, and approves it or not. Approving puts it on `main`, which is then built like any other push.
+1. An admin asks the agent on the homepage for a change to Selvedge itself. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
+2. Cloudflare builds that branch with `npm run build:live`, which runs the tests that need no browser.
+3. At `/admin/changes` the admin sees each file that changed and how the tests went. **Approve** is there only when they passed for exactly that version. It merges the branch into `main`, which is then tested again and deployed like any other push. **Discard** deletes the branch.
 
-A build runs the repository's own scripts with a token that can deploy. So a branch that nobody approved must not be built with that token.
+The branches are all that is kept. Anyone who can clone the repository can read them.
+
+### What keeps it safe
+
+- A build runs the branch's own scripts. So the server asks Cloudflare before each push, and refuses when a branch would be built with the token that deploys, when branches aren't built, or when their build doesn't run the tests.
+- The agent has no tool to approve. Approving needs an admin's session and a press on the page.
+- A change could weaken its own tests. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
+- An approved change can do whatever the server can. The tests don't show that it is harmless, so read it.
+
+### Setting it up
+
+Until this is done, the agent is told that changes can't be tested, and pushes nothing.
+
+1. In Cloudflare, under My Profile, API Tokens, make a custom token for this account with only **Workers Builds Configuration: Read**. It must be a token of a person, because the builds don't take an account's own tokens.
+2. In the Worker's settings, under Variables and Secrets, add two secrets: `BUILDS_TOKEN` with that token, and `BUILDS_ACCOUNT` with the account's id.
+3. Under Settings, Builds, Previews Base, choose that same token as the API token, `npm run build:live` as the build command, and `echo Tested` as the Preview command.
+4. Only then turn on **Builds for Preview branches**. A branch keeps the settings from when it was first built, so the order matters.
+
+A change's code can read this token while it is built. With it, someone can read the build settings and logs of the account, and change nothing.
 
 ## Not tried yet
 
-- A build from Artifacts, and whether every push to it starts one, also a commit by the Worker itself.
-- The tests inside Cloudflare's build.
-- The action on GitHub. GitHub doesn't let it bring in changes to files in `.github/workflows/`, so make those on GitHub.
+- Whether a commit by the Worker itself starts a build, as a push through the site does.
+- The action on GitHub with a change that GitHub doesn't have yet. GitHub doesn't let it bring in changes to files in `.github/workflows/`, so make those on GitHub.
+- A build of a branch with a token that can only read. Cloudflare may want more permissions to clone from Artifacts, or a Preview command that makes a preview. Whether what Cloudflare uses to clone a branch could also push to `main` has to be checked before the first real change, because then a build could go live without an admin.

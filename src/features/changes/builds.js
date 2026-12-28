@@ -1,0 +1,48 @@
+// What Cloudflare's builds say about a commit: whether its tests ran, and what came out. This only reads.
+import { Refused } from "../../core/core.js";
+
+const TESTS = /\bbuild:live\b/, // The command that runs the tests (scripts/live.mjs).
+  PAGES = 10;
+
+async function ask({ BUILDS_API = "https://api.cloudflare.com/client/v4", BUILDS_ACCOUNT, BUILDS_TOKEN }, path) {
+  const response = await fetch(`${BUILDS_API}/accounts/${BUILDS_ACCOUNT}/builds/${path}`, { headers: { authorization: `Bearer ${BUILDS_TOKEN}` }, signal: AbortSignal.timeout(15_000) }),
+    answer = await response.json().catch(() => ({}));
+  if (!response.ok || !answer.success) throw new Refused(502, `Cloudflare's builds didn't answer (${response.status}). ${answer.errors?.[0]?.message ?? ""}`.trim());
+  return answer.result;
+}
+
+/** Why a branch can't be tested now, or null. A build runs the branch's own scripts, so nothing is pushed while such a build would get
+ * the token that deploys. */
+export async function whyNoTests(env) {
+  if (!env.BUILDS_ACCOUNT || !env.BUILDS_TOKEN || !env.BUILDS_WORKER) return "The site can't see Cloudflare's builds yet. docs/self-hosting.md says how to set that up";
+  const { previews_enabled: on, previews_base_config: branches, production_settings: live } = await ask(env, `workers/${env.BUILDS_WORKER}`);
+  if (!on || !branches) return "Builds for Preview branches are off in Cloudflare, so nothing would test the change";
+  if (!branches.build_token_uuid || !live?.build_token_uuid || branches.build_token_uuid === live.build_token_uuid) return "In Cloudflare, Preview branches still build with the token that deploys. They need one that can't";
+  if (!TESTS.test(branches.build_command)) return "In Cloudflare, the build command for Preview branches doesn't run the tests. It has to be npm run build:live";
+  return null;
+}
+
+/** Gives, for each { name, commit }, one of "waiting", "running", "passed" and "failed", with the build's id. */
+export async function testsOf(env, changes) {
+  const builds = changes.length ? await ask(env, `workers/${env.BUILDS_WORKER}/builds?per_page=100`) : [];
+  return changes.map(({ name, commit }) => {
+    const build = builds
+      .filter(({ build_trigger_metadata: about }) => about?.commit_hash === commit && about.branch === name && TESTS.test(about.build_command))
+      .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0];
+    if (!build) return { state: "waiting" };
+    return { state: build.status !== "stopped" ? "running" : build.build_outcome === "success" ? "passed" : "failed", build: build.build_uuid };
+  });
+}
+
+/** The end of a build's log. */
+export async function logOf(env, build) {
+  const lines = [];
+  let cursor;
+  for (let page = 0; page < PAGES; page++) {
+    const got = await ask(env, `builds/${build}/logs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+    lines.push(...got.lines.map(([, text]) => text));
+    if (!got.truncated || !got.cursor || got.cursor === cursor) break;
+    cursor = got.cursor;
+  }
+  return lines.join("\n").slice(-8000);
+}

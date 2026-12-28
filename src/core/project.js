@@ -15,18 +15,24 @@ let brought = false;
  * When someone has pushed anything else there, that stays, and nothing is added. */
 export async function bringProject(env) {
   if (brought) return;
-  if ((await headOf(env, PROJECT)) !== commit) {
+  // Requests that come together may all do this. Those that push too late look again, and find it done.
+  for (let tries = 3; (await headOf(env, PROJECT)) !== commit; ) {
     await createRepo(env, PROJECT);
     const pack = await projectPack(env);
-    await withRepo(env, PROJECT, async (repo) => {
+    const done = await withRepo(env, PROJECT, async (repo) => {
       const head = await repo.head();
-      if (head && (await repo.has(commit))) return; // This server is older than what is there.
+      if (head && (await repo.has(commit))) return true; // This server is older than what is there.
       await repo.takePack(pack);
       const force = Boolean(head) && (await repo.messageOf(head)) === UNCOMMITTED;
       if (!head || force || (await repo.comesAfter(commit, head))) await repo.startFrom(commit);
-      else if (!(await mergeHome(repo, head))) return console.warn(`The repository ${PROJECT} has commits that this server wasn't built from`);
-      if (!(await repo.push({ force }))) throw new Error(`The repository ${PROJECT} changed while it was brought up to date`);
+      else if (!(await mergeHome(repo, head))) {
+        console.warn(`The repository ${PROJECT} has commits that this server wasn't built from`);
+        return true;
+      }
+      return repo.push({ force });
     }, { folder: HOME_FOLDER });
+    if (done) break;
+    if (!--tries) throw new Error(`The repository ${PROJECT} changed while it was brought up to date`);
   }
   brought = true;
 }
