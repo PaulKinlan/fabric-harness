@@ -1,0 +1,236 @@
+.admin main {
+  max-width: 1040px;
+  padding: 32px 24px 64px 38px;
+}
+.admin header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.admin section {
+  margin-top: 40px;
+}
+.admin h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+.admin .note {
+  max-width: 70ch;
+  margin: 6px 0;
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+.admin input:not([type="checkbox"]),
+.admin select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: var(--cloth);
+  color: inherit;
+  font: inherit;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#code-form {
+  max-width: 520px;
+}
+#code-form input {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.hero {
+  margin: 0;
+}
+.hero strong {
+  font-size: 3rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+#budget {
+  height: 12px;
+  margin: 10px 0 4px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: light-dark(#dfe3f3, #2a3557);
+}
+#budget i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--indigo);
+}
+#budget.high i {
+  background: var(--madder);
+}
+#counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin: 14px 0;
+}
+#counts dt {
+  color: var(--faint);
+  font-size: 0.88rem;
+}
+#counts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+#settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 18px 24px;
+}
+.check,
+.wide,
+.save {
+  grid-column: 1 / -1;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--indigo);
+}
+.field label {
+  display: block;
+  margin-bottom: 4px;
+}
+.save {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.save p {
+  margin: 0;
+}
+
+#chart {
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  height: 190px;
+  padding: 26px 0 24px;
+}
+#chart div {
+  position: relative;
+  display: flex;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+}
+#chart div:hover {
+  background: light-dark(#eef0f8, #1d2740);
+}
+#chart i {
+  width: min(100% - 2px, 24px);
+  margin: 0 auto;
+  border-radius: 4px 4px 0 0;
+  background: var(--indigo);
+}
+#chart b,
+#chart small,
+.tip {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+#chart b {
+  top: -22px;
+}
+#chart small {
+  top: calc(100% + 4px);
+  color: var(--faint);
+}
+#chart .tip {
+  z-index: 1;
+  bottom: calc(100% + 2px);
+  display: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--cloth);
+}
+#chart div:hover .tip {
+  display: block;
+}
+#chart div:nth-child(-n + 8) .tip {
+  left: 0;
+  translate: none;
+}
+#chart div:nth-child(n + 23) :is(.tip, b, small) {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+.admin table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.admin :is(th, td) {
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+.admin th {
+  color: var(--faint);
+  font-weight: 500;
+}
+.admin td:first-child {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin .number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.role button {
+  margin-inline-start: auto;
+}
+
+dialog {
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cloth);
+  color: var(--ink);
+}
+dialog:modal {
+  overscroll-behavior: contain;
+}
+/* A scroll container, so that scrolling over it doesn't move the page. */
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #0006;
+}
+dialog .row {
+  justify-content: end;
+}

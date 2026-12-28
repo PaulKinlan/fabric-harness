@@ -26,7 +26,7 @@ Open http://localhost:8787, say what you want, and connect a model when it asks.
 | --- | --- |
 | `src/server/` | The Worker, and one Durable Object for each app |
 | `src/browser/` | The script that the server adds to an app's pages: the tab at the edge, the model connection, and the start of the agent |
-| `src/page/` | Signing in, and `/_fabric/edit` |
+| `src/page/` | Signing in, `/admin`, and `/_fabric/edit` |
 | `src/shared/` | Merging files, and the log behind Undo |
 | `templates/` | What a new app starts with. `common/` is in both, and `cordis/` and `pi/` hold each agent. `home/` is the start page, which is an app that anyone can copy |
 | `docs/` | [The brief](docs/brief.md), [the questions](docs/open-questions.md) and [the design](docs/design.md) |
@@ -37,6 +37,17 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. Nothi
 
 - A proxied `AAAA` record for `*` to `100::`, because each app has a subdomain. Wrangler adds the routes.
 - The Workers Paid plan, which running the apps' code needs.
-- An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at `SITE_DOLLARS` a day. To turn it off, set `SITE_MODEL` to `off`.
+- An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at a number of dollars a day, which admins set.
+- A secret called `ADMIN_CODE`, for the first admin.
 
 The build packs up this repository, and the site puts it into Cloudflare Artifacts as `selvedge`, where each app's repository is a fork of it. So commit before you deploy, and deploy from a full clone. `https://fabric.codes/_fabric/git` serves it.
+
+### Admins
+
+https://fabric.codes/admin shows every account and app, and what the site's model costs by day, account and app. Admins choose the model, turn it off, set its limits, and make other accounts admins. The `SITE_` settings in `wrangler.jsonc` count only until an admin changes them.
+
+To become the first admin, make a code of at least 20 characters, for example with `openssl rand -hex 16`, and save it with `npx wrangler secret put ADMIN_CODE --env live`. Then sign in, open `/admin` and enter it. A code works once. If every admin loses their passkey, save a new one.
+
+## Licence
+
+[Apache 2.0](LICENSE).
