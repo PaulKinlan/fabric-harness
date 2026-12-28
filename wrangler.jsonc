@@ -50,6 +50,8 @@
       "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
       "worker_loaders": [{ "binding": "LOADER" }],
       "ai": { "binding": "AI" },
+      // Answers to a Reply-To address. The domain is set up for Email Sending in Cloudflare.
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["answers@fabric.codes"] }],
       "durable_objects": {
         "bindings": [
           { "name": "APPS", "class_name": "App" },
@@ -60,6 +62,7 @@
       },
       "vars": {
         "HOME": "fabric.codes",
+        "MAIL_FROM": "answers@fabric.codes",
         "ROUTER": "https://llmchannel.dev",
         "SITE_MODEL": "on",
         "SITE_MODEL_ID": "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
