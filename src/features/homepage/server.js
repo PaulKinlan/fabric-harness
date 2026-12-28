@@ -1,0 +1,29 @@
+// The main site's first page. It is an app that the admins own together (objects.js), and anyone can copy it. The server adds page/edge.js.
+import { Refused, unwrap } from "../../core/core.js";
+import { serve } from "../../core/serve.js";
+import { ownPolicy, personOf } from "../../core/visit.js";
+import { Homepage } from "./objects.js";
+
+// People sign in at this address, so a page here can't have scripts in its HTML.
+const policy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'"),
+  TAIL = `<script type="module" src="/_fabric/page/homepage/edge.js"></script>`;
+
+async function page(visit) {
+  const user = await visit.account();
+  return serve(visit, visit.homepage, personOf(user), { isOwner: () => Boolean(user?.admin), policy: policy(visit.env), tail: TAIL });
+}
+
+// What the homepage has of an app's own addresses. People sign in here in another way, and its repository can't be pushed to.
+const AGENT = /^\/_fabric\/(edit|files\/.+|api\/(state|history|files|model|begin|edit|try|finish|undo|undo-last|data))$/;
+
+/** The files of our own pages, for everyone, and the agent, for admins. */
+async function agent(visit) {
+  const file = await visit.file();
+  if (file) return file;
+  unwrap(await visit.accounts.mustBeAdmin(visit.secret));
+  if (!AGENT.test(visit.path)) throw new Refused(404, "Not found");
+  const { id, name } = await visit.account();
+  return visit.site.answer(visit.to({ id: "home", app: visit.homepage, who: { id: Homepage.owner, name }, payer: id }));
+}
+
+export default { site: { "ANY /*": page, "GET /_fabric/*": agent, "POST /_fabric/*": agent } };

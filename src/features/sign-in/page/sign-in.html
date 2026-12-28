@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <title>Sign in to Selvedge</title>
+    <script type="module" src="/_fabric/page/sign-in/sign-in.js"></script>
+  </head>
+  <body class="card">
+    <main>
+      <h1>Sign in</h1>
+      <p id="why">A passkey keeps your apps yours, on this device and wherever you sync it.</p>
+      <p id="setup" hidden>
+        <label for="code">Setup code</label>
+        <input id="code" type="text" autocomplete="off" spellcheck="false" />
+      </p>
+      <div id="known" hidden>
+        <button id="go" class="primary"></button>
+      </div>
+      <div id="unknown" hidden>
+        <button id="sign-in">Use a passkey I have here</button>
+        <form id="new">
+          <label for="name">New here? Your name</label>
+          <input id="name" name="name" type="text" maxlength="40" autocomplete="nickname" required />
+          <button class="primary">Make a passkey</button>
+        </form>
+      </div>
+      <p id="problem" role="alert"></p>
+    </main>
+  </body>
+</html>
