@@ -1,17 +1,29 @@
 // Git over https, at /_fabric/git: for each app, and for Selvedge's own repository on the main site.
 import { outcome, random, Refused, sha256, unwrap } from "../../core/core.js";
-import { passGit } from "../../core/git.js";
-import { bringProject, PROJECT } from "../../core/project.js";
+import { headOf, passGit } from "../../core/git.js";
+import { bringProject, PROJECT, projectCommit } from "../../core/project.js";
 import { checkFiles } from "../../core/shared/merge.js";
 
 const PLACE = "/_fabric/git/",
   writesTo = (path, url) => path === "git-receive-pack" || url.searchParams.get("service") === "git-receive-pack";
 
-/** Selvedge's own repository. Anyone can clone it, and nobody can push here. */
-async function project({ request, env, url, path: address }) {
+/** The password that a git client sent, or null. */
+function keyOf(request) {
+  const given = /^Basic (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  try {
+    return given ? atob(given).split(":").slice(1).join(":") : null;
+  } catch {
+    return null;
+  }
+}
+const mustHavePassword = (text) => new Response(text, { status: 401, headers: { "www-authenticate": 'Basic realm="Selvedge"' } });
+
+/** Selvedge's own repository. Anyone can clone it, and admins can push. Cloudflare builds the site from it, so a push goes live when the
+ * build and its tests pass (docs/self-hosting.md). */
+async function project({ request, env, url, path: address, accounts }) {
   const path = address.slice(PLACE.length);
-  if (writesTo(path, url)) throw new Refused(403, "This repository can be cloned, and not pushed to");
-  if (!["info/refs", "git-upload-pack"].includes(path)) throw new Refused(404, "Not found");
+  if (!["info/refs", "git-upload-pack", "git-receive-pack"].includes(path)) throw new Refused(404, "Not found");
+  if (writesTo(path, url) && !(await accounts.mayPush(keyOf(request)))) return mustHavePassword("This needs an admin's git password, from the admin page");
   if (path === "info/refs") await bringProject(env);
   return (await passGit(env, PROJECT, path, request)).response;
 }
@@ -19,15 +31,8 @@ async function project({ request, env, url, path: address }) {
 function repository({ request, url, path: address, app }) {
   const path = address.slice(PLACE.length);
   if (!["info/refs", "git-upload-pack", "git-receive-pack"].includes(path)) throw new Refused(404, "Not found");
-  const given = /^Basic (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
-  let key = null;
-  try {
-    key = given ? atob(given).split(":").slice(1).join(":") : null;
-  } catch {
-    // Not a password.
-  }
   if (Number(request.headers.get("content-length")) > 20_000_000) throw new Refused(413, "That is too large");
-  return app.git(key, writesTo(path, url), path, request);
+  return app.git(keyOf(request), writesTo(path, url), path, request);
 }
 
 const methods = {
@@ -50,7 +55,7 @@ const methods = {
       const own = key && (await sha256(key)) === this.read("key");
       if (key && !own) from = (await Promise.all(this.tell("gitKey", { key }))).find(Boolean);
       if (!own && !from)
-        return new Response("This needs the app's git password", { status: 401, headers: { "www-authenticate": 'Basic realm="Selvedge"' } });
+        return mustHavePassword("This needs the app's git password");
     }
     if (path !== "git-receive-pack") return (await passGit(this.env, id, path, request)).response;
     return this.inTurn(async () => {
@@ -79,14 +84,48 @@ const methods = {
   },
 };
 
+// The passwords for Selvedge's own repository, one for each admin. It ends when they are no longer an admin.
+const inAccounts = {
+  newProjectKey(secret) {
+    return outcome(async () => {
+      const { id } = await this.admin(secret),
+        key = random(24);
+      this.sql.exec("INSERT OR REPLACE INTO project_keys VALUES (?, ?, ?)", id, await sha256(key), Date.now());
+      return key;
+    });
+  },
+  dropProjectKey(secret) {
+    return outcome(async () => void this.sql.exec("DELETE FROM project_keys WHERE person = ?", (await this.admin(secret)).id));
+  },
+  projectKeyAt(secret) {
+    return outcome(async () => this.one("SELECT at FROM project_keys WHERE person = ?", (await this.admin(secret)).id)?.at ?? null);
+  },
+  async mayPush(key) {
+    return Boolean(key && this.one("SELECT 1 FROM project_keys JOIN admins USING (person) WHERE hash = ?", await sha256(key)));
+  },
+};
+/** For the admin page: the version that runs, the newest one in the repository, and since when this admin has a password. */
+async function aboutProject({ env, url, accounts, secret }) {
+  const key = unwrap(await accounts.projectKeyAt(secret));
+  await bringProject(env);
+  return { url: `${url.origin}/_fabric/git`, running: projectCommit, newest: await headOf(env, PROJECT), key };
+}
+
 export default {
-  site: { "GET /_fabric/git/*": project, "POST /_fabric/git/*": { outside: true, run: project } },
+  site: {
+    "GET /_fabric/git/*": project,
+    "POST /_fabric/git/*": { outside: true, run: project },
+    "GET /api/project": aboutProject,
+    "POST /api/project-key": async ({ accounts, secret }) => ({ key: unwrap(await accounts.newProjectKey(secret)) }),
+    "POST /api/project-key-drop": async ({ accounts, secret }) => (unwrap(await accounts.dropProjectKey(secret)), {}),
+  },
   app: {
     "GET /_fabric/git/*": repository,
     "POST /_fabric/git/*": { outside: true, run: repository },
     "POST /_fabric/api/git-key": async (visit) => ({ key: unwrap(await visit.app.newKey(await visit.me())), url: `${visit.url.origin}/_fabric/git` }),
   },
   objects: {
+    Accounts: { tables: "CREATE TABLE IF NOT EXISTS project_keys (person TEXT PRIMARY KEY, hash TEXT, at INTEGER)", methods: inAccounts },
     App: {
       methods,
       state({ yours }) {

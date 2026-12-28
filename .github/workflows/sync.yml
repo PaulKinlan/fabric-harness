@@ -1,0 +1,24 @@
+# Keeps this repository and the one that fabric.codes is built from the same (docs/self-hosting.md).
+name: Sync with fabric.codes
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: sync
+jobs:
+  sync:
+    if: github.repository == 'PaulKinlan/fabric-harness'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: node scripts/sync.mjs
+        env:
+          SELVEDGE_GIT_PASSWORD: ${{ secrets.SELVEDGE_GIT_PASSWORD }}

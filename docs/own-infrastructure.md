@@ -76,7 +76,7 @@ Both codes stay after the `#` in the address, which browsers don't send to a ser
 1. **GitHub leads (first).** The project's repository goes into Artifacts, and each deploy brings it up to date from GitHub. Apps fork from it.
 2. **Artifacts leads.** Pushes and the homepage's agent change the Artifacts repository. Cloudflare's builds can deploy from an Artifacts repository on each push, so fabric.codes is then built from its own repository. GitHub pulls the changes in, and stays public because the button needs it.
 
-Until step 2, a deploy merges what admins changed on the homepage with what comes from GitHub. When both changed the same lines, the admins' homepage stays. GitHub gets their changes with a `git pull` from the site.
+Until step 2, a deploy merges what admins changed on the homepage with what comes from GitHub. When both changed the same lines, the admins' homepage stays. GitHub takes in their changes through an action. [The design for step 2](self-hosting.md) has the details.
 
 ## Approaches considered
 
