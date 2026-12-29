@@ -109,10 +109,14 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   await ends(change, 1, "It broke at first");
   await page.goto(`${at.site}/admin/changes`);
   await page.getByRole("button", { name: "Run its tests again" }).click();
-  await page.getByText(/^Its tests (are running|haven't started)/).waitFor();
+  await page.getByText(/^Its tests (are running|start by themselves)/).waitFor();
   await ends(change, 1, "not ok: <b>hello</b>");
   await page.reload();
   await page.getByText(/^Its tests failed/).waitFor();
+  // Someone who comes back to the page sees how it is now, without waiting for the next look.
+  const looks = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/changes");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await looks;
   await page.getByText("The end of the log").click();
   await page.getByText("not ok: <b>hello</b>").waitFor();
   assert.equal(await page.getByRole("button", { name: "Approve" }).count(), 0);

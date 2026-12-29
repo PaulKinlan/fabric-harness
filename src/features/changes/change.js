@@ -15,8 +15,8 @@ const fileOf = ({ path, before, after, unseen }) =>
 // A change could make its own tests pass, or do something while it is built.
 const CLOSELY = /(^|\/)[^/]*\.test\.[^/]*$|^tests\/|^scripts\/|^src\/features\/changes\/|^(package(-lock)?\.json|wrangler\.jsonc|\.npmrc)$/;
 const TESTS = {
-  waiting: "Its tests haven't started yet.",
-  running: "Its tests are running.",
+  waiting: "Its tests start by themselves in a moment. They take a minute or two, and this updates when they end.",
+  running: "Its tests are running. They take a minute or two, and this updates when they end.",
   passed: "Its tests passed. The tests that need a browser didn't run.",
   failed: "Its tests failed. Ask the agent on the homepage to mend it.",
 };
