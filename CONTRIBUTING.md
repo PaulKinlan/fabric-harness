@@ -13,7 +13,7 @@ Make a folder in `src/features/`. The build finds it, so no list has to change. 
 | `server.js` | Required. What the server gets from the feature. `src/core/features.js` lists every field |
 | `edge.js` | Lines in the menu at the edge of an app. `src/core/edge/agent.js` says how |
 | `page/` | Pages, scripts and styles. `page/x.html` is sent with `visit.page("feature/x")`. The others are at `/_fabric/page/feature/`, and each script is bundled |
-| `objects.js` | Durable Object classes of its own, and no other exports. They need a binding and a migration in `wrangler.jsonc` |
+| `objects.js` | Durable Object classes of its own, and entrypoints for them, and no other exports. The objects need a binding and a migration in `wrangler.jsonc` |
 | `*.test.mjs` | Its tests. `npm test` finds them |
 | `README.md` | What it needs to run, and what isn't clear from the code |
 

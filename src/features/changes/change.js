@@ -13,13 +13,12 @@ const fileOf = ({ path, before, after, unseen }) =>
       : make("pre", { class: "lines", tabindex: 0, "aria-label": `Changes in ${path}` }, diff([before, after]).map(([sign, line]) => make("div", { class: KIND[sign] }, `${sign} ${line}`))),
   );
 // A change could make its own tests pass, or do something while it is built.
-const CLOSELY = /(^|\/)[^/]*\.test\.[^/]*$|^tests\/|^scripts\/|^(package(-lock)?\.json|wrangler\.jsonc|\.npmrc)$/;
+const CLOSELY = /(^|\/)[^/]*\.test\.[^/]*$|^tests\/|^scripts\/|^src\/features\/changes\/|^(package(-lock)?\.json|wrangler\.jsonc|\.npmrc)$/;
 const TESTS = {
   waiting: "Its tests haven't started yet.",
   running: "Its tests are running.",
   passed: "Its tests passed. The tests that need a browser didn't run.",
   failed: "Its tests failed. Ask the agent on the homepage to mend it.",
-  unknown: "It isn't known how its tests went.",
 };
 
 /** Gives show(change). `after(said)` is for when one was approved or discarded. */
@@ -45,6 +44,7 @@ export function makeChange({ call, dialog, after }) {
         { class: "row" },
         tests.state === "passed" &&
           make("button", { type: "button", class: "primary", click: () => decide(change, { title: "Approve this change?", text: `“${title}” goes live for everyone after one more build, in a few minutes.`, label: "Approve", step: "approve", said: "Approved. It goes live when its build passes." }) }, "Approve"),
+        tests.state === "failed" && make("button", { type: "button", click: async () => after((await call("/test", { name, commit: change.commit }), "Its tests run again.")) }, "Run its tests again"),
         make("button", { type: "button", click: () => decide(change, { title: "Discard this change?", text: `“${title}” is deleted, and can't be brought back.`, label: "Discard", step: "drop", said: "Discarded." }) }, "Discard"),
       ),
       files.map(fileOf),
