@@ -14,7 +14,7 @@ const cookieName = (url) => (url.protocol === "https:" ? "__Host-selvedge" : "se
 
 // The server's own pages.
 export const ownPolicy = (env) =>
-  `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+  `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 
 // What brings the bar with the site's places (src/features/places/). The edit page has the menu instead, and needs all of its height.
 const BAR = ['<link rel="stylesheet" href="/_fabric/page/places/bar.css" /><script type="module" src="/_fabric/page/places/bar.js"></script></head>', '<nav id="places" aria-label="Site"></nav>'];

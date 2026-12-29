@@ -1,8 +1,11 @@
 // Files that go along with a message to the agent. The message names each one on a line of its own, so it stays plain text for every
 // agent, chat and list that it passes. The files themselves are in the app's object (src/features/attachments).
 export const FILE = 1_500_000, // Bytes for one file. A row in a Durable Object can hold 2 MB.
-  TOGETHER = 6_000_000,
-  COUNT = 8;
+  VIDEO = 6_000_000,
+  TOGETHER = 8_000_000,
+  COUNT = 8,
+  STILLS = 12, // For one video.
+  LONGEST = TOGETHER * 1.4 + 100_000; // As JSON, with the bytes in Base64.
 export const PICTURE = /^image\/(png|jpeg|webp|gif)$/;
 const LINE = /^\[Attached (.+) \(([a-z0-9]{16})\)\]$/;
 
@@ -27,6 +30,9 @@ export const bytes = Uint8Array.from(atob("${data}"), (c) => c.charCodeAt(0));
 /** The file, as an answer to a request. */
 export const response = () => new Response(bytes, { headers: { "content-type": type } });
 `;
+/** What an agent is told about a video, before its stills. */
+export const aboutVideo = (name, { seconds, stills, size }) =>
+  `${name} is a video of ${seconds} seconds. You can't play or hear it, but here are ${stills.length} stills from it, at ${stills.map(({ at }) => at).join(", ")} seconds. ${size && size < 1_000_000 ? "It is small enough to go into the app." : "It is too large to go into the app."}`;
 /** How to use what was put at `path`. */
 export const howToUse = (path, module) =>
   module

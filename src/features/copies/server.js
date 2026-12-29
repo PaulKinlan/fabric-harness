@@ -3,10 +3,11 @@ import { UNNAMED } from "../../core/app.js";
 import { newId, outcome, Refused, unwrap, within } from "../../core/core.js";
 import { askSite, siteOf } from "../../core/other-site.js";
 import { load, Store } from "../../core/run.js";
+import { LONGEST } from "../../core/shared/attached.js";
 import { blank } from "../../core/templates.js";
 import { forAnyone, json, plain } from "../../core/visit.js";
 
-const MOST = 11_000_000; // With attached files, in Base64.
+const MOST = LONGEST + 2_500_000; // Attached files, and an app's own.
 
 /** `attached` are files for the agent (src/features/attachments), which go with the first request. */
 async function makeApp(visit, given, attached) {

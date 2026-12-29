@@ -1,10 +1,11 @@
 // The box that a message is written in, with a button for files and one for speech. The first page and its copies load this as
 // /_fabric/lib/compose.js, and the server's script puts it into the chat of every app (shelf.js).
-import { COUNT, FILE, nameOf, TOGETHER, withAttached } from "../shared/attached.js";
+import { COUNT, FILE, nameOf, TOGETHER, VIDEO, withAttached } from "../shared/attached.js";
 import css from "./compose.css";
 import { base64Of, smaller } from "./picture.js";
-import { canSpeak, listen } from "./speech.js";
+import { canSpeak, canSpeakAlongside, listen } from "./speech.js";
 import { make } from "./ui.js";
+import { canFilm, canShare, clock, isVideo, record, stillsOf } from "./video.js";
 
 export { withAttached };
 
@@ -22,6 +23,8 @@ const drawing = (...lines) => {
 };
 const PLUS = ["M12 5v14M5 12h14"],
   CROSS = ["M7 7l10 10M17 7L7 17"],
+  CAMERA = ["M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z", "M15 11l6-3.500v9L15 13"],
+  SQUARE = ["M7 7h10v10H7z"],
   MICROPHONE = ["M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z", "M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"];
 
 const sizeOf = (bytes) => (bytes < 1000 ? `${bytes} bytes` : bytes < 1e6 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
@@ -32,8 +35,18 @@ const isText = async (blob) => {
     return false;
   }
 };
+/** A video goes along with stills from it. One that is too large, as many from a phone are, goes as its stills alone. */
+async function prepareVideo(file) {
+  const { seconds, stills } = await stillsOf(file).catch(() => {
+      throw new Error(`This browser can't open ${nameOf(file.name)}. Try it as an MP4`);
+    }),
+    fits = file.size <= VIDEO,
+    size = (fits ? file.size : 0) + stills.reduce((sum, { data }) => sum + data.length * 0.75, 0);
+  return { name: nameOf(file.name), type: file.type.split(";")[0], data: fits ? await base64Of(file) : "", seconds, stills, size, note: `${clock(seconds)}${fits ? "" : ", only stills"}`, show: `data:image/jpeg;base64,${stills[0].data}` };
+}
 /** What goes to the server for a file: { name, type, data }, and what to show of it. */
 async function prepare(file) {
+  if (isVideo(file.type)) return prepareVideo(file);
   const picture = /^image\/(?!svg)/.test(file.type),
     name = nameOf(file.name);
   let blob = file;
@@ -57,11 +70,22 @@ export function compose(box, field) {
     pick = make("input", { type: "file", multiple: true, hidden: true, "aria-label": "Files to add", change: () => (add(pick.files), (pick.value = "")) }),
     plus = make("button", { type: "button", class: "compose-button compose-add", "aria-label": "Add files", title: "Add files", click: () => pick.click() }, drawing(...PLUS)),
     speak = make("button", { type: "button", class: "compose-button compose-speak", "aria-label": "Speak", title: "Speak", "aria-pressed": "false", click: () => (listening ? listening.stop() : hear()) }, drawing(...MICROPHONE));
+  const film = make("button", { type: "button", class: "compose-button compose-film", "aria-label": "Record a video", title: "Record a video", click: () => (recording ? recording.stop() : canShare ? choose(choices.hidden) : start("camera")) }, drawing(...CAMERA)),
+    choices = make(
+      "div",
+      { class: "compose-choices", role: "group", "aria-label": "What to record", hidden: true },
+      make("button", { type: "button", class: "compose-choice", click: () => start("screen") }, "Record the screen"),
+      make("button", { type: "button", class: "compose-choice", click: () => start("camera") }, "Record with the camera"),
+    ),
+    live = Object.assign(make("video", { class: "compose-live", hidden: true, "aria-label": "What is being recorded" }), { muted: true, playsInline: true, autoplay: true });
+  film.hidden = !canFilm;
   speak.hidden = !canSpeak;
   let files = [],
     coming = Promise.resolve(),
     adding = 0,
-    listening = null;
+    listening = null,
+    recording = null,
+    starting = false;
   const say = (text = "") => (status.textContent = text);
 
   // --- Files ---
@@ -74,19 +98,20 @@ export function compose(box, field) {
           "div",
           { class: "compose-file" },
           file.show && make("img", { src: file.show, alt: file.name }),
-          !file.show && make("span", {}, file.name, make("small", {}, file.note)),
+          (!file.show || file.stills) && make("span", {}, file.name, make("small", {}, file.note)),
           make("button", { type: "button", class: "compose-button compose-remove", "aria-label": `Remove ${file.name}`, click: () => ((files = files.filter((one) => one !== file)), say(), draw(), field.focus()) }, drawing(...CROSS)),
         ),
       ),
     );
   }
-  function add(given) {
+  /** `after` is what to say when all went well. */
+  function add(given, after = "") {
     const all = [...given]; // The browser empties its own list.
     if (!all.length) return;
     say("Adding…");
     adding++;
     coming = coming.then(async () => {
-      let problem = "";
+      let problem = after;
       for (const file of all)
         try {
           if (files.length >= COUNT) throw new Error(`You can add up to ${COUNT} files to one message`);
@@ -117,16 +142,66 @@ export function compose(box, field) {
     add(event.clipboardData.files);
   });
 
+  // --- Video ---
+
+  function choose(yes) {
+    choices.hidden = !yes;
+    film.setAttribute("aria-expanded", yes);
+    if (yes) choices.firstChild.focus();
+  }
+  choices.addEventListener("keydown", (event) => event.key === "Escape" && (choose(false), film.focus()));
+  if (canShare) film.setAttribute("aria-expanded", "false");
+  const showRecording = (yes) => {
+    film.setAttribute("aria-pressed", yes);
+    film.setAttribute("aria-label", yes ? "Stop recording" : "Record a video");
+    film.title = yes ? "Stop recording" : "Record a video";
+    film.replaceChildren(drawing(...(yes ? SQUARE : CAMERA)));
+    live.hidden = !yes;
+    speak.disabled = yes; // The recording listens too.
+  };
+  async function start(what) {
+    if (starting || recording) return;
+    starting = true;
+    choose(false);
+    listening?.cancel();
+    if (files.length >= COUNT) return (starting = false), say(`You can add up to ${COUNT} files to one message`);
+    say();
+    try {
+      recording = await record(what, {
+        most: VIDEO,
+        passed: (time) => say(`Recording, ${time}. Press the square to stop.`),
+        ended({ file, problem }) {
+          listening?.cancel();
+          recording = null;
+          live.srcObject = null;
+          showRecording(false);
+          if (problem) return say(problem);
+          add([file], canSpeakAlongside ? "" : "The agent sees stills from the video, but can't hear it. Say or type what you want.");
+        },
+      });
+      live.srcObject = recording.stream;
+      showRecording(true);
+      if (canSpeakAlongside && recording.sound) hear(recording.sound); // What someone says meanwhile goes into the message.
+    } catch (error) {
+      say(error.message);
+    }
+    starting = false;
+  }
+
   // --- Speech ---
 
-  function hear() {
+  function hear(sound) {
     const before = field.value.slice(0, field.selectionStart),
       after = field.value.slice(field.selectionEnd),
       gap = (one, other) => (one && other && !/\s$/.test(one) && !/^\s/.test(other) ? " " : "");
-    say("Listening…");
-    speak.setAttribute("aria-pressed", "true");
-    speak.title = "Stop listening";
+    if (!sound) {
+      say("Listening…");
+      speak.setAttribute("aria-pressed", "true");
+      speak.title = "Stop listening";
+    }
     listening = listen({
+      sound,
+      steady: Boolean(sound),
       heard(text) {
         const start = before + gap(before, text) + text;
         field.value = start + gap(start, after) + after;
@@ -137,7 +212,7 @@ export function compose(box, field) {
         listening = null;
         speak.setAttribute("aria-pressed", "false");
         speak.title = "Speak";
-        say(problem);
+        if (!sound) say(problem);
       },
     });
   }
@@ -145,18 +220,20 @@ export function compose(box, field) {
 
   box.classList.add("compose");
   field.before(list);
-  send.before(pick, plus, status, speak);
+  field.after(live, choices);
+  send.before(pick, plus, status, film, speak);
   return {
     say,
-    /** Ends the speech, and waits for files that are still coming. Gives them, as { name, type, data }. */
+    /** Ends the speech and a recording, and waits for files that are still coming. Gives them, as the server wants them. */
     async take() {
+      await recording?.stop();
       listening?.cancel();
       await coming;
-      return files.map(({ name, type, data }) => ({ name, type, data }));
+      return files.map(({ name, type, data, seconds, stills }) => ({ name, type, data, seconds, stills }));
     },
     /** Whether there is something besides text, which has to go first. */
     get holds() {
-      return files.length > 0 || adding > 0;
+      return files.length > 0 || adding > 0 || recording !== null;
     },
     quiet: () => listening?.cancel(),
     clear() {
