@@ -36,3 +36,5 @@ await load().catch((error) => {
   $("said").textContent = "";
   $("problem").textContent = error.message;
 });
+// A phone stops the timer while the page is out of sight.
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && load().catch(() => {}));
