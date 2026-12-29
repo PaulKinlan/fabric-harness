@@ -1,7 +1,7 @@
 // What Cloudflare runs before it deploys fabric.codes: npm run build:live. When this fails, the version that is live stays.
+// A change that waits for an admin is tested with it too.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
-import { powers } from "./powers.mjs";
 
 const root = new URL("../", import.meta.url).pathname,
   SITE = "https://fabric.codes/_fabric/git"; // Anyone can read it.
@@ -12,13 +12,9 @@ const stop = (text) => {
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
 const run = (args, env = process.env) => spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env }).status === 0;
 
-// A change that nobody approved is tested on a branch (docs/self-hosting.md). Nothing in such a build may be able to put it live.
+// Cloudflare builds with a token. A change that nobody approved is tested in a container without one (src/features/changes/objects.js).
 const branch = process.env.WORKERS_CI_BRANCH;
-if (branch && branch !== "main") {
-  const found = await powers({ env: process.env, root });
-  if (found.length) stop(`This build of ${branch} could change the live site: ${found.join(", ")}. Turn off "Builds for Preview branches" in Cloudflare`);
-  console.log(`This build of ${branch} can't deploy, and can't push to main. It was given ${process.env.CLOUDFLARE_API_TOKEN ? "a token, and that was asked" : "no token"}`);
-}
+if (branch && branch !== "main") stop(`${branch} isn't main, so it isn't built here. Turn off "Builds for Preview branches" in Cloudflare`);
 
 // The build packs up the whole history, for apps to be forks of.
 if (git("rev-parse", "--is-shallow-repository") === "true")
@@ -40,4 +36,5 @@ console.log(`Running ${here.length} of ${all.length} test files. The others need
 if (!here.length) stop("There are no tests to run");
 // The tests start sites of their own. They get neither Cloudflare's token nor the name of the live Worker.
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLOUDFLARE_|WRANGLER_|WORKERS_CI)/.test(name)));
-if (!run(["--test", "--test-concurrency=3", ...here], env)) stop("A test failed, so this version doesn't go live");
+// This reporter says again at the end what failed, and an admin sees only the end.
+if (!run(["--test", "--test-reporter=spec", "--test-concurrency=3", ...here], env)) stop("A test failed, so this version doesn't go live");

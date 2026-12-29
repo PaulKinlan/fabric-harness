@@ -90,7 +90,7 @@ async function checkFeatures() {
       ],
     });
     const classes = await import(`${folder}/site.mjs`);
-    for (const [name, given] of Object.entries(classes)) if (name !== "default" && typeof given !== "function") throw new Error(`A feature's objects.js exports ${name}. Only Durable Object classes can be there`);
+    for (const [name, given] of Object.entries(classes)) if (name !== "default" && typeof given !== "function") throw new Error(`A feature's objects.js exports ${name}. Only classes can be there`);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

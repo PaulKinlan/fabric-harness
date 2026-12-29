@@ -36,20 +36,22 @@ To go back, disconnect Artifacts and connect GitHub again.
 
 ## The agent and the server's code
 
-Paul decided on 28 December 2026 that the site's own agent may change the server's code, that each change goes live only after an admin approves it, and that the tests of a change run on Cloudflare. The code is in `src/features/changes/`.
+Paul decided on 28 December 2026 that the site's own agent may change the server's code, that each change goes live only after an admin approves it, and that the tests of a change run on Cloudflare. On 29 December Paul chose a container for them, because Cloudflare's builds refuse a token that can only read the repository. The code is in `src/features/changes/`.
 
 1. An admin asks for a change to Selvedge itself under **Change this app** on the homepage. The box in the middle of that page makes a new app, whose agent has only that app's files, and says so. The agent works on a copy in the browser, and sends it to a branch `change/…` of the site's repository.
-2. Cloudflare builds that branch with `npm run build:live`, which runs the tests that need no browser.
+2. The Durable Object `Tests`, one for each commit, starts a container, which clones the repository and runs `npm run build:live` on that commit. That runs the tests that need no browser. It keeps whether they passed, and the end of the log.
 3. At `/admin/changes` the admin sees each file that changed and how the tests went. **Approve** is there only when they passed for exactly that version. It merges the branch into `main`, which is then tested again and deployed like any other push. **Discard** deletes the branch.
 
-The branches are all that is kept. Anyone who can clone the repository can read them.
+Anyone who can clone the repository can read the branches.
 
 ### What keeps it safe
 
-- A build runs the branch's own scripts. So the server asks Cloudflare before each push, and refuses when a branch would be built with any token but the one that an admin checked (`BUILDS_TEST_TOKEN`), when branches aren't built, or when their build doesn't run the tests.
-- The build of a branch first looks at what it was given, and stops when its token can see the account's Workers, can make tokens for the repositories, or its clone can push to `main` (`scripts/powers.mjs`). This finds a wrong setup with the first harmless change. It is no guard against a harmful one, which could take the check out.
+- The container gets no token, no secret and none of the site's bindings, so a harmful change finds nothing there to deploy with.
+- It has no network, except for two made-up hosts that the Worker answers (`Reach` in `objects.js`): Selvedge's repository, only to read, and packages from npm. The packages of the live version are in the image, so npm is asked only when a change has others.
+- It is thrown away after each run, and after 10 minutes at most.
+- Cloudflare's builds would run a branch's scripts with a token. So before each push the server asks Cloudflare, and refuses while **Builds for Preview branches** is on. The one exception is a build token that someone checked can't deploy (`BUILDS_TEST_TOKEN`).
 - The agent has no tool to approve. Approving needs an admin's session and a press on the page.
-- A change could weaken its own tests. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
+- A change could weaken its own tests, or say that they passed. The page says so when a change touches tests, `scripts/`, `package.json` or `wrangler.jsonc`, and an admin has to read those.
 - An approved change can do whatever the server can. The tests don't show that it is harmless, so read it.
 
 ### Apps and forks are never built
@@ -58,19 +60,16 @@ Paul decided on 28 December 2026 that this is for Selvedge's own code only. Clou
 
 ### Setting it up
 
-Until this is done, the agent is told that changes can't be tested, and pushes nothing.
+A deploy of the live site builds the container's image (`src/features/changes/container/`), so it needs Docker, which Cloudflare's builds have. The Workers Paid plan has some use of containers in it, and more costs a little. A run takes under a minute of a container with 2 processors.
+
+The site also needs to see whether Cloudflare would build a branch. Until then the agent is told so, and pushes nothing.
 
 1. In Cloudflare, under My Profile, API Tokens, make a custom token for this account with only **Workers Builds Configuration: Read**. It must be a token of a person, because the builds don't take an account's own tokens.
-2. In the Worker's settings, under Variables and Secrets, add two secrets: `BUILDS_TOKEN` with that token, and `BUILDS_ACCOUNT` with the account's id.
-3. Under Settings, Builds, Previews Base, choose **Create new token** as the API token, `npm run build:live` as the build command, and `echo Tested` as the Preview command. Cloudflare has a list of its own for the tokens of builds. The one from step 1 isn't in it, and those that are there can deploy.
-4. The new token can deploy too, at first. Under My Profile, API Tokens, edit it, remove all its permissions, and add only **Workers Builds Configuration: Read** and **Artifacts: Read**. Without the second, Cloudflare stops the build before it starts ("cannot authenticate with Cloudflare Artifacts", seen on 28 December 2026). **Artifacts: Edit** must not be there, because it makes tokens that push to `main`.
-5. Put its id in `wrangler.jsonc`, under `env.live.vars`, as `BUILDS_TEST_TOKEN`. `/admin/changes` shows the id. The site can't ask Cloudflare what a token may do, so this says that someone looked.
-6. Only then turn on **Builds for Preview branches**. A branch keeps the settings from when it was first built, so the order matters.
-
-A change's code can read the token of step 3 while it is built. With it, someone can read the build settings and logs of the account, and change nothing.
+2. In the Worker's settings, under Variables and Secrets, add two secrets: `BUILDS_TOKEN` with that token, and `BUILDS_ACCOUNT` with the account's id. `BUILDS_WORKER` in `wrangler.jsonc` is the Worker's tag.
+3. Under Settings, Builds, turn off **Builds for Preview branches**.
 
 ## Not tried yet
 
 - Whether a commit by the Worker itself starts a build, as a push through the site does.
 - The action on GitHub with a change that GitHub doesn't have yet. GitHub doesn't let it bring in changes to files in `.github/workflows/`, so make those on GitHub.
-- A build of a branch with a token that can only read. The first one should be of a harmless change, to see that `scripts/powers.mjs` finds nothing.
+- The container on Cloudflare itself. On a computer with Docker, a good change passed, a bad one failed, and one with other packages installed them.

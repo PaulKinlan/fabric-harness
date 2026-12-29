@@ -23,10 +23,9 @@ const show = makeChange({
 let shown, timer;
 async function load() {
   clearTimeout(timer);
-  const { problem, connected, changes } = await call("");
+  const { problem, changes } = await call("");
   $("setup").hidden = !problem;
-  $("missing").hidden = !connected;
-  $("missing").textContent = problem ? `Still missing: ${problem}.` : "";
+  $("missing").textContent = problem ? `${problem}.` : "";
   // Only when something is new, so that nobody loses their place while they read.
   if (shown !== JSON.stringify(changes)) $("list").replaceChildren(...changes.map(show));
   shown = JSON.stringify(changes);
