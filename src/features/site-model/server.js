@@ -143,13 +143,23 @@ const inApp = {
   },
 };
 
-/** For the first page, and for an app that isn't a copy. */
-const hear = async (visit, person) => ({ said: await hearSpeech(visit.env, (await visit.body(4_000_000)).audio, { visitor: person || (await visit.visitor()), person, app: visit.id ?? "" }) });
+/** Where only approved accounts can make apps, only they can spend the site's money. */
+async function onlyApproved(visit, person) {
+  if (visit.env.HOME && (await visit.env.METER.getByName("all").newApps()).who === "approved" && !(await visit.accounts.hasAccess(person)))
+    throw new Refused(403, "This site's model is only for approved accounts. Request access or connect your own model account", { requestAccess: `${visit.home}/_fabric/access` });
+}
+/** What is said in the sound of a video, for the first page, and for an app that isn't a copy. */
+async function hear(visit, person) {
+  await onlyApproved(visit, person);
+  const { audio } = await visit.body(4_000_000);
+  return { said: await hearSpeech(visit.env, audio, { visitor: person || (await visit.visitor()), person, app: visit.id ?? "" }) };
+}
 
 export default {
   site: {
     "POST /_fabric/api/hear": async (visit) => hear(visit, (await visit.account())?.id ?? ""),
-    "GET /api/admin-models": models, "POST /api/admin-settings": change,
+    "GET /api/admin-models": models,
+    "POST /api/admin-settings": change,
   },
   app: {
     async "POST /_fabric/api/hear"(visit) {
@@ -162,6 +172,7 @@ export default {
         person = visit.payer ?? account;
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
       if (copy) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
+      await onlyApproved(visit, person);
       // The limit is for the account, and for the IP address only when nobody is signed in.
       return askSiteModel(visit.env, await visit.body(12_000_000), { visitor: person || (await visit.visitor()), person, app: visit.id });
     },
@@ -175,5 +186,13 @@ export default {
       methods,
     },
   },
-  state: async ({ env }, { from }) => ({ siteModel: !from && (await siteModel(env)) }),
+  state: async (visit, { from }) => {
+    if (from || !(await siteModel(visit.env))) return { siteModel: false };
+    if (visit.env.HOME && (await visit.env.METER.getByName("all").newApps()).who === "approved") {
+      const { account } = unwrap(await visit.app.asker(await visit.me())),
+        person = visit.payer ?? account;
+      if (!(await visit.accounts.hasAccess(person))) return { siteModel: false };
+    }
+    return { siteModel: true };
+  },
 };

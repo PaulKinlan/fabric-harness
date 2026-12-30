@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:live": "node scripts/live.mjs",
-    "dev": "npm run build && wrangler dev --var HOME:localhost",
+    "dev": "npm run build && wrangler dev --var HOME:localhost --var PRIVATE:off --var NEW_APPS_WHO:anyone",
     "dev:one": "npm run build && wrangler dev",
     "deploy": "node scripts/deploy.mjs",
     "test": "npm run build && node --test --test-concurrency=6 \"tests/*.test.mjs\" \"src/**/*.test.mjs\""
@@ -48,6 +48,9 @@
       },
       "SITE_MODEL": {
         "description": "Leave this `off`, and the other `SITE_` settings as they are. They are for a site that pays for its visitors' model."
+      },
+      "PRIVATE": {
+        "description": "Leave this `on` to keep your deployed app private until you approve accounts (or turn it off in the app's Access & privacy menu)."
       }
     }
   }

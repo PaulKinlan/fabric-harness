@@ -6,7 +6,7 @@ Makes new apps: a blank one (`POST /_fabric/start`), a fork of the homepage or a
 
 These live in the Meter called `all` (`newApps` and `changeNewApps`), and admins change them at `/admin`. The `NEW_APPS_WHO`, `NEW_APPS_EACH` and `NEW_APPS_ALL` vars in `wrangler.jsonc` count only until an admin changes them.
 
-- `who` is `anyone`, `account` (people need an account, made with a passkey) or `nobody`. When an account is needed and the visitor has none, the server refuses with 401 and `signIn`: the sign-in page, with `?back=` for the page to come back to.
+- `who` is `anyone`, `account` (people need an account, made with a passkey), `approved` (people need a passkey, a verified email and admin approval via `src/features/access`), or `nobody`. When an account is needed and the visitor has none, the server refuses with 401 and `signIn`: the sign-in page, with `?back=` for the page to come back to. When approval is needed and the signed-in account isn't approved, the server refuses with 403 and `requestAccess` (`/_fabric/access`).
 - `each` is how many new apps a day each account, or each visitor's address when nobody is signed in, can make. `all` is the same for everyone together. Both are counted in the Meter called `apps`, with the keys `acct:<id>`, `ip:<hash>` and `everyone`. Either being 0 turns new apps off, as `nobody` does, with a 403.
 
 A guarded check runs before anything else the request would do: it reads the settings and the request's account, then the body, a copy, or another site. It is read once per request (`allowed`), and `makeApp` takes what it gave.

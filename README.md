@@ -38,7 +38,7 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. It is
 - An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at a number of dollars a day, which admins set.
 - A secret called `ADMIN_CODE`, for the first admin.
 - The domain set up for Email Sending in Cloudflare, for [answers by mail](src/features/inbox/README.md).
-- On the live site, new apps need a passkey first: anyone there may make a few a day, and all of them together a few more. `NEW_APPS_WHO`, `NEW_APPS_EACH` and `NEW_APPS_ALL` in `wrangler.jsonc` are where those start, `NEW_ACCOUNTS_EACH` limits new passkeys for each address, and [admins](src/features/admin/README.md) change the first three at `/admin`.
+- On the live site, new apps and the site's model require an approved account: people create a passkey, verify their email address and name at `/_fabric/access`, and an admin approves them at `/admin/access`. `NEW_APPS_WHO`, `NEW_APPS_EACH` and `NEW_APPS_ALL` in `wrangler.jsonc` are where those start, `NEW_ACCOUNTS_EACH` limits new passkeys for each address, and [admins](src/features/admin/README.md) change the first three at `/admin`.
 
 Each app's repository is a fork of `selvedge`. `https://fabric.codes/_fabric/git` serves it.
 
@@ -57,7 +57,7 @@ The last one prints a link that makes you the owner. After that, `npm run deploy
 
 The button copies this repository to your GitHub or GitLab, and Cloudflare deploys that copy after each push. The app itself comes into the site's own repository in Artifacts, not into that copy.
 
-A clone of this repository deploys in the same way, as a blank page. `npm run dev:one` runs such a site on your own computer.
+A clone of this repository deploys in the same way, as a blank page. `npm run dev:one` runs such a site on your own computer. Self-hosted forks start private (`PRIVATE: "on"`): only the owner and approved accounts can open the app, read its source, or clone its git repo. The owner toggles privacy and approves requests from **Access & privacy** in the app's menu (`/_fabric/access/admin`). On a multi-app site, `NEW_APPS_WHO` defaults to `"approved"` and `PRIVATE` can be turned on at `/admin/access`.
 
 ## Licence
 

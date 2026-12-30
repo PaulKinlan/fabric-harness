@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/access/access.css" />
+    <title>Request access · Selvedge</title>
+    <script type="module" src="/_fabric/page/access/access.js"></script>
+  </head>
+  <body class="card access">
+    <main>
+      <h1>Request access</h1>
+      <p id="intro" class="note">To keep this site safe and within budget, an admin approves each account before it can make apps or use the site's model.</p>
+
+      <ol class="steps" aria-label="Progress">
+        <li id="step-passkey" class="step">
+          <div class="step-head">
+            <h2>1. Create a passkey</h2>
+            <span class="badge" id="badge-passkey"></span>
+          </div>
+          <p id="passkey-note"></p>
+          <p id="passkey-action" hidden><a id="passkey-link" class="button primary" href="/sign-in?back=/_fabric/access">Create a passkey or sign in</a></p>
+        </li>
+
+        <li id="step-email" class="step">
+          <div class="step-head">
+            <h2>2. Verify your email and name</h2>
+            <span class="badge" id="badge-email"></span>
+          </div>
+          <p id="email-note"></p>
+          <form id="request" action="/_fabric/access/request" method="POST" hidden>
+            <div class="field">
+              <label for="name">Your name</label>
+              <input id="name" name="name" type="text" maxlength="80" autocomplete="name" enterkeyhint="next" required />
+            </div>
+            <div class="field">
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" maxlength="254" autocomplete="email" spellcheck="false" enterkeyhint="done" required />
+            </div>
+            <div class="row">
+              <button type="submit" id="send" class="primary">Send verification email</button>
+              <button type="button" id="cancel-edit" hidden>Cancel</button>
+            </div>
+          </form>
+          <div id="email-actions" class="row" hidden>
+            <button type="button" id="edit-email">Change email or resend</button>
+          </div>
+        </li>
+
+        <li id="step-approval" class="step">
+          <div class="step-head">
+            <h2>3. Wait for approval</h2>
+            <span class="badge" id="badge-approval"></span>
+          </div>
+          <p id="approval-note"></p>
+          <div id="approval-actions" class="row" hidden>
+            <button type="button" id="refresh">Check status</button>
+            <a id="go-home" class="button primary" href="/" hidden>Go to Selvedge</a>
+          </div>
+        </li>
+      </ol>
+
+      <p id="done" role="status"></p>
+      <p id="problem" role="alert"></p>
+      <noscript>This page needs JavaScript.</noscript>
+    </main>
+  </body>
+</html>

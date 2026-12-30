@@ -17,7 +17,7 @@ root.adoptedStyleSheets = [sheet];
 async function post(address, body = {}) {
   const response = await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${response.status}`), { signIn: answer.signIn });
+  if (!response.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${response.status}`), { signIn: answer.signIn, requestAccess: answer.requestAccess });
   return answer;
 }
 
@@ -55,6 +55,7 @@ async function copyAndAsk(text, given) {
       await keep("chat", text, files ?? []);
       return location.assign(error.signIn);
     }
+    if (error.requestAccess) return location.assign(error.requestAccess);
     chat.show(talk, { note: `The copy wasn't made: ${error.message}` });
   }
 }
@@ -87,3 +88,12 @@ else
     ...links.map(({ href, text }) => make("a", { href }, text)),
     make("button", { type: "button", click: doing(async () => (await post("/api/sign-out"), location.reload())) }, `Sign out ${user.name}`),
   );
+fetch("/_fabric/access/status")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((access) => {
+    if (!access?.required || access.approved) return;
+    yours.prepend(
+      make("a", { href: "/_fabric/access" }, access.signedIn && access.request?.verified && access.request.status === "pending" ? "Access pending" : "Request access"),
+    );
+  })
+  .catch(() => {});

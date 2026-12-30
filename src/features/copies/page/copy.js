@@ -12,6 +12,7 @@ go.addEventListener("click", async () => {
     const response = await fetch("/_fabric/copy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(app ? { app } : { from }) }),
       answer = await response.json();
     if (answer.signIn) return location.assign(answer.signIn);
+    if (answer.requestAccess) return location.assign(answer.requestAccess);
     if (!response.ok) throw new Error(answer.error);
     location.replace(answer.enter);
   } catch (error) {

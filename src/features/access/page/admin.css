@@ -1,0 +1,40 @@
+.access-admin .notice {
+  max-width: 72ch;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--indigo);
+  border-radius: 6px;
+  background: light-dark(#eef0f8, #1d2740);
+}
+.access-admin #privacy-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.access-admin .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.access-admin .subtle {
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+.access-admin .status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: light-dark(#eef0f8, #222d4a);
+  color: var(--faint);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.access-admin .status-badge.ok {
+  background: light-dark(#e3f1e8, #1c3a2b);
+  color: light-dark(#1f5c37, #9ee0b5);
+}
+.access-admin .status-badge.warn {
+  background: light-dark(#fbe9ec, #422028);
+  color: var(--madder);
+}

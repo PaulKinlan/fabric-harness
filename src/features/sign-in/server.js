@@ -38,6 +38,10 @@ async function enter(visit) {
     { app, claim } = await visit.body(1000);
   if (!user) throw new Refused(401, "Sign in first");
   if (!ID.test(app ?? "")) throw new Refused(404, "There is no app here");
+  if (env.HOME && (await env.METER.getByName("all").privacy()) && !(await accounts.hasAccess(user.id)))
+    throw new Refused(403, "This site is private. Your account hasn't been approved yet", { requestAccess: `${visit.home}/_fabric/access` });
+  if (claim && env.HOME && (await env.METER.getByName("all").newApps()).who === "approved" && !(await accounts.hasAccess(user.id)))
+    throw new Refused(403, "Your account doesn't have access yet. Verify your email and wait for an admin to approve it", { requestAccess: `${visit.home}/_fabric/access` });
   if (claim && !(await accounts.mayAdd(user.id))) throw new Refused(409, "You can have up to 100 apps");
   const { claimed, title, ticket } = unwrap(await env.APPS.getByName(app).welcome(personOf(user), claim)); // The app's code isn't told who is an admin.
   if (claimed) await accounts.addApp(user.id, app, title);

@@ -2,8 +2,9 @@
 async function fork() {
   const response = await fetch("/_fabric/fork", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
     answer = await response.json().catch(() => ({})),
-    { enter, error, signIn } = answer;
+    { enter, error, signIn, requestAccess } = answer;
   if (signIn) return location.assign(signIn);
+  if (requestAccess) return location.assign(requestAccess);
   if (!response.ok) throw new Error(error ?? `The server answered ${response.status}`);
   if (error) throw new Error(error);
   location.assign(enter);

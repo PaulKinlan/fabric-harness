@@ -23,16 +23,18 @@ const mustHavePassword = (text) => new Response(text, { status: 401, headers: { 
 async function project({ request, env, url, path: address, accounts }) {
   const path = address.slice(PLACE.length);
   if (!["info/refs", "git-upload-pack", "git-receive-pack"].includes(path)) throw new Refused(404, "Not found");
-  if (writesTo(path, url) && !(await accounts.mayPush(keyOf(request)))) return mustHavePassword("This needs an admin's git password, from the admin page");
+  const isPrivate = await env.METER.getByName("all").privacy();
+  if ((isPrivate || writesTo(path, url)) && !(await accounts.mayPush(keyOf(request)))) return mustHavePassword("This needs an admin's git password, from the admin page");
   if (path === "info/refs") await bringProject(env);
   return (await passGit(env, PROJECT, path, request)).response;
 }
 
-function repository({ request, url, path: address, app }) {
+async function repository({ request, env, url, path: address, app }) {
   const path = address.slice(PLACE.length);
   if (!["info/refs", "git-upload-pack", "git-receive-pack"].includes(path)) throw new Refused(404, "Not found");
   if (Number(request.headers.get("content-length")) > 20_000_000) throw new Refused(413, "That is too large");
-  return app.git(keyOf(request), writesTo(path, url), path, request);
+  const isPrivate = await env.METER.getByName("all").privacy();
+  return app.git(keyOf(request), writesTo(path, url), path, request, isPrivate);
 }
 
 const methods = {
@@ -46,12 +48,12 @@ const methods = {
   },
   // Anyone can clone, as anyone can read an app's source. Only its owner has the password to push. Another feature can take other
   // passwords with on.gitKey({ key }), and says there who has it, which the step then names.
-  async git(key, writes, path, request) {
+  async git(key, writes, path, request, isPrivate = false) {
     if (!this.read("about")) return new Response("There is no app here", { status: 404 });
     const { id, draft } = this.need();
     if (draft) return new Response("This app is a draft, and has no repository yet", { status: 404 });
     let from;
-    if (writes) {
+    if (writes || isPrivate) {
       const own = key && (await sha256(key)) === this.read("key");
       if (key && !own) from = (await Promise.all(this.tell("gitKey", { key }))).find(Boolean);
       if (!own && !from)
