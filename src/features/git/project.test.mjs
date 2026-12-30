@@ -54,9 +54,21 @@ test("an admin pushes with a password of their own, and a copy elsewhere stays t
   await page.getByLabel("Setup code").fill(CODE);
   await page.getByRole("button", { name: "Become an admin" }).click();
   await page.getByText(/^The newest version is live/).waitFor();
-  await page.getByRole("button", { name: "Make a git password" }).click();
-  await page.locator("#key code").waitFor();
-  const password = await page.locator("#key code").textContent();
+  // One for each program.
+  const newPassword = async (name) => {
+    await page.getByLabel("What the new password is for").fill(name);
+    await page.getByRole("button", { name: "Make a git password" }).click();
+    await page.getByText(`The password for “${name}”`).waitFor();
+    return page.locator("#key code").textContent();
+  };
+  const password = await newPassword("GitHub"),
+    agents = await newPassword("An agent"),
+    keys = async () => (await api("project")).json.keys;
+  assert.notEqual(password, agents);
+  assert.deepEqual((await keys()).map((one) => [one.name, one.used]), [["GitHub", null], ["An agent", null]]);
+  assert.equal((await api("project-key", { name: " " })).status, 400);
+  assert.equal((await api("project-key", { name: "github" })).status, 409);
+  assert.equal((await api("project-key-drop", { id: 99 })).status, 404);
   if (shots) await page.locator("section", { has: page.locator("#project-title") }).screenshot({ path: `${shots}/project.png` });
 
   const mine = `${folder}/mine`,
@@ -70,7 +82,7 @@ test("an admin pushes with a password of their own, and a copy elsewhere stays t
   await git("push", "-q", as(password), "main");
   const pushed = await git("rev-parse", "HEAD");
   // It is there, and the server that runs is still the one from before, until a build.
-  assert.deepEqual({ ...(await api("project")).json, key: 0 }, { url: address, running: first, newest: pushed, key: 0 });
+  assert.deepEqual({ ...(await api("project")).json, keys: 0 }, { url: address, running: first, newest: pushed, keys: 0 });
   await page.reload();
   await page.getByText(/goes live when its build passes/).waitFor();
 
@@ -128,9 +140,18 @@ test("an admin pushes with a password of their own, and a copy elsewhere stays t
   await assert.rejects(sync(password), /by hand/);
   assert.deepEqual(await tips(), were);
 
-  await page.getByRole("button", { name: "Remove my password" }).click();
+  // Revoking one leaves the other.
+  const used = await keys();
+  assert.ok(used[0].used > used[0].at);
+  assert.equal(used[1].used, null);
+  await page.reload();
+  await page.getByRole("button", { name: "Revoke GitHub" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
   await page.getByText("It doesn't work any more").waitFor();
+  assert.deepEqual((await keys()).map((one) => one.name), ["An agent"]);
   await writeFile(`${mine}/README.md`, "Late");
   await git("commit", "-qam", "Late");
-  await assert.rejects(git("push", "-q", as(password), "main"));
+  await git("pull", "-q", "--rebase", "-X", "theirs", address, "main");
+  await assert.rejects(git("push", "-q", as(password), "main"), /Authentication failed|401|could not read/);
+  await git("push", "-q", as(agents), "main");
 });

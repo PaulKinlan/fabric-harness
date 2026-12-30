@@ -10,7 +10,7 @@ Written on 28 December 2026. Paul asked for it that day: "the homepage and the i
                                                     └─> GitHub, within about 15 minutes
 
 - **The repository** is `selvedge` in Cloudflare Artifacts. `https://fabric.codes/_fabric/git` serves it, and anyone can clone it.
-- **Admins push to it** with a git password of their own, from `/admin`. The password ends when someone removes it, or is no longer an admin.
+- **Admins push to it** with a git password from `/admin`. An admin can have several, each with a name, such as one for each agent or program, and can revoke one without touching the others. The page shows when each was made and last used, but never the password again. None of them work once their admin isn't one.
 - **Cloudflare builds it** after each change of `main`, with `npm run build:live` and then `npx wrangler deploy --env live`. When a test fails, the live version stays, and `/admin` shows that the newest version isn't live yet.
 - **The tests there** are the ones that need no browser. The others run before a push, with `npm test`.
 - **The homepage's agent** commits to the same repository. Its changes are live at once, as before, and the build that follows brings the server to the same commit.
@@ -21,7 +21,7 @@ Written on 28 December 2026. Paul asked for it that day: "the homepage and the i
 Paul switched fabric.codes over on 28 December 2026. For another site, the order matters, because a push to Artifacts that GitHub doesn't have would keep the next build from GitHub out of the repository.
 
 1. Deploy a version that has this.
-2. At `/admin`, make a git password. Save it in the GitHub repository as an Actions secret called `SELVEDGE_GIT_PASSWORD`.
+2. At `/admin`, make a git password for GitHub. Save it in the GitHub repository as an Actions secret called `SELVEDGE_GIT_PASSWORD`.
 3. Check that the action ran, and that both repositories have the same newest commit.
 4. In Cloudflare, open the Worker `selvedge`, then Settings and Builds. Disconnect GitHub. Connect the Artifacts repository `selvedge` in the namespace `selvedge`, with `npm run build:live` as the build command and `npx wrangler deploy --env live` as the deploy command.
 5. Push a small change to the site's repository, and see it go live and arrive on GitHub.
