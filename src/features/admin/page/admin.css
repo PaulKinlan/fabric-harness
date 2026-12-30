@@ -109,6 +109,13 @@
   display: block;
   margin-bottom: 4px;
 }
+/* Side by side, a label of two lines doesn't push its own field down. */
+@media (min-width: 600px) {
+  .field:not(.wide) label {
+    min-height: 2lh;
+    align-content: end;
+  }
+}
 .save {
   display: flex;
   align-items: center;
@@ -190,6 +197,9 @@
   border-bottom: 1px solid var(--line);
   text-align: start;
   white-space: nowrap;
+}
+.admin :is(th, td):last-child {
+  padding-right: 0;
 }
 .admin th {
   color: var(--faint);
