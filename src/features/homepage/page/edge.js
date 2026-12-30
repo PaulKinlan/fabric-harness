@@ -6,6 +6,7 @@ import { compose, ONLY_FILES, withAttached } from "../../../core/edge/compose.js
 import { inEditor } from "../../../core/edge/framed.js";
 import css from "./edge.css";
 import { make } from "../../../core/edge/ui.js";
+import assets from "../../../../dist/assets.json";
 
 const host = document.createElement("selvedge-home"),
   root = host.attachShadow({ mode: "open" }),
@@ -94,7 +95,7 @@ const doing = (work) => async (event) => {
 };
 const { user, links } = await (await fetch("/api/me")).json();
 if (inEditor) place.remove();
-else if (user?.admin) import("/_fabric/agent.js").catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
+else if (user?.admin) import(`/_fabric/agent.js?v=${assets["agent.js"] ?? ""}`).catch((error) => (problem.textContent = `The agent didn't start: ${error.message}`));
 else visitorsChat();
 if (!user) yours.append(make("a", { href: "/sign-in" }, "Sign in"));
 else

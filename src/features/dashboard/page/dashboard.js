@@ -243,6 +243,13 @@ $("add").addEventListener(
     await load("The passkey was added.");
   }),
 );
+$("sign-out-others").addEventListener(
+  "click",
+  doing(async () => {
+    await change("sign-out-others");
+    say("Your other devices are signed out, here and in your apps. You stay signed in here.");
+  }),
+);
 $("sign-out").addEventListener(
   "click",
   doing(async () => {

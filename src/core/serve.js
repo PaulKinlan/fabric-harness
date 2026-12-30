@@ -1,5 +1,6 @@
 // The answer of an app's own code, as a browser gets it.
 import { waitUntil } from "cloudflare:workers";
+import assets from "../../dist/assets.json";
 import { readBytes } from "./core.js";
 
 // The edit page sets this cookie while its preview is open. The owner then gets what isn't published yet, and nobody else does.
@@ -35,7 +36,10 @@ export const appPolicy = (env) =>
 const OWN_HEADERS =
   /^(set-cookie|clear-site-data|service-worker-allowed|strict-transport-security|content-security-policy.*|access-control-.*|link|refresh|report-to|reporting-endpoints|nel|document-policy.*|.*-authenticate|alt-svc|content-length|content-encoding|transfer-encoding)$/;
 // The agent's script takes a moment to come. Until then, what the app asks of `selvedge` waits for it.
-export const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js"></script>`;
+export const TAIL = `<script>{let ready;const all=new Promise(yes=>ready=yes);window.selvedge={ready,ask:(...a)=>all.then(s=>s.ask(...a)),undo:()=>all.then(s=>s.undo())}}</script><script type="module" src="/_fabric/agent.js?v=${assets["agent.js"] ?? ""}"></script>`;
+// Listens from the start of the page for the app's own uncaught errors, so the owner can see them (edge/agent.js sends them). It is a
+// file of its own, because the homepage's policy allows no inline script.
+const CAPTURE = `<script src="/_fabric/page/core/faults.js?v=${assets["page/core/faults.js"] ?? ""}"></script>`;
 // The app's answer. A page gets the policy, and at its end the script that brings the agent.
 function shown(body, { status, headers }, { policy, tail }) {
   const kept = new Headers(headers.filter(([name]) => !OWN_HEADERS.test(name.toLowerCase())));
@@ -46,7 +50,14 @@ function shown(body, { status, headers }, { policy, tail }) {
   const response = new Response([101, 204, 205, 304].includes(status) ? null : body, { status: status === 101 ? 500 : status, headers: kept });
   if (!/^text\/html/i.test(kept.get("content-type") ?? "")) return response;
   response.headers.append("cache-control", "no-transform"); // As in Visit.page().
+  let head = false;
   return new HTMLRewriter()
-    .onDocument({ end: (end) => void end.append(tail, { html: true }) })
+    .on("head", {
+      element: (element) => {
+        head = true;
+        element.prepend(CAPTURE, { html: true });
+      },
+    })
+    .onDocument({ end: (end) => void (head || end.append(CAPTURE, { html: true }), end.append(tail, { html: true })) })
     .transform(response);
 }
