@@ -472,7 +472,7 @@ test("a paired agent gets a long video's pictures six at a time, and old files m
   const rest = await read(id, 24);
   assert.deepEqual([rest.length, atob(rest[1].data)], [3, "still 6"]);
 
-  const status = (id, how = "") => page.evaluate(async (path) => (await fetch(path)).status, `/_fabric/attached/${id}${how}`);
+  const status = (id, how = "") => page.evaluate(async (path) => (await fetch(path, { cache: "no-store" })).status, `/_fabric/attached/${id}${how}`);
   for (let i = 0; i < 9; i++) await send(5_999_999 - (5_999_999 % 3));
   assert.equal(await status(id), 200); // 54 MB so far.
   const last = await send(5_999_997);

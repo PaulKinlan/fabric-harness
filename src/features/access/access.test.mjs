@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { at, person as visitor, useBrowser } from "../../../tests/browser.mjs";
 import { agentAt, pair, person } from "../../../tests/people.mjs";
 import { ask } from "../../../tests/site.mjs";
+import { wavHead } from "../../core/shared/sound.js";
 
 const CODE = "a-setup-code-for-access-tests";
 useBrowser({ NEW_APPS_WHO: "approved", MAIL_FROM: "answers@example.com", ADMIN_CODE: CODE, SITE_MODEL: "on", SITE_MODEL_EACH: "100" });
@@ -140,7 +141,7 @@ test("passkey, email verification, admin approval, decline, revoke, and billing 
   const bobAppEntered = (await ask(bobApp.enter)).headers["set-cookie"][0].split(";")[0];
   const bobModelOk = await ask(`${new URL(bobApp.url).origin}/_fabric/api/model`, { body: question, cookie: bobAppEntered });
   assert.equal(bobModelOk.status, 200, bobModelOk.text);
-  assert.deepEqual((await ask(`${new URL(bobApp.url).origin}/_fabric/api/hear`, { body: { audio: "aGk=" }, cookie: bobAppEntered })).json, { said: [{ at: 1.2, text: "Make it blue." }] });
+  assert.deepEqual((await ask(`${new URL(bobApp.url).origin}/_fabric/api/hear`, { body: { audio: Buffer.concat([wavHead(32_000), Buffer.alloc(32_000)]).toString("base64") }, cookie: bobAppEntered })).json, { said: [{ at: 1.2, text: "Make it blue." }] });
   const madeByAgent = await bobAgent("make_app", { title: "Agent App" });
   assert.equal(madeByAgent.title, "Agent App");
 
