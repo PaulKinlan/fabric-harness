@@ -191,30 +191,39 @@ function showApps({ apps, drafts, count, people, usage, home }) {
 }
 
 async function showProject() {
-  const { url, running, newest, key } = await call("project"),
+  const { url, running, newest, keys } = await call("project"),
     same = running === newest;
   $("running").textContent = same
     ? `The newest version is live: ${running.slice(0, 7)}.`
     : `Version ${running.slice(0, 7)} is live. The newest in the repository is ${newest?.slice(0, 7) ?? "missing"}. It goes live when its build passes, which takes a few minutes.`;
   $("clone").textContent = `git clone ${url} selvedge`;
-  $("new-key").textContent = key ? "Make a new git password" : "Make a git password";
-  $("drop-key").hidden = !key;
+  table(
+    "keys",
+    ["Password for", "Made", "Last used", ""],
+    keys.map((one) => {
+      const button = make("button", { type: "button", textContent: "Revoke", ariaLabel: `Revoke ${one.name}` });
+      button.addEventListener(
+        "click",
+        doing(button, async () => {
+          if (!(await sure(`Revoke “${one.name}”?`, "Whatever uses this password can't push any more. Your other passwords go on working.", "Revoke"))) return;
+          await call("project-key-drop", { id: one.id });
+          await showProject();
+          $("key").textContent = `“${one.name}” is revoked. It doesn't work any more.`;
+        }),
+      );
+      return [one.name, date(one.at), one.used ? date(one.used) : "Not yet", button];
+    }),
+    "No passwords yet",
+  );
 }
 $("new-key").addEventListener(
-  "click",
-  doing($("new-key"), async () => {
-    if (!$("drop-key").hidden && !(await sure("Make a new git password?", "Your old one stops working, also where a program uses it.", "Make a new one"))) return;
-    const { key } = await call("project-key", {});
+  "submit",
+  doing($("new-key").querySelector("button"), async () => {
+    const name = $("key-name").value.trim(),
+      { key } = await call("project-key", { name });
+    $("key").replaceChildren(`The password for “${name}”, which isn't shown again. Git asks for it when you push, and takes any user name: `, make("code", { textContent: key }));
+    $("key-name").value = "";
     await showProject();
-    $("key").replaceChildren("Your password, which isn't shown again. Git asks for it when you push, and takes any user name: ", make("code", { textContent: key }));
-  }),
-);
-$("drop-key").addEventListener(
-  "click",
-  doing($("drop-key"), async () => {
-    await call("project-key-drop", {});
-    await showProject();
-    $("key").textContent = "Removed. It doesn't work any more.";
   }),
 );
 

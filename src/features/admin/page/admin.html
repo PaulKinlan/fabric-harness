@@ -99,10 +99,16 @@
           <p id="running"></p>
           <p class="note">The repository is on this site. A push to its main branch goes live after the build and its tests, so a password for it is as good as being an admin.</p>
           <p><code id="clone"></code></p>
-          <div class="row">
-            <button id="new-key" type="button">Make a git password</button>
-            <button id="drop-key" type="button" hidden>Remove my password</button>
-          </div>
+          <h3>Your git passwords</h3>
+          <p class="note">Make one for each agent or program, so that you can revoke one and the others go on working. Other admins have their own, which aren't shown here.</p>
+          <div class="scroll"><table id="keys"></table></div>
+          <form id="new-key">
+            <label for="key-name">What the new password is for</label>
+            <div class="row">
+              <input id="key-name" name="name" maxlength="60" autocomplete="off" placeholder="Claude Code on my laptop" required />
+              <button>Make a git password</button>
+            </div>
+          </form>
           <p id="key" role="status"></p>
           <p><a href="/admin/changes">Changes that the agent prepared</a></p>
         </section>

@@ -84,36 +84,53 @@ const methods = {
   },
 };
 
-// The passwords for Selvedge's own repository, one for each admin. It ends when they are no longer an admin.
+// The passwords for Selvedge's own repository. An admin can have several, such as one for each agent, and only their hashes are kept. They
+// don't work while their admin isn't one. project_keys is from when there was one for each admin: it is copied, and a server that goes back
+// to that version still finds it.
+const PASSWORDS = `CREATE TABLE IF NOT EXISTS project_keys (person TEXT PRIMARY KEY, hash TEXT, at INTEGER);
+  CREATE TABLE IF NOT EXISTS project_passwords (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, name TEXT, hash TEXT UNIQUE, at INTEGER, used INTEGER);
+  INSERT OR IGNORE INTO project_passwords (person, name, hash, at) SELECT person, 'First password', hash, at FROM project_keys`,
+  MOST = 50;
 const inAccounts = {
-  newProjectKey(secret) {
+  newProjectKey(secret, given) {
     return outcome(async () => {
       const { id } = await this.admin(secret),
-        key = random(24);
-      this.sql.exec("INSERT OR REPLACE INTO project_keys VALUES (?, ?, ?)", id, await sha256(key), Date.now());
-      this.audit?.({ actor: id, action: "project-key.create", detail: "" });
+        name = String(given ?? "").replace(/\s+/g, " ").trim().slice(0, 60),
+        key = random(24),
+        hash = await sha256(key);
+      if (!name) throw new Refused(400, "Say what the password is for");
+      const { count, same } = this.one("SELECT COUNT(*) AS count, SUM(name = ? COLLATE NOCASE) AS same FROM project_passwords WHERE person = ?", name, id);
+      if (same) throw new Refused(409, `You have a password called ${name} already. Choose another name, or revoke that one first`);
+      if (count >= MOST) throw new Refused(409, `You have ${MOST} passwords. Revoke one first`);
+      this.sql.exec("INSERT INTO project_passwords (person, name, hash, at) VALUES (?, ?, ?, ?)", id, name, hash, Date.now());
+      this.audit?.({ actor: id, action: "project-key.create", detail: name });
       return key;
     });
   },
-  dropProjectKey(secret) {
+  dropProjectKey(secret, given) {
     return outcome(async () => {
-      const { id } = await this.admin(secret);
-      this.sql.exec("DELETE FROM project_keys WHERE person = ?", id);
-      this.audit?.({ actor: id, action: "project-key.drop", detail: "" });
+      const { id } = await this.admin(secret),
+        { hash, name } = this.one("SELECT hash, name FROM project_passwords WHERE person = ? AND id = ?", id, Number(given) || 0) ?? {};
+      if (!hash) throw new Refused(404, "That password is gone already");
+      this.sql.exec("DELETE FROM project_keys WHERE hash = ?", hash);
+      this.sql.exec("DELETE FROM project_passwords WHERE hash = ?", hash);
+      this.audit?.({ actor: id, action: "project-key.revoke", detail: name });
     });
   },
-  projectKeyAt(secret) {
-    return outcome(async () => this.one("SELECT at FROM project_keys WHERE person = ?", (await this.admin(secret)).id)?.at ?? null);
+  projectKeys(secret) {
+    return outcome(async () => this.sql.exec("SELECT id, name, at, used FROM project_passwords WHERE person = ? ORDER BY at, id", (await this.admin(secret)).id).toArray());
   },
   async mayPush(key) {
-    return Boolean(key && this.one("SELECT 1 FROM project_keys JOIN admins USING (person) WHERE hash = ?", await sha256(key)));
+    const found = key && this.one("SELECT project_passwords.id FROM project_passwords JOIN admins USING (person) WHERE hash = ?", await sha256(key));
+    if (found) this.sql.exec("UPDATE project_passwords SET used = ? WHERE id = ?", Date.now(), found.id);
+    return Boolean(found);
   },
 };
-/** For the admin page: the version that runs, the newest one in the repository, and since when this admin has a password. */
+/** For the admin page: the version that runs, the newest one in the repository, and the passwords of this admin. */
 async function aboutProject({ env, url, accounts, secret }) {
-  const key = unwrap(await accounts.projectKeyAt(secret));
+  const keys = unwrap(await accounts.projectKeys(secret));
   await bringProject(env);
-  return { url: `${url.origin}/_fabric/git`, running: projectCommit, newest: await headOf(env, PROJECT), key };
+  return { url: `${url.origin}/_fabric/git`, running: projectCommit, newest: await headOf(env, PROJECT), keys };
 }
 
 export default {
@@ -121,8 +138,8 @@ export default {
     "GET /_fabric/git/*": project,
     "POST /_fabric/git/*": { outside: true, run: project },
     "GET /api/project": aboutProject,
-    "POST /api/project-key": async ({ accounts, secret }) => ({ key: unwrap(await accounts.newProjectKey(secret)) }),
-    "POST /api/project-key-drop": async ({ accounts, secret }) => (unwrap(await accounts.dropProjectKey(secret)), {}),
+    "POST /api/project-key": async (visit) => ({ key: unwrap(await visit.accounts.newProjectKey(visit.secret, (await visit.body()).name)) }),
+    "POST /api/project-key-drop": async (visit) => (unwrap(await visit.accounts.dropProjectKey(visit.secret, (await visit.body()).id)), {}),
   },
   app: {
     "GET /_fabric/git/*": repository,
@@ -130,7 +147,7 @@ export default {
     "POST /_fabric/api/git-key": async (visit) => ({ key: unwrap(await visit.app.newKey(await visit.me())), url: `${visit.url.origin}/_fabric/git` }),
   },
   objects: {
-    Accounts: { tables: "CREATE TABLE IF NOT EXISTS project_keys (person TEXT PRIMARY KEY, hash TEXT, at INTEGER)", methods: inAccounts },
+    Accounts: { tables: PASSWORDS, methods: inAccounts },
     App: {
       methods,
       state({ yours }) {
