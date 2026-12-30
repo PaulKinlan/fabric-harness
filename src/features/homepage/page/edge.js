@@ -15,8 +15,8 @@ root.adoptedStyleSheets = [sheet];
 
 async function post(address, body = {}) {
   const response = await fetch(address, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-    answer = await response.json();
-  if (!response.ok) throw new Error(answer.error ?? `The server answered ${response.status}`);
+    answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${response.status}`), { signIn: answer.signIn });
   return answer;
 }
 
@@ -37,15 +37,39 @@ function visitorsChat() {
   box = compose(form, field);
   form.addEventListener("submit", () => box.holds && (field.value ||= ONLY_FILES), { capture: true });
   chat.show([hello]);
+  // Back from signing in, it makes the copy with what was sent, without being asked again.
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem("selvedge-wish") || "null");
+  } catch {
+    // Something else was kept there, by an older page or another script.
+  }
+  if (saved?.flow === "chat") {
+    sessionStorage.removeItem("selvedge-wish");
+    copyAndAsk(saved.text ?? "", saved.files ?? []);
+  }
 }
-async function copyAndAsk(text) {
+const remember = (text, files) => {
+  try {
+    sessionStorage.setItem("selvedge-wish", JSON.stringify({ flow: "chat", text, files }));
+  } catch (error) {
+    console.warn("No room to keep the message:", error.message);
+  }
+};
+async function copyAndAsk(text, given) {
   const talk = [hello, { role: "user", content: text }];
   chat.show(talk, { busy: true, live: "Making your copy…" });
+  let files = given;
   try {
-    const { enter, attached } = await post("/_fabric/fork", { attached: await box.take() });
+    files ??= await box.take();
+    const { enter, attached } = await post("/_fabric/fork", { attached: files });
     // After the #, so that what someone asks for isn't sent to the server.
     location.assign(`${enter}#selvedge-ask=${encodeURIComponent(withAttached(text, attached))}`);
   } catch (error) {
+    if (error.signIn) {
+      remember(text, files ?? []);
+      return location.assign(error.signIn);
+    }
     chat.show(talk, { note: `The copy wasn't made: ${error.message}` });
   }
 }

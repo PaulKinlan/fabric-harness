@@ -24,6 +24,7 @@ export const personOf = (user) => user && { id: user.id, name: user.name };
 
 export class Visit {
   #who;
+  #account;
   /** The site that this is a visit to (features.js). */
   site;
   /** The account that pays for the site's model, when it isn't who() that does. */
@@ -37,17 +38,21 @@ export class Visit {
     this.id = id;
     this.app = id && env.APPS.getByName(id);
     this.accounts = env.ACCOUNTS.getByName("all");
+    /** A short id for this request, in its logs and on its error page (worker.js). */
+    this.rid = null;
   }
   /** The main site's first page, which is an app too. */
   get homepage() {
     return this.env.HOMEPAGE.getByName("home");
   }
-  /** The same request, as one for an app that doesn't keep who is signed in itself. */
-  to({ id, app, who, payer }) {
+  /** The same request, as one for an app that doesn't keep who is signed in itself. `account` is someone signed in, for what the server runs for them, as a paired agent's tool does. */
+  to({ id, app, who, payer, account }) {
     const visit = new Visit(this.request, this.env, this.url, id);
     visit.app = app;
     visit.payer = payer;
+    visit.rid = this.rid;
     visit.#who = Promise.resolve(who);
+    if (account !== undefined) visit.#account = Promise.resolve(account);
     return visit;
   }
   get sender() {
@@ -80,12 +85,15 @@ export class Visit {
   cookie(value, days) {
     return { "set-cookie": `${cookieName(this.url)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86_400}${this.url.protocol === "https:" ? "; Secure" : ""}` };
   }
-  /** Who is signed in on the main site, or on a site with one app: { id, name, admin }, or null. */
+  /** Who is signed in on the main site, or on a site with one app: { id, name, admin }, or null. Read once for this visit. */
   account() {
-    return this.accounts.who(this.secret);
+    if (this.#account) return this.#account;
+    if (!this.secret) return Promise.resolve(null);
+    return (this.#account = this.accounts.who(this.secret));
   }
   /** Who is asking, in an app: { id, name }, which is all that an app is told, or null. A site with one app has one place to sign in, and otherwise each app keeps its own. */
   who() {
+    if (!this.#who && !this.secret) return null;
     return (this.#who ??= this.env.HOME ? this.app.who(this.secret) : this.account().then(personOf));
   }
   async me() {
@@ -106,7 +114,14 @@ export class Visit {
   /** A script or style of our own pages, or null when this isn't the address of one. */
   async file() {
     if (!/^(GET|HEAD)$/.test(this.request.method)) return null;
-    const file = await this.env.ASSETS.fetch(new URL(this.path, this.url));
+    // Keep the browser's conditional headers, so that an unchanged file is a 304 and needs no body.
+    const sending = new Headers();
+    for (const name of ["if-none-match", "if-modified-since"]) {
+      const value = this.request.headers.get(name);
+      if (value) sending.set(name, value);
+    }
+    const file = await this.env.ASSETS.fetch(new Request(new URL(this.path, this.url), { method: "GET", headers: sending }));
+    if (file.status === 304) return new Response(null, { status: 304, headers: { etag: file.headers.get("etag") ?? "", "cache-control": "no-cache" } });
     if (!file.ok) return null;
     const headers = new Headers(file.headers);
     headers.set("cache-control", "no-cache");

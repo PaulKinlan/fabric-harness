@@ -103,16 +103,18 @@ const inAccounts = {
       if (same) throw new Refused(409, `You have a password called ${name} already. Choose another name, or revoke that one first`);
       if (count >= MOST) throw new Refused(409, `You have ${MOST} passwords. Revoke one first`);
       this.sql.exec("INSERT INTO project_passwords (person, name, hash, at) VALUES (?, ?, ?, ?)", id, name, hash, Date.now());
+      this.audit?.({ actor: id, action: "project-key.create", detail: name });
       return key;
     });
   },
   dropProjectKey(secret, given) {
     return outcome(async () => {
       const { id } = await this.admin(secret),
-        { hash } = this.one("SELECT hash FROM project_passwords WHERE person = ? AND id = ?", id, Number(given) || 0) ?? {};
+        { hash, name } = this.one("SELECT hash, name FROM project_passwords WHERE person = ? AND id = ?", id, Number(given) || 0) ?? {};
       if (!hash) throw new Refused(404, "That password is gone already");
       this.sql.exec("DELETE FROM project_keys WHERE hash = ?", hash);
       this.sql.exec("DELETE FROM project_passwords WHERE hash = ?", hash);
+      this.audit?.({ actor: id, action: "project-key.revoke", detail: name });
     });
   },
   projectKeys(secret) {

@@ -6,13 +6,38 @@ const WEEK = 7 * 86_400_000;
 async function overview({ env, accounts, secret }) {
   const user = unwrap(await accounts.mustBeAdmin(secret)),
     meter = env.METER.getByName("all"),
-    [everything, usage, settings, made] = await Promise.all([accounts.everything(), meter.usage(), meter.settings(), env.METER.getByName("apps").today()]);
-  return { user, home: env.HOME, ...everything, usage: { ...usage, today: { ...usage.today, apps: made.counts.everyone ?? 0 } }, settings, gateway: Number(env.SITE_GATEWAY_DOLLARS) || null };
+    [everything, usage, settings, newApps, made, alerts, audit] = await Promise.all([
+      accounts.everything(),
+      meter.usage(),
+      meter.settings(),
+      meter.newApps(),
+      env.METER.getByName("apps").today(),
+      meter.alerts(),
+      accounts.auditTrail(),
+    ]);
+  return {
+    user,
+    home: env.HOME,
+    ...everything,
+    usage: { ...usage, today: { ...usage.today, apps: made.counts.everyone ?? 0 } },
+    settings,
+    newApps,
+    alerts,
+    audit,
+    gateway: Number(env.SITE_GATEWAY_DOLLARS) || null,
+  };
 }
 async function setAdmin(visit) {
   unwrap(await visit.accounts.mustBeAdmin(visit.secret));
   const { person, admin } = await visit.body(5000);
   return unwrap(await visit.accounts.setAdmin(visit.secret, String(person), admin === true));
+}
+async function changeNewApps(visit) {
+  const admin = unwrap(await visit.accounts.mustBeAdmin(visit.secret)),
+    body = await visit.body(5000),
+    next = unwrap(await visit.env.METER.getByName("all").changeNewApps(body));
+  await visit.accounts.audit({ actor: admin.id, action: "new-apps.change", detail: JSON.stringify(body) });
+  return next;
 }
 
 const methods = {
@@ -29,6 +54,7 @@ const methods = {
         throw new Refused(403, "That code is wrong, was used already, or has fewer than 20 characters");
       this.sql.exec("INSERT INTO codes VALUES (?)", hash);
       this.sql.exec("INSERT OR IGNORE INTO admins VALUES (?, ?, ?)", user.id, "code", Date.now());
+      this.audit?.({ actor: user.id, action: "admin.code", detail: "" });
       return {};
     });
   },
@@ -41,6 +67,7 @@ const methods = {
         if (!this.one("SELECT 1 FROM admins WHERE person != ?", person)) throw new Refused(409, "The site needs at least one admin. Add another first");
         this.sql.exec("DELETE FROM admins WHERE person = ?", person);
       }
+      this.audit?.({ actor: by.id, action: admin ? "admin.grant" : "admin.remove", detail: person });
       return {};
     });
   },
@@ -65,6 +92,7 @@ export default {
     "GET /api/admin": overview,
     "POST /api/admin-code": async (visit) => unwrap(await visit.accounts.useCode(visit.secret, (await visit.body(5000)).code)),
     "POST /api/admin-person": setAdmin,
+    "POST /api/admin-new-apps": changeNewApps,
   },
   links: [
     { place: 10, href: "/admin", text: "Admin", show: (user) => user.admin },

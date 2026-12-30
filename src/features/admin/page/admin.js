@@ -12,7 +12,7 @@ async function call(step, body) {
 }
 const doing = (button, work) => async (event) => {
   event?.preventDefault();
-  $("problem").textContent = $("saved").textContent = "";
+  $("problem").textContent = $("saved").textContent = $("apps-saved").textContent = "";
   button.disabled = true;
   try {
     await work();
@@ -28,6 +28,7 @@ const number = (value) => value.toLocaleString("en");
 // Small amounts keep the digits that say something.
 const money = (value) => `$${value > 0 && value < 0.01 ? value.toFixed(4) : value.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (time) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const when = (at) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = (text) => new Date(`${text}T00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 function table(id, heads, rows, none) {
@@ -49,9 +50,16 @@ function sure(title, text, yes) {
   return new Promise((next) => $("sure").addEventListener("close", () => next($("sure").returnValue === "yes"), { once: true }));
 }
 
-let settings, models;
+let settings, models, newApps;
 
-function showToday({ usage: { today }, gateway }) {
+function showToday({ usage: { today }, gateway, alerts }) {
+  const notes = [];
+  for (const alert of alerts ?? []) {
+    if (alert.kind === "dollars") notes.push(`Today's spending has reached ${money(alert.value)} of ${money(settings.dollars)}.`);
+    else if (alert.kind === "questions") notes.push(`Today's questions have reached ${number(alert.value)} of ${number(settings.all)}.`);
+  }
+  $("alerts").hidden = !notes.length;
+  $("alerts").textContent = notes.join(" ");
   $("spent").textContent = money(today.dollars);
   $("of").textContent = `of ${money(settings.dollars)}${settings.on ? "" : ". The site's model is off"}`;
   const share = settings.dollars ? Math.min(100, (today.dollars / settings.dollars) * 100) : 100;
@@ -62,7 +70,7 @@ function showToday({ usage: { today }, gateway }) {
   const counts = [
     ["Questions", `${number(today.questions)} of ${number(settings.all)}`],
     ["Visitors who asked", number(today.visitors)],
-    ["New apps", number(today.apps)],
+    ["New apps", `${number(today.apps)} of ${number(newApps.all)}`],
   ];
   $("counts").replaceChildren(...counts.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value }))));
   // The gateway is Cloudflare's, and its limit is set there.
@@ -74,6 +82,11 @@ function showSettings() {
   $("on").checked = settings.on;
   for (const [id, name] of [["dollars", "dollars"], ["total", "all"], ["each", "each"]]) $(id).value = settings[name];
   showModels();
+}
+function showNewApps() {
+  $("who").value = newApps.who;
+  $("apps-total").value = newApps.all;
+  $("apps-each").value = newApps.each;
 }
 function showModels() {
   const known = models?.models ?? [],
@@ -147,6 +160,16 @@ function showPeople({ people, count, usage, user }) {
   );
 }
 
+function showAudit({ audit, people }) {
+  const names = new Map(people.map((one) => [one.id, one.name]));
+  table(
+    "audit",
+    ["When", "Who", "What", "Detail"],
+    (audit ?? []).map((one) => [when(one.at), names.get(one.actor) ?? (one.actor ? one.actor.slice(0, 8) : "?"), one.action.replace(/[.-]/g, " "), one.detail || ""]),
+    "Nothing yet",
+  );
+}
+
 function showApps({ apps, drafts, count, people, usage, home }) {
   const used = new Map(usage.apps.map((one) => [one.name, one])),
     names = new Map(people.map((one) => [one.id, one.name]));
@@ -216,13 +239,16 @@ async function load() {
     return;
   }
   settings = all.settings;
+  newApps = all.newApps;
   $("signed-out").hidden = $("code-form").hidden = true;
   $("all").hidden = false;
   showToday(all);
   showSettings();
+  showNewApps();
   showDays(all);
   showPeople(all);
   showApps(all);
+  showAudit(all);
   showProject().catch((error) => ($("running").textContent = `The repository didn't answer: ${error.message}`));
   if (models) return;
   try {
@@ -254,6 +280,19 @@ $("settings").addEventListener(
     if (changes.model) models = undefined;
     await load();
     $("saved").textContent = "Saved. It applies from the next question.";
+  }),
+);
+const saveApps = $("new-apps").querySelector(".save button");
+$("new-apps").addEventListener(
+  "submit",
+  doing(saveApps, async () => {
+    // Only what was changed here, so that another admin's change isn't put back.
+    const given = { who: $("who").value, all: $("apps-total").valueAsNumber, each: $("apps-each").valueAsNumber },
+      changes = Object.fromEntries(Object.entries(given).filter(([name, value]) => value !== newApps[name]));
+    if (!Object.keys(changes).length) return void ($("apps-saved").textContent = "Nothing was changed.");
+    await call("admin-new-apps", changes);
+    await load();
+    $("apps-saved").textContent = "Saved. It applies to the next new app.";
   }),
 );
 const become = $("code-form").querySelector("button");

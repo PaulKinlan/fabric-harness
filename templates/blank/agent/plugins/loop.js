@@ -1,7 +1,25 @@
 // The loop: asks the model, runs the tools that it picks, and asks again until it is done.
 import { prompt } from "../prompt.js";
 
-const STEPS = 60;
+const STEPS = 60,
+  BUDGET = 160_000; // Characters of the talk sent with a question: at most about 40,000 tokens.
+
+const sizeOf = (message) => (typeof message.content === "string" ? message.content.length : JSON.stringify(message.content ?? "").length) + (message.tool_calls ? JSON.stringify(message.tool_calls).length : 0) + 16;
+/** The newest part of the talk that fits in BUDGET. Starts at a message that can stand without the ones before it. */
+function trimmed(messages) {
+  const kept = [];
+  let total = 0;
+  for (let at = messages.length - 1; at >= 0; at--) {
+    const message = messages[at];
+    if (message.role === "note") continue;
+    const size = sizeOf(message);
+    if (kept.length && total + size > BUDGET) break;
+    kept.unshift(message);
+    total += size;
+  }
+  while (kept.length && (kept[0].role === "tool" || (kept[0].role === "assistant" && kept[0].tool_calls))) kept.shift();
+  return kept;
+}
 
 export function apply(ctx, agent) {
   const base = Object.getPrototypeOf(agent), // Shared by all plugins, so that this one can be loaded again in the middle of a request.
@@ -15,7 +33,7 @@ export function apply(ctx, agent) {
     let text = "",
       reason = null;
     const tools = [...agent.tools.values()].map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
-    const messages = [{ role: "system", content: system }, ...base.messages.filter((one) => one.role !== "note")];
+    const messages = [{ role: "system", content: system }, ...trimmed(base.messages)];
     for await (const { choices } of api.ask({ messages, tools }, { signal })) {
       const choice = choices?.[0];
       if (!choice) continue;
@@ -111,6 +129,8 @@ export function apply(ctx, agent) {
       done = { ok: false, changed: true, error: error.message };
     }
     if (done.error) base.messages.push({ role: "note", content: done.error });
+    if (done.changed && api.about.draft && !api.about.safe)
+      base.say(`This app is a draft. It is deleted on ${new Date(api.about.ends).toLocaleDateString(undefined, { day: "numeric", month: "long" })} unless you save it. Choose Save and share in the menu at the left edge.`);
     base.busy = false;
     base.live = "";
     for (const off of listening) off();

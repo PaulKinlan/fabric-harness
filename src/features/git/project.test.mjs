@@ -149,6 +149,7 @@ test("an admin pushes with a password of their own, and a copy elsewhere stays t
   await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
   await page.getByText("It doesn't work any more").waitFor();
   assert.deepEqual((await keys()).map((one) => one.name), ["An agent"]);
+  assert.deepEqual((await api("admin")).json.audit.filter((one) => one.action.startsWith("project-key")).map((one) => `${one.action} ${one.detail}`).sort(), ["project-key.create An agent", "project-key.create GitHub", "project-key.revoke GitHub"]);
   await writeFile(`${mine}/README.md`, "Late");
   await git("commit", "-qam", "Late");
   await git("pull", "-q", "--rebase", "-X", "theirs", address, "main");

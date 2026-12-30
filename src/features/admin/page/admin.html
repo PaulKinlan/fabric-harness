@@ -30,6 +30,7 @@
       <div id="all" hidden>
         <section aria-labelledby="today-title">
           <h2 id="today-title">Today</h2>
+          <p id="alerts" class="warn" role="status" hidden></p>
           <p class="hero"><strong id="spent"></strong> <span id="of"></span></p>
           <div id="budget" role="meter" aria-label="Spent of today's budget" aria-valuemin="0" aria-valuemax="100"><i></i></div>
           <dl id="counts"></dl>
@@ -66,6 +67,33 @@
           </form>
         </section>
 
+        <section aria-labelledby="new-apps-title">
+          <h2 id="new-apps-title">New apps</h2>
+          <form id="new-apps">
+            <div class="field wide">
+              <label for="who">Who can make an app</label>
+              <select id="who" name="who">
+                <option value="anyone">Anyone</option>
+                <option value="account">Only people with an account (a passkey)</option>
+                <option value="nobody">Nobody for now</option>
+              </select>
+              <p class="note">People who are signed in are counted by their account. Anyone else is counted by their address. A limit of 0 turns new apps off.</p>
+            </div>
+            <div class="field">
+              <label for="apps-total">New apps a day, for everyone</label>
+              <input id="apps-total" name="all" type="number" inputmode="numeric" min="0" max="1000000" step="1" required />
+            </div>
+            <div class="field">
+              <label for="apps-each">New apps a day, for each account or visitor</label>
+              <input id="apps-each" name="each" type="number" inputmode="numeric" min="0" max="100000" step="1" required />
+            </div>
+            <div class="save">
+              <button class="primary">Save</button>
+              <p id="apps-saved" role="status"></p>
+            </div>
+          </form>
+        </section>
+
         <section aria-labelledby="project-title">
           <h2 id="project-title">Selvedge's own code</h2>
           <p id="running"></p>
@@ -83,6 +111,12 @@
           </form>
           <p id="key" role="status"></p>
           <p><a href="/admin/changes">Changes that the agent prepared</a></p>
+        </section>
+
+        <section aria-labelledby="audit-title">
+          <h2 id="audit-title">Recent actions</h2>
+          <p class="note">Changes that admins made, and apps that their owners deleted. The newest 50.</p>
+          <div class="scroll"><table id="audit"></table></div>
         </section>
 
         <section aria-labelledby="days-title">

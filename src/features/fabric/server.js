@@ -8,9 +8,19 @@ const hashOf = async (text) => hex(await crypto.subtle.digest("SHA-256", new Tex
 
 const appOf = ({ app, homepage }) => app ?? homepage;
 const after = ({ path }, start) => path.slice(start.length).split("/");
+/** These addresses answer anyone, with no cookies, so a program can read an app. They run the app's share() each time, so each is counted. */
+async function limited(visit) {
+  const { full } = await visit.env.METER.getByName("public").take([
+    [`app:${visit.id ?? "home"}`, 300],
+    [`ip:${await visit.visitor()}`, 600],
+    ["all", 100_000],
+  ]);
+  if (full) throw new Refused(429, "Too many reads of this app today. Try again tomorrow");
+}
 
 /** Every file and its hash at /_fabric/source/:version, and one file under it. The version can be `live`. */
 async function source(visit) {
+  await limited(visit);
   const [version, ...rest] = after(visit, "/_fabric/source/"),
     files = unwrap(await appOf(visit).filesAt(version));
   if (!rest.length) return json(Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path, text]) => [path, await hashOf(text)]))), forAnyone);
@@ -25,6 +35,7 @@ async function source(visit) {
 }
 /** What the app's share() lets a copy have, now. Older versions have no data of their own. */
 async function data(visit) {
+  await limited(visit);
   const [version, ...rest] = after(visit, "/_fabric/data/"),
     app = appOf(visit);
   if (rest.length || (version !== "live" && version !== unwrap(await app.source()).version)) throw new Refused(404, "Only the live version has data, at /_fabric/data/live");

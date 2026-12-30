@@ -7,7 +7,7 @@ const $ = (id) => document.querySelector(`#${id}`);
 async function call(address, body) {
   const response = await fetch(address, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
-  if (!response.ok) throw new Error(answer.error);
+  if (!response.ok) throw Object.assign(new Error(answer.error), { signIn: answer.signIn });
   return answer;
 }
 const doing = (work) => async ({ currentTarget }) => {
@@ -16,6 +16,7 @@ const doing = (work) => async ({ currentTarget }) => {
   try {
     await work();
   } catch (error) {
+    if (error.signIn) return location.assign(error.signIn);
     $("problem").textContent = error.message;
     $("problem").scrollIntoView({ block: "nearest" });
   } finally {

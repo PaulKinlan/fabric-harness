@@ -88,7 +88,7 @@ export function makeTools(api, heard = () => {}) {
   ];
 }
 
-const MOST = 40_000;
+const MOST = 20_000;
 /** A tool's answer, as the text that the model gets. */
 export const asText = (result) => {
   const all = typeof result === "string" ? result : (JSON.stringify(result) ?? "Done");
