@@ -1,7 +1,10 @@
 // "Make my own copy" in a visitor's menu.
 async function fork() {
   const response = await fetch("/_fabric/fork", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
-    { enter, error } = await response.json();
+    answer = await response.json().catch(() => ({})),
+    { enter, error, signIn } = answer;
+  if (signIn) return location.assign(signIn);
+  if (!response.ok) throw new Error(error ?? `The server answered ${response.status}`);
   if (error) throw new Error(error);
   location.assign(enter);
 }

@@ -19,17 +19,36 @@ const site = putTogether({ core: routes(() => site), ...features }, { Accounts, 
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
+    const url = new URL(request.url),
+      started = Date.now(),
+      rid = crypto.randomUUID().slice(0, 8);
+    let visit;
+    const labelled = (response) => {
+      try {
+        response.headers.set("x-request-id", rid);
+      } catch {
+        // A response whose headers can't be changed is still a good answer.
+      }
+      return response;
+    };
     try {
-      if (!env.HOME) return await atApp(new Visit(request, env, url, "own"));
-      if (url.hostname === env.HOME) return await atHome(new Visit(request, env, url));
-      const id = url.hostname.endsWith(`.${env.HOME}`) ? url.hostname.slice(0, -env.HOME.length - 1) : "";
-      if (!ID.test(id)) throw new Refused(404, "There is no app here");
-      return await atApp(new Visit(request, env, url, id));
+      if (!env.HOME) visit = new Visit(request, env, url, "own");
+      else if (url.hostname === env.HOME) visit = new Visit(request, env, url);
+      else {
+        const id = url.hostname.endsWith(`.${env.HOME}`) ? url.hostname.slice(0, -env.HOME.length - 1) : "";
+        if (!ID.test(id)) throw new Refused(404, "There is no app here");
+        visit = new Visit(request, env, url, id);
+      }
+      visit.rid = rid;
+      return labelled(await (env.HOME && url.hostname === env.HOME ? atHome(visit) : atApp(visit)));
     } catch (error) {
-      if (error instanceof Refused) return json({ error: error.message, ...error.more }, { status: error.status });
-      console.error(error);
-      return json({ error: "Something went wrong here" }, { status: 500 });
+      const where = { rid, app: visit?.id ?? null, path: url.pathname, ms: Date.now() - started };
+      if (error instanceof Refused) {
+        if (error.status >= 500) console.error(JSON.stringify({ ...where, status: error.status, error: error.message }));
+        return labelled(json({ error: error.message, ...error.more }, { status: error.status }));
+      }
+      console.error(JSON.stringify({ ...where, status: 500, error: String(error?.stack ?? error).slice(0, 1200) }));
+      return labelled(json({ error: "Something went wrong here" }, { status: 500 }));
     }
   },
 };

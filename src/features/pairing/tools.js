@@ -80,11 +80,13 @@ const TOOLS = {
   },
 };
 
-/** Makes a blank app at the same address as the first page does, so with its limits. */
-async function newApp({ request, env, url, site }, title) {
-  const headers = { origin: url.origin, "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "local" },
-    asked = new Request(new URL("/_fabric/start", url), { method: "POST", headers, body: JSON.stringify({ title }) });
-  return (await site.answer(new Visit(asked, env, new URL(asked.url)))).json();
+/** Makes a blank app at the same address as the first page does, so with its limits. It asks as the person that the agent works for, as one who is signed in. */
+async function newApp(visit, title, me) {
+  const { request, env, url, site } = visit,
+    headers = { origin: url.origin, "cf-connecting-ip": request.headers.get("cf-connecting-ip") ?? "local" },
+    asked = new Request(new URL("/_fabric/start", url), { method: "POST", headers, body: JSON.stringify({ title }) }),
+    as = new Visit(asked, env, new URL(asked.url)).to({ who: me, account: me });
+  return (await site.answer(as)).json();
 }
 
 // On the main site, a tool also says which app it is for.
@@ -109,7 +111,7 @@ const ACCOUNT_TOOLS = {
       if (!(await visit.accounts.mayAdd(me.id))) throw new Refused(409, "An account can have up to 100 apps");
       const name = String(title ?? "").trim().slice(0, 60);
       if (!name) throw new Refused(400, "Give the app a title");
-      const { id } = await newApp(visit, name),
+      const { id } = await newApp(visit, name, me),
         app = visit.env.APPS.getByName(id),
         saved = unwrap(await app.welcome(me, unwrap(await app.claimCode(`draft-${id}`))));
       await visit.accounts.addApp(me.id, id, saved.title);

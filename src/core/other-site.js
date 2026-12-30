@@ -18,9 +18,15 @@ export async function askSite(address, body, most = 20_000_000) {
   if (!response.ok || !answer) throw new Refused(502, answer?.error ? `${new URL(address).host} says: ${answer.error}` : `${new URL(address).host} isn't a Selvedge site that can do this`);
   return answer;
 }
-/** The address of another site: https, and http only for trying things out on one computer. */
+const PRIVATE = /^(localhost|.*\.localhost|.*\.local|.*\.internal|.*\.arpa|metadata\.google\.internal)$/i;
+/** The address of another site: https, and http only for trying things out on one computer. Not an address inside this one's network. */
 export function siteOf(address, here) {
-  const url = URL.canParse(String(address)) ? new URL(address) : null;
-  if (!url || (url.protocol !== "https:" && !(url.protocol === "http:" && here.protocol === "http:")) || url.username || url.password) throw new Refused(400, "That isn't the address of a site");
+  const url = URL.canParse(String(address)) ? new URL(address) : null,
+    local = url?.protocol === "http:" && here.protocol === "http:";
+  if (!url || (url.protocol !== "https:" && !local) || url.username || url.password) throw new Refused(400, "That isn't the address of a site");
+  if (!local) {
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (PRIVATE.test(host) || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) throw new Refused(400, "That isn't the address of a site");
+  }
   return url;
 }

@@ -12,11 +12,18 @@ async function data(visit) {
     user = await mine(visit),
     about = await accounts.aboutPerson(user.id),
     usage = await env.METER.getByName("all").usageOf(user.id, about.apps.map((app) => app.id)),
-    used = new Map(usage.apps.map((one) => [one.app, one]));
+    used = new Map(usage.apps.map((one) => [one.app, one])),
+    counted = await Promise.all(about.apps.map((app) => env.APPS.getByName(app.id).visits().catch(() => null)));
   return {
     user,
     ...about,
-    apps: about.apps.map((app) => ({ ...app, url: `${visit.appAt(app.id)}/`, yours: used.get(app.id)?.yours ?? 0, others: used.get(app.id)?.others ?? 0 })),
+    apps: about.apps.map((app, at) => ({
+      ...app,
+      url: `${visit.appAt(app.id)}/`,
+      yours: used.get(app.id)?.yours ?? 0,
+      others: used.get(app.id)?.others ?? 0,
+      visits: counted[at] ?? { today: 0, week: 0 },
+    })),
     usage: { ...usage.today, on: usage.today.on && Boolean(env.AI) },
     signal: { rpId: url.hostname, userId: toText(new TextEncoder().encode(user.id)) }, // For the browser to tell the password manager which passkeys are left.
   };
@@ -39,6 +46,7 @@ const remove = change(async ({ accounts }, { user, id, app }) => {
   const gone = await app.remove(user.id);
   if (gone.error && gone.status !== 404) unwrap(gone); // 404: an earlier try got this far.
   await accounts.dropApp(user.id, id);
+  await accounts.audit({ actor: user.id, action: "app.delete", detail: id });
   return {};
 });
 

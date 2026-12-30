@@ -99,7 +99,7 @@ function appRow(app) {
       "div",
       { class: "about" },
       make("a", { href: app.url, click: enter() }, app.title),
-      make("p", { class: "note" }, `Saved on ${date(app.at)}`),
+      make("p", { class: "note" }, `Saved on ${date(app.at)}${app.visits?.week ? ` · ${number(app.visits.week)} ${app.visits.week === 1 ? "visit" : "visits"} in the last 7 days` : ""}`),
       asked > 0 && make("p", { class: "note" }, `Site's model, last 30 days: ${number(app.yours)} ${app.yours === 1 ? "question" : "questions"} from you, and ${number(app.others)} from anyone else or before you signed in`),
     ),
     make(

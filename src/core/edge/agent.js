@@ -126,7 +126,7 @@ early?.ready?.(window.selvedge);
 // --- The tab and its menu ---
 
 const menu = make("div", { id: "menu", popover: true });
-const tab = make("button", { id: "tab", type: "button", "aria-label": "Selvedge: undo, save and more", click: () => menu.togglePopover() });
+const tab = make("button", { id: "tab", type: "button", "aria-label": state.owner ? "Selvedge: undo, save and more" : "Selvedge: make your own copy", click: () => menu.togglePopover() });
 const doing = (work) => async () => {
   try {
     await work();
@@ -149,8 +149,22 @@ const LINES = [
   {
     for: "owner",
     in: "top",
+    place: 12,
+    show: () =>
+      state.failures?.count &&
+      make("p", { class: "warn" }, `${state.failures.count} ${state.failures.count === 1 ? "request" : "requests"} failed on ${state.failures.path}. Ask the agent to fix it, or open the editor.`),
+  },
+  {
+    for: "owner",
+    in: "top",
     place: 20,
     show: () => state.draft && make("p", { class: "faint" }, `This is a draft. It is deleted on ${new Date(state.ends).toLocaleDateString(undefined, { day: "numeric", month: "long" })} unless you save it.`),
+  },
+  {
+    for: "owner",
+    in: "top",
+    place: 22,
+    show: () => state.visits?.week > 0 && make("p", { class: "faint" }, `${state.visits.today} ${state.visits.today === 1 ? "visit" : "visits"} today, ${state.visits.week} in the last 7 days.`),
   },
   {
     for: "owner",
@@ -224,7 +238,7 @@ function apiFor({ builtInFiles, notice }) {
   const KEY = "selvedgeTalk";
   const sent = /^#selvedge-ask=(.*)$/s.exec(location.hash)?.[1];
   return {
-    about: { title: state.title, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles },
+    about: { title: state.title, safe, notice, blank: !safe && !notice && state.fresh, builtIn: builtInFiles, draft: state.draft, ends: state.ends },
     /** Where the agent draws. It has a shadow root of its own, so the app's styles stay out. */
     root: chatRoot,
     /** What the person asked for on the first page, once. The agent starts on it by itself, and anyone can write such a link, so only a

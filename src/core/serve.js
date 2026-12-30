@@ -1,19 +1,27 @@
 // The answer of an app's own code, as a browser gets it.
+import { waitUntil } from "cloudflare:workers";
 import { readBytes } from "./core.js";
 
 // The edit page sets this cookie while its preview is open. The owner then gets what isn't published yet, and nobody else does.
 const EDITS = /(?:^|;\s*)selvedge-edits=1(?:;|$)/;
 
 /** `user` is who asks, as the app is told. A page gets the `policy`, and the `tail` at its end. */
-export async function serve({ request, url }, app, user, { isOwner, policy, tail }) {
+export async function serve({ request, url, rid, id, path }, app, user, { isOwner, policy, tail }) {
   const got = await app.run(await askedOf(request, url), user, { edits: EDITS.test(request.headers.get("cookie") ?? "") && Boolean(await isOwner()) });
   if (got.error) {
-    const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>This app failed</title><h1>This app failed</h1><p>${escape((await isOwner()) ? got.error : "Its owner can put this right.")}</p>`;
+    console.error(JSON.stringify({ rid, app: id ?? null, path, status: got.status ?? 500, error: got.error }));
+    const owner = await isOwner().catch(() => false),
+      page = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>This app failed</title><h1>This app failed</h1><p>${
+        owner ? escape(got.error) : "Its owner can put this right."
+      }</p><p>${owner ? '<a href="/_fabric/edit">Open the editor</a> or ' : ""}<a href="">Try again</a>.</p><p><small>Reference ${escape(rid ?? "unknown")}</small></p></html>`;
     return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, { policy, tail });
   }
-  return shown(got.ok.body, got.ok, { policy, tail });
+  const response = shown(got.ok.body, got.ok, { policy, tail });
+  const type = got.ok.headers.find(([name]) => name.toLowerCase() === "content-type")?.[1] ?? "";
+  if (/^(GET|HEAD)$/.test(request.method) && /^text\/html/i.test(type)) waitUntil(app.noteVisit(user?.id ?? "anon").catch(() => {}));
+  return response;
 }
-const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+const escape = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
 
 async function askedOf(request, url) {
   const headers = [...request.headers].filter(([name]) => !/^(cookie|authorization|cf-.*|x-forwarded-.*|x-real-ip)$/.test(name));

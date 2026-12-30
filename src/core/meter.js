@@ -10,16 +10,19 @@ export class Meter extends WithParts {
     this.makeTables();
   }
   async today() {
-    const day = dayOf(Date.now()),
-      kept = await this.ctx.storage.get("day");
-    return kept?.day === day ? kept : { day, counts: {} };
+    const day = dayOf(Date.now());
+    if (this.kept?.day !== day) {
+      const saved = await this.ctx.storage.get("day");
+      this.kept = saved?.day === day ? saved : { day, counts: {} };
+    }
+    return this.kept;
   }
-  /** `names` is [[name, most, by = 1], ...]. Counts them all, or none when one is full. */
+  /** `names` is [[name, most, by = 1], ...]. Counts them all, or none when one is full. `by` can hold an amount in advance, and a negative one takes it back. */
   async take(names) {
     const kept = await this.today();
-    for (const [name, most] of names) if ((kept.counts[name] ?? 0) >= most) return { full: name };
+    for (const [name, most, by = 1] of names) if ((kept.counts[name] ?? 0) + by > most) return { full: name };
     for (const [name, , by = 1] of names) kept.counts[name] = (kept.counts[name] ?? 0) + by;
     await this.ctx.storage.put("day", kept);
-    return {};
+    return { counts: kept.counts };
   }
 }
