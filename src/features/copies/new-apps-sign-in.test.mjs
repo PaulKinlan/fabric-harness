@@ -42,6 +42,21 @@ test("a file that is too large for the session goes along too", { timeout: 60_00
   assert.deepEqual(unexpected(one), []);
 });
 
+test("files that the browser can't keep are asked for again, and the words stay", { timeout: 60_000 }, async () => {
+  const { page, passkeys } = await person();
+  await passkeys();
+  await page.addInitScript(() => (IDBFactory.prototype.open = () => { throw new DOMException("No", "SecurityError"); }));
+  await page.goto(at.site);
+  await page.locator("#start").getByLabel("Files to add").setInputFiles({ name: "trip.csv", mimeType: "text/csv", buffer: Buffer.from("tent,2\n") });
+  await page.getByLabel("What do you want to make?").fill("A packing list");
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByLabel("New here? Your name").fill("Rae");
+  await page.getByRole("button", { name: "Make a passkey" }).click();
+  await page.getByText("Your files couldn't be kept while you signed in").waitFor();
+  assert.equal(new URL(page.url()).origin, site());
+  assert.equal(await page.getByLabel("What do you want to make?").inputValue(), "A packing list");
+});
+
 test("a copy of the first page sends its visitor to sign in, and the wish goes along", { timeout: 60_000 }, async () => {
   const two = await person(),
     { page } = two;

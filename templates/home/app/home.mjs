@@ -1,4 +1,4 @@
-import { compose, keep, kept as keptFor, withAttached } from "/_fabric/lib/compose.js";
+import { compose, keep, kept, LOST, withAttached } from "/_fabric/lib/compose.js";
 
 const form = document.querySelector("#start"),
   wish = document.querySelector("#wish"),
@@ -9,11 +9,11 @@ const form = document.querySelector("#start"),
 // Signing in sends the page away. On the way back it has what was typed and attached: in this browser's session, or, for a copy of this
 // page (another address, with a session of its own), in the # that the sign-in page passes on.
 const hash = new URLSearchParams(location.hash.slice(1)).get("wish");
-const restored = (await keptFor("start")) ?? (hash ? { text: hash, files: [] } : null); // Without room to keep it, the # still carries the words.
-const kept = restored?.files ?? [],
-  again = Boolean(restored && (restored.text || kept.length));
+const restored = (await kept("start")) ?? (hash ? { text: hash, files: [] } : null); // Without room to keep it, the # still carries the words.
+const again = Boolean(restored && !restored.lost && (restored.text || restored.files.length));
 if (restored?.text && !wish.value) wish.value = restored.text;
-if (kept.length) wish.required = false; // The files are enough.
+if (restored?.files.length) box.put(restored.files);
+if (restored?.lost) box.say(LOST);
 
 wish.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -27,13 +27,13 @@ form.addEventListener("submit", async (event) => {
   make.textContent = "Making it…";
   make.setAttribute("aria-busy", "true");
   try {
-    const files = [...kept, ...(await box.take())],
+    const files = await box.take(),
       text = wish.value.trim() || "Make an app from the attached files.";
     const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ attached: files }) }),
       answer = await response.json().catch(() => ({})),
       { enter, attached, error, signIn, requestAccess } = answer;
     if (signIn) {
-      await keep("start", wish.value, files);
+      await keep("start", wish.value, box.held);
       return location.assign(`${signIn}#${new URLSearchParams({ wish: wish.value })}`);
     }
     if (requestAccess) return location.assign(requestAccess);

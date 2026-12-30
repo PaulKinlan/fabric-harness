@@ -46,7 +46,11 @@ test("passkey, email verification, admin approval, decline, revoke, and billing 
   const anonModel = await ask(`${new URL(adminApp.url).origin}/_fabric/api/model`, { body: question });
   assert.equal(anonModel.status, 403);
   assert.match(anonModel.json.error, /approved accounts/);
-  for (const origin of [at.site, new URL(adminApp.url).origin]) assert.equal((await ask(`${origin}/_fabric/api/hear`, { body: { audio: "aGk=" } })).status, 403);
+  for (const origin of [at.site, new URL(adminApp.url).origin]) {
+    const heard = await ask(`${origin}/_fabric/api/hear`, { body: { audio: "aGk=" } });
+    assert.equal(heard.status, 403);
+    assert.match(heard.json.error, /approved accounts/);
+  }
 
   // 3. New visitor creates a passkey and is sent straight to /_fabric/access.
   const bob = await person("Bob");

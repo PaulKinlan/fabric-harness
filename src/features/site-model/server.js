@@ -151,7 +151,7 @@ async function onlyApproved(visit, person) {
 /** What is said in the sound of a video, for the first page, and for an app that isn't a copy. */
 async function hear(visit, person) {
   await onlyApproved(visit, person);
-  const { audio } = await visit.body(4_000_000);
+  const { audio } = await visit.body(2_700_000);
   return { said: await hearSpeech(visit.env, audio, { visitor: person || (await visit.visitor()), person, app: visit.id ?? "" }) };
 }
 

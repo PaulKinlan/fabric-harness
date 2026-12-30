@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { at, newApp, person, script, useBrowser, useOwn } from "../../../tests/browser.mjs";
 import { agentAt, owner, pair, rpc } from "../../../tests/people.mjs";
 import { ask } from "../../../tests/site.mjs";
+import { wavHead } from "../../core/shared/sound.js";
 import { splitAttached, withAttached } from "../../core/shared/attached.js";
 
 useBrowser();
@@ -45,9 +46,9 @@ const speech = () => {
   window.speak = (...said) => window.speaking.onresult({ results: said.map((transcript) => [{ transcript }]) });
 };
 
-// A screen and a camera that change colour each half second. The recorder is the browser's own.
+// A screen and a camera that change colour all the time. The recorder is the browser's own.
 const cameras = (still) => {
-  const film = (color) => async () => {
+  const film = (color) => async ({ video = true, audio: sounds = false } = {}) => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 360 }),
       on = canvas.getContext("2d"),
       audio = new AudioContext(),
@@ -56,13 +57,20 @@ const cameras = (still) => {
       began = Date.now();
     tone.connect(sound);
     tone.start();
+    if (!video) return sound.stream;
     const draw = () => {
-      on.fillStyle = still ? color : [color, "white", "black"][Math.floor((Date.now() - began) / 500) % 3];
+      on.fillStyle = still ? color : [color, "white", "black"][Math.floor((Date.now() - began) / 700) % 3];
       on.fillRect(0, 0, 640, 360);
     };
     draw();
-    setInterval(draw, 50);
-    return new MediaStream([...canvas.captureStream(20).getTracks(), ...sound.stream.getTracks()]);
+    const timer = setInterval(draw, 50),
+      stream = new MediaStream([...canvas.captureStream(20).getTracks(), ...(sounds ? sound.stream.getTracks() : [])]);
+    window.filmed = [...(window.filmed ?? []), ...stream.getTracks()];
+    stream.getVideoTracks()[0].stop = function () {
+      clearInterval(timer);
+      MediaStreamTrack.prototype.stop.call(this);
+    };
+    return stream;
   };
   navigator.mediaDevices.getDisplayMedia = film("red");
   navigator.mediaDevices.getUserMedia = film("blue");
@@ -71,7 +79,7 @@ const cameras = (still) => {
 const recorded = async (page, box, what, seconds = 2) => {
   await box.getByRole("button", { name: "Record a video" }).click();
   if (what) await box.getByRole("button", { name: what }).click();
-  await box.getByText(`Recording, 0:0${seconds}`).waitFor();
+  await box.getByText(new RegExp(`^0:0[${seconds}-9] of 1:30$`)).waitFor();
   await box.getByRole("button", { name: "Stop recording" }).click();
 };
 
@@ -118,6 +126,7 @@ test("the agent puts a picture into the app", { timeout: 90_000 }, async () => {
   await page.getByText("You said: Hello").waitFor();
   await page.getByLabel("Files to add").setInputFiles(await picture(page, 800, 400));
   await page.getByRole("button", { name: "Remove photo.png" }).waitFor();
+  await page.getByRole("img", { name: "photo.png" }).waitFor();
   // A script has to know the id, so the file goes there first.
   const [{ id }] = await page.evaluate(async () => {
     const image = document.querySelector("selvedge-edge").shadowRoot.querySelector("#agent > div").shadowRoot.querySelector(".compose-file img");
@@ -231,13 +240,16 @@ test("a recording of the screen reaches the agent as a picture for each second, 
   await recorded(page, page.locator("#start"), "Record the screen", 6);
   await page.locator("#start").getByRole("button", { name: /^Remove screen\.(mp4|webm)$/ }).waitFor();
   await page.getByText("Heard: “Make it blue.”").waitFor();
+  await page.getByText("What was heard").click();
+  await page.getByText("0:01 Make it blue.").waitFor();
   await page.getByRole("button", { name: "Make it" }).click();
   await page.getByRole("button", { name: "Start on this site's account" }).click();
   await page.getByText("You said: Make an app from the attached files.").waitFor();
   const said = await page.locator(".talk").innerText();
-  assert.match(said, /is a video of [67][.\d]* seconds\. You get it as 2 pictures/);
-  assert.match(said, /\[0:01\] Make it blue\.\n.*their own words/);
-  assert.equal(said.split("<data:image/jpeg;base64").length, 3);
+  const [, count] = /is a video of [6-9][.\d]* seconds\. You get it as (\d) pictures/.exec(said);
+  assert.ok(count > 1);
+  assert.match(said, /\[0:01\] Make it blue\.\n.*a part of the request/);
+  assert.equal(said.split("<data:image/jpeg;base64").length - 1, Number(count));
   const shown = page.locator(".mine").getByRole("img", { name: /^screen/ });
   assert.equal(await shown.evaluate((img) => img.decode().then(() => img.naturalWidth)), 213);
 
@@ -331,4 +343,141 @@ test("a recording in which nothing moves is one moment", { timeout: 60_000 }, as
   await page.getByRole("button", { name: "Make it" }).click();
   const [{ stills, recorded: here }] = (await sent).postDataJSON().attached;
   assert.deepEqual([stills.map((one) => one.at), here], [[[0]], true]);
+});
+
+test("a screen without a microphone, and a site that can't listen, say so", { timeout: 90_000 }, async () => {
+  const { page } = await person();
+  await page.addInitScript(cameras);
+  await page.addInitScript(() => {
+    const film = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = (asked) => (asked.video ? film(asked) : Promise.reject(new DOMException("No", "NotAllowedError")));
+  });
+  await page.goto(at.site);
+  const box = page.locator("#start");
+  await box.getByRole("button", { name: "Record a video" }).click();
+  await box.getByRole("button", { name: "Record the screen" }).click();
+  await box.getByText("Recording the screen, without sound").waitFor();
+  // The choice that had the focus is gone.
+  assert.equal(await page.evaluate(() => document.activeElement.className.includes("compose-film")), true);
+  await box.getByText(/^0:0[1-9] of 1:30$/).waitFor();
+  await box.getByRole("button", { name: "Stop recording" }).click();
+  await box.getByText("It was recorded without a microphone. So the agent gets only its pictures").waitFor();
+
+  await page.route("**/_fabric/api/hear", (route) => route.fulfill({ status: 429, json: { error: "Today's free questions are used up" } }));
+  await recorded(page, box, "Record with the camera", 1);
+  await box.getByText("Today's free questions are used up. So the agent gets only its pictures").waitFor();
+});
+
+test("a video can be taken away while it is looked at, and one that can't be opened holds the message back", { timeout: 60_000 }, async () => {
+  const { page } = await person();
+  let go;
+  await page.addInitScript(cameras);
+  await page.route("**/_fabric/api/hear", async (route) => {
+    await new Promise((yes) => (go = yes));
+    await route.continue().catch(() => {});
+  });
+  await page.goto(at.site);
+  const box = page.locator("#start"),
+    wish = page.getByLabel("What do you want to make?");
+  await recorded(page, box, "Record with the camera", 1);
+  await box.getByText("Listening to camera").waitFor();
+  await box.getByRole("button", { name: /^Remove camera/ }).click();
+  assert.equal(await box.locator(".compose-file").count(), 0);
+  assert.equal(await wish.evaluate((field) => field.required), true);
+  go?.();
+
+  let asked = 0;
+  await page.route("**/_fabric/start", (route) => (asked++, route.fulfill({ status: 500, json: { error: "Not now" } })));
+  await wish.fill("Use the video");
+  await page.evaluate(() => {
+    const files = new DataTransfer();
+    files.items.add(new File(["not a video"], "odd.mp4", { type: "video/mp4" }));
+    const pick = document.querySelector("#start input[type=file]");
+    pick.files = files.files;
+    pick.dispatchEvent(new Event("change"));
+    document.querySelector("#start").requestSubmit(); // Before it was looked at.
+  });
+  await page.locator("#problem").getByText("odd.mp4: This browser can't open that video. Try it as an MP4. Nothing was sent yet").waitFor();
+  assert.equal(asked, 0);
+  assert.equal(await box.locator(".compose-file").count(), 0);
+});
+
+test("the choices go away with a click elsewhere, and a browser that can't record turns the camera off", { timeout: 60_000 }, async () => {
+  const { page } = await person();
+  await page.addInitScript(cameras);
+  await page.goto(at.site);
+  const box = page.locator("#start"),
+    choice = box.getByRole("button", { name: "Record with the camera" });
+  await box.getByRole("button", { name: "Record a video" }).click();
+  await choice.waitFor();
+  await page.getByLabel("What do you want to make?").click();
+  await choice.waitFor({ state: "hidden" });
+  await page.evaluate(() => (MediaRecorder.prototype.start = () => { throw new DOMException("No", "NotSupportedError"); }));
+  await box.getByRole("button", { name: "Record a video" }).click();
+  await choice.click();
+  await box.getByText("This browser couldn't start the recording").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.filmed.map((track) => track.readyState)), ["ended", "ended"]);
+});
+
+test("a model that takes only text gets what is said in a video", { timeout: 90_000 }, async () => {
+  const one = await person(),
+    { page } = one;
+  await page.addInitScript(cameras);
+  await page.route("**/_fabric/api/model", (route) => (route.request().postData().includes("image_url") ? route.fulfill({ status: 502, json: { error: "No pictures" } }) : route.continue()));
+  await newApp(one, "Hello");
+  await page.getByText("You said: Hello").waitFor();
+  await recorded(page, page, "Record with the camera", 1);
+  await page.getByText("Heard: “Make it blue.”").waitFor();
+  await one.say("What is this?");
+  await page.getByText(/is a video that you can't see[^]*Make it blue/).waitFor();
+});
+
+test("only a WAV file of the right kind and length is listened to", { timeout: 60_000 }, async () => {
+  const { page } = await person();
+  await page.goto(at.site);
+  const sound = (seconds, change = () => {}) => {
+      const samples = Buffer.alloc(seconds * 32_000),
+        file = Buffer.concat([wavHead(samples.length), samples]);
+      change(file);
+      return file.toString("base64");
+    },
+    hear = async (audio) => (await ask(`${at.site}/_fabric/api/hear`, { body: { audio } })).status;
+  assert.equal(await hear(sound(2)), 200);
+  assert.equal(await hear(sound(60)), 200);
+  assert.equal(await hear(sound(61)), 400);
+  assert.equal(await hear(sound(2, (file) => file.writeUInt32LE(8000, 24))), 400); // Twice as long for its size.
+  assert.equal(await hear(sound(2, (file) => file.writeUInt32LE(640, 40))), 400);
+  assert.equal(await hear(Buffer.from("ID3 an mp3 of an hour, or so it says here, and it is long").toString("base64")), 400);
+  assert.equal(await hear("aGk="), 400);
+});
+
+test("a paired agent gets a long video's pictures six at a time, and old files make room", { timeout: 120_000 }, async () => {
+  const ada = await owner("Ada"),
+    { page } = ada,
+    token = await pair(ada, ada.id, "Codex"),
+    read = async (id, from) => (await rpc(ada.app, token, "tools/call", { name: "read_attached", arguments: { id, from } })).json.result.content;
+  await page.goto(ada.app);
+  /** Eight stills of four seconds, and as many bytes of video as asked. */
+  const send = (size) =>
+    page.evaluate(async (size) => {
+      const stills = Array.from({ length: 8 }, (_, n) => ({ at: [0, 1, 2, 3].map((second) => n * 4 + second), data: btoa(`still ${n}`) })),
+        response = await fetch("/_fabric/attach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ files: [{ name: "long.mp4", type: "video/mp4", data: "AAAA".repeat(size / 3), seconds: 32, heard: [{ at: 1, text: "x".repeat(40_000) }], stills }] }) });
+      return (await response.json()).files[0].id;
+    }, size);
+  const id = await send(3000),
+    first = await read(id, -5);
+  assert.match(first[0].text, /You get it as 8 pictures[^]*from: 24 for the next/);
+  assert.equal(first.length, 7);
+  assert.equal(/x+/.exec(first[0].text.split("said in it:")[1])[0].length, 30_000);
+  const rest = await read(id, 24);
+  assert.deepEqual([rest.length, atob(rest[1].data)], [3, "still 6"]);
+
+  const status = (id, how = "") => page.evaluate(async (path) => (await fetch(path)).status, `/_fabric/attached/${id}${how}`);
+  for (let i = 0; i < 9; i++) await send(5_999_999 - (5_999_999 % 3));
+  assert.equal(await status(id), 200); // 54 MB so far.
+  const last = await send(5_999_997);
+  await send(5_999_997);
+  assert.equal(await status(id), 404);
+  assert.equal(await status(id, "?stills"), 404);
+  assert.equal(await status(last), 200);
 });

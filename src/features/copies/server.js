@@ -3,11 +3,11 @@ import { UNNAMED } from "../../core/app.js";
 import { newId, outcome, Refused, unwrap, within } from "../../core/core.js";
 import { askSite, siteOf } from "../../core/other-site.js";
 import { load, Store } from "../../core/run.js";
-import { LONGEST } from "../../core/shared/attached.js";
+import { MOST_BODY } from "../../core/shared/attached.js";
 import { blank } from "../../core/templates.js";
 import { forAnyone, ID, json, plain } from "../../core/visit.js";
 
-const MOST = LONGEST + 2_500_000; // Attached files, and an app's own.
+const MOST = MOST_BODY + 2_500_000; // Attached files, and an app's own.
 /** Who may make a new app, and how many a day, until an admin changes it. `who` is "anyone", "account" (a passkey), "approved" (verified email and admin approval) or "nobody". */
 const NEW_APPS = { each: 50, all: 5000, who: "approved" },
   LIMITS = { each: 100_000, all: 1_000_000 },
