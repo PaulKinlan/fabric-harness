@@ -68,6 +68,10 @@ export const routes = (site) => ({
     "POST /_fabric/api/undo": async (visit) => unwrap(await visit.app.undo(await visit.me(), Number((await visit.body()).step))),
     "POST /_fabric/api/undo-last": async (visit) => unwrap(await visit.app.undoLast(await visit.me())),
     "POST /_fabric/api/data": async (visit) => unwrap(await visit.app.data(await visit.me(), await visit.body())),
+    async "POST /_fabric/api/fault"(visit) {
+      const { path, message } = await visit.body(4000);
+      return unwrap(await visit.app.recordFault(String(path ?? "/"), String(message ?? "")));
+    },
     async "POST /_fabric/api/try"(visit) {
       const { url } = visit,
         body = await visit.body(),

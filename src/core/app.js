@@ -89,6 +89,14 @@ export class App extends WithParts {
       only = (where, ...values) => this.sql.exec(`SELECT coalesce(sum(n), 0) AS n FROM visits WHERE ${where}`, ...values).one().n;
     return { today: only("day = ?", day), week: only("day >= ?", since) };
   }
+  /** A fault that a page's script reported, from the edge script (POST /_fabric/api/fault). */
+  recordFault(path, message) {
+    return outcome(async () => {
+      this.need();
+      this.noteFailure(String(path ?? "/").slice(0, 200), `Script: ${String(message ?? "").slice(0, 300)}`);
+      return {};
+    });
+  }
   /** What failed today, or null. The newest path and message, and how many times. */
   failuresToday() {
     const day = new Date().toISOString().slice(0, 10),

@@ -65,6 +65,23 @@ let leaving;
 const leave = () => leaving && location.assign(leaving);
 
 const state = await api("state");
+// Uncaught errors in the app's own scripts go to the server, at most three for each load, for the owner to see.
+if (!safe && state.id !== "home") {
+  const seen = new Set();
+  let sent = 0;
+  const report = ({ path = location.pathname, message } = {}) => {
+    const text = String(message ?? "Script error").slice(0, 300),
+      key = `${path}|${text}`;
+    if (sent >= 3 || seen.has(key)) return;
+    seen.add(key);
+    sent++;
+    api("fault", { path, message: text }).catch(() => {});
+  };
+  for (const one of window.__selvedgeFaults ?? []) report(one);
+  window.__selvedgeFaults = [];
+  addEventListener("error", (event) => report({ message: event.message ?? "Script error" }));
+  addEventListener("unhandledrejection", (event) => report({ message: event.reason?.message ?? String(event.reason ?? "Unhandled rejection") }));
+}
 const changed = new Set();
 let working = false; // The agent is at a request.
 const here = (all) => all.filter((one) => state.id !== "home" || one.home);

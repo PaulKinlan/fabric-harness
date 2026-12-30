@@ -25,6 +25,7 @@ export function apply(ctx, agent) {
   const base = Object.getPrototypeOf(agent), // Shared by all plugins, so that this one can be loaded again in the middle of a request.
     { api } = agent;
   let stopper = null;
+  const waiting = []; // Messages sent while the agent is working on another.
   const changed = () => ctx.emit("talk/changed");
   const save = (busy) => api.talk.save({ messages: base.messages.slice(-200), busy });
 
@@ -87,7 +88,11 @@ export function apply(ctx, agent) {
   };
 
   async function send(text) {
-    if (base.busy) return;
+    if (base.busy) {
+      waiting.push(text);
+      base.say(`Queued: ${text}`);
+      return;
+    }
     base.busy = true;
     base.live = "";
     stopper = new AbortController();
@@ -137,7 +142,8 @@ export function apply(ctx, agent) {
     save(false);
     changed();
     ctx.emit("turn/end", done);
-    if (done.changed && !api.about.safe) api.reload();
+    if (done.changed && !api.about.safe && !waiting.length) api.reload();
+    if (waiting.length) send(waiting.shift());
   }
 
   base.send = send;

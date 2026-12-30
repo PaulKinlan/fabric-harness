@@ -10,7 +10,7 @@ test("a new app is a blank page with the agent's script, at its own address", as
   const app = await start(),
     page = await ask(`${app.app}/`);
   assert.match(page.text, /<body><\/body>/);
-  assert.match(page.text, /src="\/_fabric\/agent\.js"><\/script>$/);
+  assert.match(page.text, /src="\/_fabric\/agent\.js\?v=[0-9a-f]+"><\/script>$/);
   assert.match(page.headers["content-security-policy"], /default-src 'self'/);
   assert.equal((await app.api("state")).owner, true);
   assert.equal((await ask(`${app.app}/_fabric/api/state`)).json.owner, false);

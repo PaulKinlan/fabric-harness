@@ -101,7 +101,12 @@ export function makeChat(root, { onSend, onStop, label = "Change this app", inBa
   field.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
     event.preventDefault();
-    if (!busy) form.requestSubmit();
+    if (!busy) return form.requestSubmit();
+    // While the agent works, Return sends what is there to wait its turn.
+    const next = field.value.trim();
+    if (!next) return;
+    field.value = "";
+    onSend(next);
   });
 
   return {

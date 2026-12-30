@@ -40,6 +40,11 @@ export class Accounts extends WithParts {
   async signOut(secret) {
     if (secret) this.sql.exec("DELETE FROM sessions WHERE hash = ?", await sha256(secret));
   }
+  /** Signs out every other browser of this person, and keeps the one with `keep` (if given). */
+  async signOutOthers(person, keep) {
+    const hash = keep ? await sha256(keep) : "";
+    this.sql.exec("DELETE FROM sessions WHERE person = ? AND hash != ?", person, hash);
+  }
 
   // --- Admins ---
 
