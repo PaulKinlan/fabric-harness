@@ -48,11 +48,12 @@ form.addEventListener("submit", async (event) => {
       text = wish.value.trim() || "Make an app from the attached files.";
     const response = await fetch("/_fabric/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ attached: files }) }),
       answer = await response.json().catch(() => ({})),
-      { enter, attached, error, signIn } = answer;
+      { enter, attached, error, signIn, requestAccess } = answer;
     if (signIn) {
       remember("start", wish.value, files);
       return location.assign(`${signIn}#${new URLSearchParams({ wish: wish.value })}`);
     }
+    if (requestAccess) return location.assign(requestAccess);
     if (!response.ok) throw new Error(error ?? `The server answered ${response.status}`);
     if (error) throw new Error(error);
     // After the #, so that what someone asks for isn't sent to the server.

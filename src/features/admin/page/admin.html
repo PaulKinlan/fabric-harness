@@ -75,9 +75,10 @@
               <select id="who" name="who">
                 <option value="anyone">Anyone</option>
                 <option value="account">Only people with an account (a passkey)</option>
+                <option value="approved">Only people an admin approved</option>
                 <option value="nobody">Nobody for now</option>
               </select>
-              <p class="note">People who are signed in are counted by their account. Anyone else is counted by their address. A limit of 0 turns new apps off.</p>
+              <p class="note">People who are signed in are counted by their account. Anyone else is counted by their address. A limit of 0 turns new apps off. <a href="/admin/access">Review access requests and approved accounts</a>.</p>
             </div>
             <div class="field">
               <label for="apps-total">New apps a day, for everyone</label>

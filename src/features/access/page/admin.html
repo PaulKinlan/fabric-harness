@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <link rel="icon" href="/_fabric/favicon.svg" />
+    <link rel="stylesheet" href="/_fabric/own.css" />
+    <link rel="stylesheet" href="/_fabric/page/admin/admin.css" />
+    <link rel="stylesheet" href="/_fabric/page/access/admin.css" />
+    <title>Access &amp; privacy · Selvedge</title>
+    <script type="module" src="/_fabric/page/access/admin.js"></script>
+  </head>
+  <body class="admin access-admin">
+    <main>
+      <header>
+        <h1>Access &amp; privacy</h1>
+        <a id="back-app" href="/" hidden>Back to app</a>
+      </header>
+      <p id="problem" role="alert"></p>
+      <p id="done" role="status"></p>
+      <p id="signed-out" hidden><a id="sign-in-link" href="/sign-in?to=admin">Sign in</a> to see this page.</p>
+      <p id="not-admin" hidden>Only an admin can review access requests. Open <a href="/admin">Admin</a> if you have a setup code.</p>
+
+      <div id="all" hidden>
+        <section aria-labelledby="privacy-title">
+          <h2 id="privacy-title">Site privacy</h2>
+          <form id="privacy-form">
+            <label class="check">
+              <input id="private" name="private" type="checkbox" />
+              Keep this site private (only the owner/admins and approved accounts can open it, read its source, or clone its git repo)
+            </label>
+            <div class="save">
+              <button type="submit" id="privacy-save" class="primary">Save</button>
+              <p id="privacy-saved" role="status"></p>
+            </div>
+          </form>
+        </section>
+
+        <p id="mode-note" class="notice" hidden>
+          New apps aren't currently limited to approved accounts. Change <strong>Who can make an app</strong> on <a href="/admin">Admin</a> to <strong>Only people an admin approved</strong> to enforce this.
+        </p>
+
+        <section aria-labelledby="waiting-title">
+          <h2 id="waiting-title">Waiting for approval</h2>
+          <p id="waiting-note" class="note">Accounts with a verified email address waiting for you to grant or decline access.</p>
+          <div class="scroll"><table id="waiting"></table></div>
+        </section>
+
+        <section aria-labelledby="approved-title">
+          <h2 id="approved-title">Approved accounts</h2>
+          <p id="approved-note" class="note">Admins and people you have approved can make new apps and use the site's model.</p>
+          <div class="scroll"><table id="approved"></table></div>
+        </section>
+
+        <section aria-labelledby="other-title">
+          <h2 id="other-title">Other accounts</h2>
+          <p class="note">Accounts that haven't verified their email yet, or were declined or revoked.</p>
+          <div class="scroll"><table id="other"></table></div>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="sure" aria-labelledby="sure-title" closedby="any">
+      <form method="dialog">
+        <h2 id="sure-title"></h2>
+        <p id="sure-text"></p>
+        <div class="row">
+          <button value="" autofocus>Cancel</button>
+          <button id="sure-yes" value="yes" class="primary"></button>
+        </div>
+      </form>
+    </dialog>
+    <noscript>This page needs JavaScript.</noscript>
+  </body>
+</html>

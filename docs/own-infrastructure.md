@@ -69,6 +69,7 @@ Both codes stay after the `#` in the address, which browsers don't send to a ser
 - Its repository is in their own Artifacts. A change to `app/` or `agent/` goes live at once. A change to the server needs `npm run deploy`, or connecting that repository to Cloudflare's own builds.
 - A deploy never replaces an app that was changed on the site.
 - The site's own model account is off. The owner connects theirs through llmchannel.dev.
+- **Private by default.** `PRIVATE` starts as `"on"` at the top of `wrangler.jsonc`, so only the owner and accounts they approve can open the app, read `/_fabric/source`, or clone `/_fabric/git` (unless using a git password or paired agent token). Without `EMAIL`/`MAIL_FROM`, access requests skip email verification and appear in **Access & privacy** (`/_fabric/access/admin`) marked unverified; the owner can also toggle privacy off there.
 - **When a visitor makes a copy (proposed),** the copy runs on fabric.codes, which imports it from the site's git address. One Worker on `workers.dev` has no more addresses to give out. The visitor can then move their copy in the same way. A setting turns this off.
 
 ## Self-hosting the project

@@ -200,6 +200,7 @@ async function load(done = "") {
   try {
     all = await call("/_fabric/dashboard/data");
     all.agents = await pairedAgents();
+    all.access = await fetch("/_fabric/access/status").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   } catch (error) {
     $("all").hidden = true;
     $("signed-out").hidden = error.status !== 401;
@@ -208,6 +209,17 @@ async function load(done = "") {
   }
   $("signed-out").hidden = true;
   $("all").hidden = false;
+  const needsAccess = Boolean(all.access?.required && !all.access.approved);
+  $("access").hidden = !needsAccess;
+  if (needsAccess) {
+    const req = all.access.request;
+    if (req?.status === "declined") $("access-note").textContent = "Your access request was declined. You can review or update it below.";
+    else if (req?.status === "revoked") $("access-note").textContent = "Your access was revoked by an admin.";
+    else if (req?.verified && req.status === "pending") $("access-note").textContent = `Your email (${req.email}) is verified and waiting for an admin to grant access.`;
+    else if (req && !req.verified && req.status === "pending") $("access-note").textContent = `We sent a verification link to ${req.email}. Open it to complete your access request.`;
+    else $("access-note").textContent = "Verify your email address and name so an admin can grant you access to make apps and use the site's model.";
+    $("access-link").textContent = req?.verified && req.status === "pending" ? "Check access status" : "Request access";
+  }
   $("none").hidden = all.apps.length > 0;
   $("apps").replaceChildren(...all.apps.map(appRow));
   $("pairing").hidden = !all.agents;

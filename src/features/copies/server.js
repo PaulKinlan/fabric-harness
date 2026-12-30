@@ -7,19 +7,23 @@ import { blank } from "../../core/templates.js";
 import { forAnyone, ID, json, plain } from "../../core/visit.js";
 
 const MOST = 11_000_000; // With attached files, in Base64.
-/** Who may make a new app, and how many a day, until an admin changes it. `who` is "anyone", "account" (a passkey) or "nobody". */
-const NEW_APPS = { each: 50, all: 5000, who: "anyone" },
+/** Who may make a new app, and how many a day, until an admin changes it. `who` is "anyone", "account" (a passkey), "approved" (verified email and admin approval) or "nobody". */
+const NEW_APPS = { each: 50, all: 5000, who: "approved" },
   LIMITS = { each: 100_000, all: 1_000_000 },
-  WHO = ["anyone", "account", "nobody"],
-  SIGNED_IN = "Make an account with a passkey to make an app, or sign in first";
+  WHO = ["anyone", "account", "approved", "nobody"],
+  SIGNED_IN = "Make an account with a passkey to make an app, or sign in first",
+  NEED_APPROVED = "You need an approved account to make an app. Create a passkey and verify your email to request access",
+  NOT_APPROVED = "Your account doesn't have access yet. Verify your email and wait for an admin to approve it";
 
-/** Refuses when new apps are off, or when they need an account and the visitor has none, who then goes to sign in and comes back to `back`. Gives what was read, for makeApp, so that one request reads it once. */
+/** Refuses when new apps are off, or when they need an account/approval and the visitor lacks it. Gives what was read, for makeApp, so that one request reads it once. */
 async function allowed(visit, back = "") {
   const settings = await visit.env.METER.getByName("all").newApps(),
     user = await visit.account();
   if (settings.who === "nobody" || settings.each === 0 || settings.all === 0) throw new Refused(403, "New apps are turned off for now. Try again another day");
-  if (settings.who === "account" && !user)
-    throw new Refused(401, SIGNED_IN, { signIn: `${visit.home}/sign-in${back ? `?back=${encodeURIComponent(back)}` : ""}` });
+  if ((settings.who === "account" || settings.who === "approved") && !user)
+    throw new Refused(401, settings.who === "approved" ? NEED_APPROVED : SIGNED_IN, { signIn: `${visit.home}/sign-in${back ? `?back=${encodeURIComponent(back)}` : ""}` });
+  if (settings.who === "approved" && !(await visit.accounts.hasAccess(user.id)))
+    throw new Refused(403, NOT_APPROVED, { requestAccess: `${visit.home}/_fabric/access` });
   return { settings, user };
 }
 /** `attached` are files for the agent (src/features/attachments), which go with the first request. `back` is where signing in comes back to. `ok` is what `allowed` already gave for this request. */
@@ -150,7 +154,7 @@ const forking = (site) => `## Fork it
 The answer has \`url\`, where the fork runs, and \`enter\`, which makes one browser its owner. \`enter\` works once, for five minutes, so give it to the person you work for and to nobody else.
 The owner of a fork pairs an agent of their own with it, such as you, or connects a model account of their own for the agent in its page. This site's account doesn't pay for forks.
 A fork is a draft for seven days. Its owner keeps it by choosing Save in it. \`problem\` says why the code doesn't start, if it doesn't.
-If the answer is 401, it has \`signIn\`: give that address to the person you work for, to open and sign in (or make a passkey). Then try again. A 403 means new apps are off for now. A 429 means the day's limit is reached; try again tomorrow.
+If the answer is 401, it has \`signIn\`: give that address to the person you work for, to open and sign in (or make a passkey). Then try again. A 403 with \`requestAccess\` means the person needs to verify their email and wait for admin approval at that address. A 403 without it means new apps are off for now. A 429 means the day's limit is reached; try again tomorrow.
 `;
 const forkingElsewhere = (site, at) =>
   at

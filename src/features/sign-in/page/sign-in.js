@@ -18,14 +18,26 @@ const toPair = app && new URLSearchParams(location.search).get("to") === "pair",
 const post = async (step, body) => {
   const response = await fetch(`${accounts}/${step}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     answer = await response.json();
-  if (!response.ok) throw new Error(answer.error);
+  if (!response.ok) throw Object.assign(new Error(answer.error), { requestAccess: answer.requestAccess });
   return answer;
 };
 const onward = async () => {
   if (setup && !mine) await post("setup", { code: $("code").value });
   mine = true;
   if (bring) await bringApp();
-  location.replace(app ? `${(await post("enter", { app, claim })).url}${toPair ? `&to=pair${first}` : ""}` : next + first);
+  if (app) {
+    try {
+      return location.replace(`${(await post("enter", { app, claim })).url}${toPair ? `&to=pair${first}` : ""}`);
+    } catch (error) {
+      if (error.requestAccess) return location.replace(error.requestAccess);
+      throw error;
+    }
+  }
+  if (!setup && next !== "/admin" && next !== "/_fabric/access" && next !== "/_fabric/access/admin") {
+    const access = await fetch("/_fabric/access/status").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if ((access?.required || access?.private) && !access.approved) return location.replace("/_fabric/access");
+  }
+  location.replace(next + first);
 };
 async function bringApp() {
   $("doing").textContent = "Bringing your app here. This can take a minute.";

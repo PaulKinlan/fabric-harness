@@ -151,6 +151,8 @@ export default {
         person = visit.payer ?? account;
       // The site pays for new apps. Whoever makes a copy brings an account of their own.
       if (copy) throw new Refused(403, "A copy doesn't use this site's account. Pair your own agent or connect a model account");
+      if (visit.env.HOME && (await visit.env.METER.getByName("all").newApps()).who === "approved" && !(await visit.accounts.hasAccess(person)))
+        throw new Refused(403, "This site's model is only for approved accounts. Request access or connect your own model account", { requestAccess: `${visit.home}/_fabric/access` });
       // The limit is for the account, and for the IP address only when nobody is signed in.
       return askSiteModel(visit.env, await visit.body(12_000_000), { visitor: person || (await visit.visitor()), person, app: visit.id });
     },
@@ -164,5 +166,13 @@ export default {
       methods,
     },
   },
-  state: async ({ env }, { from }) => ({ siteModel: !from && (await siteModel(env)) }),
+  state: async (visit, { from }) => {
+    if (from || !(await siteModel(visit.env))) return { siteModel: false };
+    if (visit.env.HOME && (await visit.env.METER.getByName("all").newApps()).who === "approved") {
+      const { account } = unwrap(await visit.app.asker(await visit.me())),
+        person = visit.payer ?? account;
+      if (!(await visit.accounts.hasAccess(person))) return { siteModel: false };
+    }
+    return { siteModel: true };
+  },
 };

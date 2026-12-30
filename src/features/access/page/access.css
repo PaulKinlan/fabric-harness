@@ -1,0 +1,101 @@
+.access main {
+  max-width: 560px;
+}
+.access .note {
+  color: var(--faint);
+  font-size: 0.94rem;
+}
+.steps {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.step[aria-current="step"] {
+  border-color: var(--indigo);
+  border-width: 2px;
+}
+.step.done {
+  border-color: var(--line);
+}
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.step h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.step p {
+  margin: 8px 0 0;
+}
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: light-dark(#eef0f8, #222d4a);
+  color: var(--faint);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.step[aria-current="step"] .badge {
+  background: var(--indigo);
+  color: var(--on-indigo);
+}
+.step.done .badge {
+  background: light-dark(#e3f1e8, #1c3a2b);
+  color: light-dark(#1f5c37, #9ee0b5);
+}
+.step.warn .badge {
+  background: light-dark(#fbe9ec, #422028);
+  color: var(--madder);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.access input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid var(--faint);
+  border-radius: 6px;
+  background: var(--cloth);
+  color: inherit;
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+.access input:user-invalid {
+  border-color: var(--madder);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+.button.primary {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--on-indigo);
+}
