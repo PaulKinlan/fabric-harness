@@ -38,6 +38,7 @@ It runs at https://fabric.codes, from the `live` part of `wrangler.jsonc`. It is
 - An AI Gateway called `selvedge` for people who start on the site's own account. The Worker stops at a number of dollars a day, which admins set.
 - A secret called `ADMIN_CODE`, for the first admin.
 - The domain set up for Email Sending in Cloudflare, for [answers by mail](src/features/inbox/README.md).
+- On the live site, new apps need a passkey first: anyone there may make a few a day, and all of them together a few more. `NEW_APPS_WHO`, `NEW_APPS_EACH` and `NEW_APPS_ALL` in `wrangler.jsonc` are where those start, `NEW_ACCOUNTS_EACH` limits new passkeys for each address, and [admins](src/features/admin/README.md) change the first three at `/admin`.
 
 Each app's repository is a fork of `selvedge`. `https://fabric.codes/_fabric/git` serves it.
 

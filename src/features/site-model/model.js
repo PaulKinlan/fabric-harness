@@ -4,10 +4,28 @@
 import { waitUntil } from "cloudflare:workers";
 import { Refused, within } from "../../core/core.js";
 
-const TOKENS = 64_000; // The most for one answer. Without a number, Workers AI may stop after a few hundred.
+const TOKENS = 8_192, // The most for one answer. Without a number, Workers AI may stop after a few hundred.
+  MOST_CHARS = 400_000, // Prompt text, without pictures: about 100,000 tokens.
+  PICTURE = 4_400; // What a picture counts as, in characters of prompt, for the room held in dollars (about 1,100 tokens).
 
 const meterOf = (env) => env.METER.getByName("all");
 export const siteModel = async (env) => Boolean(env.AI) && (await meterOf(env).settings()).on;
+
+/** How much text a question holds, and its tools. A picture counts as a fixed amount, not by its data. */
+export function textSize(messages, tools) {
+  let chars = JSON.stringify(tools ?? []).length;
+  for (const message of Array.isArray(messages) ? messages : []) {
+    if (typeof message?.content === "string") chars += message.content.length;
+    else if (Array.isArray(message?.content))
+      for (const part of message.content) {
+        if (part?.type === "text") chars += String(part.text ?? "").length;
+        else if (part?.type === "image_url") chars += PICTURE;
+      }
+    if (message?.tool_calls) chars += JSON.stringify(message.tool_calls).length;
+    chars += 16; // The role and the keys around it.
+  }
+  return chars;
+}
 
 const run = (env, model, { messages, tools, most = TOKENS }) =>
   env.AI.run(
@@ -20,20 +38,46 @@ const run = (env, model, { messages, tools, most = TOKENS }) =>
 export async function askSiteModel(env, body, { visitor, person, app }) {
   const none = () => new Refused(404, "This site doesn't offer a model of its own");
   if (!env.AI) throw none();
-  const { messages, tools } = body;
+  const { messages, tools } = body ?? {};
   if (!Array.isArray(messages) || !messages.length) throw new Refused(400, "`messages` is missing");
+  const chars = textSize(messages, tools);
+  if (chars > MOST_CHARS) throw new Refused(413, "That question is too long. Start a new message, or attach files instead");
+  const maxTokens = Math.min(Math.max(1, Math.floor(Number(body.max_completion_tokens)) || TOKENS), TOKENS);
   const meter = meterOf(env),
-    { off, full, settings } = await meter.ask(visitor, person, app);
+    { off, full, mine, settings, hold } = await meter.ask(visitor, person, app, { chars, maxTokens });
   if (off) throw none();
-  if (full) throw new Refused(429, full !== visitor ? "This site's model is used up for today. Pair your own agent or connect a model account to go on" : "You have used today's free questions. Pair your own agent or connect a model account to go on");
+  if (full) throw new Refused(429, mine ? "You have used today's free questions. Pair your own agent or connect a model account to go on" : "This site's model is used up for today. Pair your own agent or connect a model account to go on");
+  let stream;
   try {
-    const stream = await run(env, settings.model, { messages, tools, most: Number(body.max_completion_tokens) || TOKENS });
-    const [answer, counted] = stream.tee(); // Counted to the end, also when the visitor leaves.
-    waitUntil(endOf(counted).then((end) => meter.spent(person, app, costOf(end, settings.price))));
-    return new Response(answer, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+    stream = await run(env, settings.model, { messages, tools, most: maxTokens });
   } catch (error) {
     console.error("site model", error);
+    waitUntil(meter.spent(person, app, 0, hold).catch((error) => console.error("site model spend", error)));
     throw new Refused(502, "The site's model didn't answer. Its spending limit may be reached. You can connect an account of your own");
+  }
+  const [answer, counted] = stream.tee(); // Counted to the end, also when the visitor leaves.
+  waitUntil(settle(meter, person, app, counted, { price: settings.price, hold, chars }));
+  return new Response(answer, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+}
+
+/** Counts what the stream used, even when it fails or the visitor leaves. Settles the room held for it either way. */
+async function settle(meter, person, app, counted, { price, hold, chars }) {
+  let end = "",
+    out = 0;
+  try {
+    for await (const text of counted.pipeThrough(new TextDecoderStream())) {
+      out += text.length;
+      end = (end + text).slice(-4000);
+    }
+  } catch (error) {
+    console.error("site model count", error);
+  }
+  let cost = costOf(usageOf(end), price);
+  if (cost === null) cost = fallbackCost(chars, out, price);
+  try {
+    await meter.spent(person, app, cost, hold);
+  } catch (error) {
+    console.error("site model spend", error);
   }
 }
 
@@ -42,11 +86,36 @@ async function endOf(stream) {
   for await (const text of stream.pipeThrough(new TextDecoderStream())) end = (end + text).slice(-4000);
   return end;
 }
-const countIn = (end, name) => Number([...end.matchAll(new RegExp(`"${name}":\\s*(\\d+)`, "g"))].pop()?.[1] ?? 0);
-/** In dollars. The last chunk of an answer says how many tokens it took. */
-function costOf(end, [input, cached, output]) {
-  const known = countIn(end, "cached_tokens");
-  return ((countIn(end, "prompt_tokens") - known) * input + known * cached + countIn(end, "completion_tokens") * output) / 1e6;
+
+/** The usage of the last chunk that has it, from an answer of Server-Sent Events, or null. */
+export function usageOf(end) {
+  let found = null;
+  for (const line of String(end).split("\n")) {
+    const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+    if (!data || data === "[DONE]") continue;
+    try {
+      const chunk = JSON.parse(data);
+      if (chunk?.usage) found = chunk.usage;
+    } catch {
+      // A line that the last 4,000 characters cut.
+    }
+  }
+  return found;
+}
+
+/** In dollars. Takes the usage of an answer and the price of a million tokens: read, read again from the cache, and written. Null without usage. */
+export function costOf(usage, [input, cached, output]) {
+  if (!usage) return null;
+  const prompt = Number(usage.prompt_tokens) || 0,
+    known = Number(usage.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens) || 0,
+    completion = Number(usage.completion_tokens) || 0;
+  if (!prompt && !completion) return null;
+  return ((prompt - Math.min(prompt, known)) * input + known * cached + completion * output) / 1e6;
+}
+
+/** When the answer has no usage, what it is likely to have cost: four characters to a token, at most. */
+export function fallbackCost(promptChars, outputChars, [input, , output]) {
+  return ((Math.max(0, promptChars) / 4) * input + (Math.max(0, outputChars) / 4) * output) / 1e6;
 }
 
 /** The models that Workers AI offers and that an agent can use: they call tools, and have a price to count with. */
@@ -84,6 +153,7 @@ export async function tryModel(env, { name, price }) {
     console.warn("tryModel", name, error);
     throw new Refused(422, `${name} didn't answer a test question, so nothing was changed: ${String(error?.message ?? error).slice(0, 200)}`);
   }
-  if (!end.includes('"choices"') || !countIn(end, "prompt_tokens")) throw new Refused(422, `${name} answers in a way that the agents can't read, so nothing was changed`);
-  return costOf(end, price);
+  const usage = usageOf(end);
+  if (!end.includes('"choices"') || !usage?.prompt_tokens) throw new Refused(422, `${name} answers in a way that the agents can't read, so nothing was changed`);
+  return costOf(usage, price) ?? 0;
 }

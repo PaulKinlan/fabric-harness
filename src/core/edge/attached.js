@@ -24,7 +24,10 @@ function fetched(id) {
       const type = response.headers.get("content-type");
       if (/^application\/json/.test(type)) return { video: await response.json() }; // Only for a video. Other JSON comes as text.
       const blob = await response.blob();
-      if (/^image\//.test(type)) return { blob, picture: `data:${blob.type};base64,${await base64Of(blob)}` };
+      if (/^image\//.test(type)) {
+        const ready = await smaller(blob, PIXELS).catch(() => blob); // Smaller to send: about 1,000 tokens at most, and no metadata from the camera.
+        return { blob, picture: `data:${ready.type};base64,${await base64Of(ready)}` };
+      }
       return /^text\/plain/.test(type) ? { blob, text: await blob.text() } : { blob };
     })();
     coming.catch(() => kept.delete(id));
@@ -37,7 +40,8 @@ function fetched(id) {
 export const haveFiles = (messages) => messages.some(({ role, content }) => role === "user" && typeof content === "string" && splitAttached(content).files.length > 0);
 /** Puts the files into the messages that name them. Without `pictures`, for a model that can't see, it only says that they are there. */
 export async function withFiles(messages, { pictures = true } = {}) {
-  let left = pictures ? PICTURES : 0;
+  let left = pictures ? PICTURES : 0,
+    newest = true; // Only the newest message with files shows its pictures. Older ones were shown before.
   const all = [];
   for (const message of [...messages].reverse()) {
     const { files } = message.role === "user" && typeof message.content === "string" ? splitAttached(message.content) : { files: [] };
@@ -49,15 +53,16 @@ export async function withFiles(messages, { pictures = true } = {}) {
     for (const { id, name } of files) {
       const { picture, text, video } = await fetched(id).catch((error) => ({ text: `(${error.message})` }));
       if (video) {
-        const some = left > 0 ? video.stills.slice(0, left) : [];
+        const some = newest ? video.stills.slice(0, Math.max(0, left)) : [];
         left -= some.length;
         if (some.length) parts.push({ type: "text", text: aboutVideo(name, { ...video, stills: some }) }, ...some.map(({ data }) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } })));
         else parts[0].text += `\n${name} is a video ${pictures ? "whose stills were shown earlier" : "that you can't see, because this model takes only text. Tell the person so"}.`;
-      } else if (picture && left-- > 0) parts.push({ type: "text", text: `${name}:` }, { type: "image_url", image_url: { url: picture } });
+      } else if (picture && newest && left-- > 0) parts.push({ type: "text", text: `${name}:` }, { type: "image_url", image_url: { url: picture } });
       else if (picture) parts[0].text += `\n${name} is a picture that ${pictures ? "was shown earlier" : "you can't see, because this model takes only text. Tell the person so"}.`;
       else if (text !== undefined) parts.push({ type: "text", text: `${name}:\n${text.slice(0, LETTERS)}${text.length > LETTERS ? "\n(There is more of it. This is the first part.)" : ""}` });
       else parts[0].text += `\nYou can't read ${name}, but it can go into the app.`;
     }
+    newest = false;
     all.unshift({ ...message, content: parts.some((part) => part.type === "image_url") ? parts : parts.map((part) => part.text).join("\n\n") });
   }
   return all;

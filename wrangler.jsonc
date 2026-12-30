@@ -39,6 +39,13 @@
     "SITE_MODEL_ALL": "1000", // And for everyone together.
     "SITE_DOLLARS": "5", // For everyone together in a day.
     "SITE_MODEL_PRICE": "0.30 0.006 1.20", // Dollars for a million tokens: read, read again from the cache, and written.
+    // New apps, and the passkeys that some sites ask for first. Without them here, these are the values that the code starts with.
+    // An admin changes the first three at /admin, and what they change wins over these.
+    "NEW_APPS_WHO": "anyone", // "anyone", "account" (a passkey) or "nobody".
+    "NEW_APPS_EACH": "50", // New apps a day, for each account or visitor.
+    "NEW_APPS_ALL": "5000", // New apps a day, for everyone together.
+    "NEW_ACCOUNTS_EACH": "20", // New passkeys a day, for each visitor's address.
+    "NEW_ACCOUNTS_ALL": "200", // New passkeys a day, for everyone together.
   },
   "observability": { "enabled": true },
   // The live site: `wrangler deploy --env live`. An environment doesn't take over the bindings and vars above, so they are here again.
@@ -86,9 +93,16 @@
         "SITE_GATEWAY": "selvedge", // An AI Gateway, with a spending limit of its own.
         "SITE_GATEWAY_DOLLARS": "5", // That limit, only to show it at /admin. It is set in Cloudflare.
         "SITE_MODEL_EACH": "300",
+        "SITE_MODEL_ANON": "20", // A smaller limit for each address when nobody is signed in.
         "SITE_MODEL_ALL": "2000",
         "SITE_DOLLARS": "5",
         "SITE_MODEL_PRICE": "0.30 0.006 1.20",
+        // New apps. People make an account with a passkey first, and the limits start low.
+        "NEW_APPS_WHO": "account", // "anyone", "account" or "nobody".
+        "NEW_APPS_EACH": "5", // New apps a day, for each account or visitor.
+        "NEW_APPS_ALL": "50", // New apps a day, for everyone together.
+        "NEW_ACCOUNTS_EACH": "10", // New passkeys a day, for each visitor's address. Stops one visitor making accounts to get more new apps.
+        "NEW_ACCOUNTS_ALL": "100", // And for everyone together, a day.
         // This Worker's tag, to see whether Cloudflare would build a branch (docs/self-hosting.md). With it go the secrets BUILDS_ACCOUNT and
         // BUILDS_TOKEN. BUILDS_TEST_TOKEN is the id of a build token that can't deploy, which is all that such a build may have.
         "BUILDS_WORKER": "bc58c6f6b4f0452c898cf261ceb7613d",

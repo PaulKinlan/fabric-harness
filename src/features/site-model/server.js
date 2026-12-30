@@ -38,44 +38,78 @@ async function change(visit) {
     Object.assign(changes, { model: model.name, price: model.price });
   }
   await meter.change(changes);
+  if (Object.keys(changes).length) await visit.accounts.audit({ actor: user.id, action: "site-model.change", detail: JSON.stringify(changes) });
   return meter.settings();
 }
 
 // --- In the Meter ---
 
 const methods = {
-  /** The Worker's vars, until an admin changes something. */
+  /** The Worker's vars, until an admin changes something. Kept on this object too, since only it writes them. */
   async settings() {
-    const most = (name) => Math.max(0, Number(this.env[name]) || 0);
-    return {
-      on: this.env.SITE_MODEL === "on",
-      model: this.env.SITE_MODEL_ID,
-      price: this.env.SITE_MODEL_PRICE.split(" ").map(Number), // Dollars for a million tokens: read, read again from the cache, and written.
-      dollars: most("SITE_DOLLARS"),
-      each: most("SITE_MODEL_EACH"),
-      all: most("SITE_MODEL_ALL"),
-      ...(await this.ctx.storage.get("settings")),
-    };
+    if (!this.cached) {
+      const most = (name) => Math.max(0, Number(this.env[name]) || 0);
+      this.cached = {
+        on: this.env.SITE_MODEL === "on",
+        model: this.env.SITE_MODEL_ID,
+        price: this.env.SITE_MODEL_PRICE.split(" ").map(Number), // Dollars for a million tokens: read, read again from the cache, and written.
+        dollars: most("SITE_DOLLARS"),
+        each: most("SITE_MODEL_EACH"),
+        all: most("SITE_MODEL_ALL"),
+        ...(await this.ctx.storage.get("settings")),
+      };
+    }
+    return { ...this.cached };
   },
   async change(settings) {
-    await this.ctx.storage.put("settings", { ...(await this.ctx.storage.get("settings")), ...settings });
+    const now = await this.settings();
+    await this.ctx.storage.put("settings", { ...((await this.ctx.storage.get("settings")) ?? {}), ...settings });
+    this.cached = { ...now, ...settings };
   },
-  /** Counts one question to the site's model, unless a limit is reached. */
-  async ask(visitor, person, app) {
+  /** How many questions a visitor who isn't signed in gets a day, or null when it is the same as for an account. */
+  anonymousLimit() {
+    const given = this.env.SITE_MODEL_ANON,
+      number = Number(given);
+    return given !== undefined && given !== "" && Number.isFinite(number) ? Math.max(0, Math.floor(number)) : null;
+  },
+  /** Counts one question to the site's model, unless a limit is reached. `limits` is { chars, maxTokens }: the room in dollars that the question may take is held first, so that many at once can't all pass the cap. */
+  async ask(visitor, person, app, { chars = 0, maxTokens = 0 } = {}) {
     const settings = await this.settings();
     if (!settings.on) return { off: true };
-    const { full } = await this.take([
-      [visitor, settings.each],
-      ["everyone", settings.all],
-      ["dollars", settings.dollars, 0],
-    ]);
-    if (full) return { full };
+    const [input, , output] = settings.price,
+      hold = Math.max(1e-6, ((Math.max(0, chars) / 4) * input + Math.max(1, maxTokens) * output) / 1e6),
+      anon = this.anonymousLimit(),
+      each = person || anon === null ? settings.each : Math.min(settings.each, anon),
+      { full, counts } = await this.take([
+        [visitor, each],
+        ["everyone", settings.all],
+        ["dollars", settings.dollars, hold],
+      ]);
+    if (full) return { full, mine: full === visitor, hold };
     this.note(person, app, 1, 0);
-    return { settings };
+    this.alert(settings, counts);
+    return { settings, hold };
   },
-  async spent(person, app, dollars) {
-    await this.take([["dollars", Infinity, dollars]]);
+  /** Takes back what `ask` held, and counts what the answer really cost. */
+  async spent(person, app, dollars, hold = 0) {
+    const settings = await this.settings(),
+      { counts } = await this.take([["dollars", Infinity, dollars - hold]]);
     this.note(person, app, 0, dollars);
+    this.alert(settings, counts);
+  },
+  /** Writes a note, once a day, when the day has used 80% of a limit, so that admins can see it. */
+  alert(settings, counts) {
+    if (!counts) return;
+    const day = dayOf(Date.now()),
+      hit = (kind, value, most) => {
+        if (!(most > 0) || value < most * 0.8) return;
+        this.sql.exec("INSERT OR IGNORE INTO alerts VALUES (?, ?, ?, ?)", day, kind, value, Date.now());
+      };
+    hit("dollars", counts.dollars ?? 0, settings.dollars);
+    hit("questions", counts.everyone ?? 0, settings.all);
+  },
+  async alerts() {
+    return this.sql.exec("SELECT kind, value, at FROM alerts WHERE day = ? ORDER BY at", dayOf(Date.now())).toArray();
   },
   note(person, app, questions, dollars) {
     const now = Date.now();
@@ -124,7 +158,9 @@ export default {
   objects: {
     App: { methods: inApp },
     Meter: {
-      tables: "CREATE TABLE IF NOT EXISTS used (day TEXT, person TEXT, app TEXT, questions INTEGER, dollars REAL, PRIMARY KEY (day, person, app)) WITHOUT ROWID",
+      tables:
+        "CREATE TABLE IF NOT EXISTS used (day TEXT, person TEXT, app TEXT, questions INTEGER, dollars REAL, PRIMARY KEY (day, person, app)) WITHOUT ROWID;" +
+        "CREATE TABLE IF NOT EXISTS alerts (day TEXT, kind TEXT, value REAL, at INTEGER, PRIMARY KEY (day, kind))",
       methods,
     },
   },

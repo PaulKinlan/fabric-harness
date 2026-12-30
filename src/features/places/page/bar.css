@@ -33,9 +33,11 @@
   font-weight: 600;
   box-shadow: inset 0 -3px var(--indigo);
 }
+/* The line between the rows, which the mark of the current place sits on. */
 #places .under {
   gap: 8px;
-  padding-block: 0 10px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
 }
 #places .under a {
   min-height: 44px;
@@ -62,5 +64,5 @@
 }
 /* A link into the page stops below the bar. */
 html {
-  scroll-padding-top: 124px;
+  scroll-padding-top: 134px;
 }

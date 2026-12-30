@@ -49,9 +49,9 @@ async function person(name) {
     await page.getByLabel("Setup code").fill(code);
     await page.getByRole("button", { name: "Become an admin" }).click();
   };
-  const save = async () => {
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByText(/^Saved\./).waitFor();
+  const save = async (form = "#settings") => {
+    await page.locator(form).getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator(`${form} [role="status"]`, { hasText: /^Saved\./ }).waitFor();
   };
   return { page, problems, api, enter, save, id: (await api("me")).user.id };
 }
@@ -68,7 +68,7 @@ async function newApp() {
 
 test("someone who isn't signed in, or comes from an app's page, gets nothing", async () => {
   for (const step of ["admin", "admin-models"]) assert.equal((await ask(`${at.site}/api/${step}`)).status, 401);
-  for (const step of ["admin-code", "admin-person", "admin-settings"]) {
+  for (const step of ["admin-code", "admin-person", "admin-settings", "admin-new-apps"]) {
     assert.equal((await ask(`${at.site}/api/${step}`, { body: { code: CODE } })).status, 401);
     assert.equal((await ask(`${at.site}/api/${step}`, { body: {}, headers: { origin: `http://abc.localhost:${at.port}` } })).status, 403);
   }
@@ -86,7 +86,7 @@ test("the first admin uses the code, adds another, and changes the budget and th
   await ada.page.getByRole("heading", { name: "Today" }).waitFor();
   await bob.enter(CODE);
   await bob.page.getByText(/was used already/).waitFor();
-  for (const [step, body] of [["admin"], ["admin-models"], ["admin-person", { person: bob.id, admin: true }], ["admin-settings", { dollars: 900 }]]) assert.equal((await bob.api(step, body)).status, 403, step);
+  for (const [step, body] of [["admin"], ["admin-models"], ["admin-person", { person: bob.id, admin: true }], ["admin-settings", { dollars: 900 }], ["admin-new-apps", { all: 900 }]]) assert.equal((await bob.api(step, body)).status, 403, step);
 
   // What was spent, in all, by who and in which app.
   assert.equal(await ada.page.locator("#spent").textContent(), "$0.12");
@@ -140,7 +140,30 @@ test("the first admin uses the code, adds another, and changes the budget and th
   assert.equal((await app.state()).siteModel, false);
   assert.equal((await app.say("hello")).status, 404);
 
+  // New apps: who can make one, and how many a day.
+  await ada.page.getByLabel("Who can make an app").selectOption("account");
+  await ada.page.getByLabel("New apps a day, for everyone").fill("2");
+  await ada.save("#new-apps");
+  const refused = await ask(`${at.site}/_fabric/start`, { body: {} });
+  assert.equal(refused.status, 401);
+  assert.match(refused.json.error, /passkey/);
+  assert.equal(refused.json.signIn, `${at.site}/sign-in`);
+  for (const wrong of [{ all: -1 }, { all: 1.5 }, { each: "2" }, { who: "all" }]) assert.equal((await ada.api("admin-new-apps", wrong)).status, 400, JSON.stringify(wrong));
+  await ada.page.getByLabel("Who can make an app").selectOption("nobody");
+  await ada.save("#new-apps");
+  assert.equal((await ask(`${at.site}/_fabric/start`, { body: {} })).status, 403);
+  await ada.page.getByLabel("Who can make an app").selectOption("anyone");
+  await ada.save("#new-apps");
+  assert.equal((await ask(`${at.site}/_fabric/start`, { body: {} })).status, 200);
+  assert.equal((await ask(`${at.site}/_fabric/start`, { body: {} })).status, 429);
+
   await bob.api("admin-person", { person: ada.id, admin: false });
   assert.equal((await ada.api("admin")).status, 403);
+  // What admins did is kept in the audit trail.
+  const trail = (await bob.api("admin")).audit;
+  for (const action of ["admin.code", "admin.grant", "admin.remove", "site-model.change", "new-apps.change"]) assert.ok(trail.some((one) => one.action === action), action);
+  await bob.page.goto(`${at.site}/admin`);
+  await bob.page.getByRole("heading", { name: "Recent actions" }).waitFor();
+  await bob.page.locator("#audit", { hasText: /site model change/ }).waitFor();
   assert.deepEqual([...ada.problems, ...bob.problems], []);
 });

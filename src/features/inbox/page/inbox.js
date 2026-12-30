@@ -11,8 +11,8 @@ async function call(step, body) {
 }
 async function copyWith(files) {
   const response = await fetch("/_fabric/fork", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ files }) }),
-    { enter, error } = await response.json();
-  if (!response.ok) throw new Error(error);
+    { enter, error, signIn } = await response.json();
+  if (!response.ok) throw Object.assign(new Error(error), { signIn });
   return enter;
 }
 const doing = (work) => async ({ currentTarget }) => {
@@ -21,6 +21,7 @@ const doing = (work) => async ({ currentTarget }) => {
   try {
     await work();
   } catch (error) {
+    if (error.signIn) return location.assign(error.signIn);
     $("problem").textContent = error.message;
     $("problem").scrollIntoView({ block: "nearest" });
   } finally {

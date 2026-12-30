@@ -25,7 +25,9 @@ export class App extends WithParts {
       CREATE TABLE IF NOT EXISTS files (which TEXT, path TEXT, text TEXT, PRIMARY KEY (which, path));
       CREATE TABLE IF NOT EXISTS steps (n INTEGER PRIMARY KEY AUTOINCREMENT, oid TEXT, turn TEXT, message TEXT, at INTEGER, by TEXT, undoes TEXT, undone INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS drafts (n INTEGER PRIMARY KEY AUTOINCREMENT, oid TEXT UNIQUE, parent TEXT, files TEXT, message TEXT);
-      CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, person TEXT, until INTEGER, once INTEGER);`);
+      CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, person TEXT, until INTEGER, once INTEGER);
+      CREATE TABLE IF NOT EXISTS failures (day TEXT, path TEXT, message TEXT, n INTEGER, at INTEGER, PRIMARY KEY (day, path));
+      CREATE TABLE IF NOT EXISTS visits (day TEXT, who TEXT, n INTEGER, PRIMARY KEY (day, who));`);
     this.log = new DataLog(new SqlBackend(this.sql));
     this.last = Promise.resolve();
   }
@@ -58,6 +60,42 @@ export class App extends WithParts {
   step({ oid, turn = null, message, by, undoes = null }) {
     this.sql.exec("INSERT INTO steps (oid, turn, message, at, by, undoes) VALUES (?, ?, ?, ?, ?, ?)", oid, turn, message, Date.now(), by, undoes);
   }
+  /** Records that the live app failed a request, for its owner to see. Kept for 30 days, and cleared when a new version goes live. */
+  noteFailure(path, message) {
+    const now = Date.now(),
+      day = new Date(now).toISOString().slice(0, 10);
+    this.sql.exec("DELETE FROM failures WHERE day < ?", new Date(now - 30 * 86_400_000).toISOString().slice(0, 10));
+    this.sql.exec(
+      "INSERT INTO failures (day, path, message, n, at) VALUES (?, ?, ?, 1, ?) ON CONFLICT(day, path) DO UPDATE SET n = n + 1, message = excluded.message, at = excluded.at",
+      day,
+      String(path ?? "/").slice(0, 200),
+      String(message ?? "").slice(0, 300),
+      now,
+    );
+    this.sql.exec("DELETE FROM failures WHERE rowid NOT IN (SELECT rowid FROM failures ORDER BY at DESC LIMIT 30)");
+  }
+  /** Counts one view of the app's pages. Someone signed in is counted by their account; anyone else is just a number. */
+  noteVisit(who) {
+    const now = Date.now(),
+      day = new Date(now).toISOString().slice(0, 10);
+    this.sql.exec("DELETE FROM visits WHERE day < ?", new Date(now - 30 * 86_400_000).toISOString().slice(0, 10));
+    this.sql.exec("INSERT INTO visits (day, who, n) VALUES (?, ?, 1) ON CONFLICT(day, who) DO UPDATE SET n = n + 1", day, String(who || "anon").slice(0, 64));
+  }
+  /** How many views of the app's pages today and in the last 7 days. Views by people who aren't signed in aren't kept as who. */
+  visits() {
+    const now = Date.now(),
+      day = new Date(now).toISOString().slice(0, 10),
+      since = new Date(now - 6 * 86_400_000).toISOString().slice(0, 10),
+      only = (where, ...values) => this.sql.exec(`SELECT coalesce(sum(n), 0) AS n FROM visits WHERE ${where}`, ...values).one().n;
+    return { today: only("day = ?", day), week: only("day >= ?", since) };
+  }
+  /** What failed today, or null. The newest path and message, and how many times. */
+  failuresToday() {
+    const day = new Date().toISOString().slice(0, 10),
+      rows = this.sql.exec("SELECT path, message, n, at FROM failures WHERE day = ? ORDER BY at DESC", day).toArray();
+    if (!rows.length) return null;
+    return { count: rows.reduce((all, one) => all + one.n, 0), path: rows[0].path, message: rows[0].message, at: rows[0].at };
+  }
 
   // A new version is always kept. It goes live only if it starts.
   async settle(oid, files) {
@@ -70,6 +108,7 @@ export class App extends WithParts {
       if (!problem) {
         this.write("live", oid);
         this.keepFiles("live", files);
+        this.sql.exec("DELETE FROM failures"); // A new version is live: what the last one failed on is history.
       }
     });
     return { head: oid, live: this.read("live"), problem };
@@ -203,7 +242,7 @@ export class App extends WithParts {
       await createRepo(this.env, id);
       return withRepo(this.env, id, async (repo) => {
         try {
-          await repo.takeFrom(base.url);
+          await within(20_000, repo.takeFrom(base.url), "That site's repository took too long");
           await repo.startFrom(base.oid);
         } catch (error) {
           console.warn("The site this was copied from", error);
@@ -225,7 +264,7 @@ export class App extends WithParts {
       return {
         ...{ id, title, from, owner: yours, draft },
         ...this.stateOf({ yours }),
-        ...(yours && { head: this.read("head"), live: this.read("live"), problem: this.read("problem"), ends: draft ? made + WEEK : null }),
+        ...(yours && { head: this.read("head"), live: this.read("live"), problem: this.read("problem"), failures: this.failuresToday(), visits: this.visits(), ends: draft ? made + WEEK : null }),
       };
     });
   }
@@ -318,7 +357,16 @@ export class App extends WithParts {
       try {
         return await runApp(this.env, this.files(unpublished ? "edits" : "live"), this.log, asked, user, { who: user?.id ?? null, run: random(9) });
       } catch (error) {
-        throw new Refused(500, `The app failed: ${String(error?.message ?? error).slice(0, 500)}`);
+        const failed = `The app failed: ${String(error?.message ?? error).slice(0, 500)}`,
+          path = (() => {
+            try {
+              return new URL(asked.url).pathname;
+            } catch {
+              return "/";
+            }
+          })();
+        this.noteFailure(path, failed);
+        throw new Refused(500, failed);
       }
     });
   }

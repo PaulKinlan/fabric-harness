@@ -15,7 +15,9 @@ export class Accounts extends WithParts {
       CREATE TABLE IF NOT EXISTS apps (id TEXT PRIMARY KEY, person TEXT, title TEXT, at INTEGER);
       -- "harness" was the agent, when a new app could choose one.
       CREATE TABLE IF NOT EXISTS made (id TEXT PRIMARY KEY, harness TEXT, at INTEGER);
-      CREATE TABLE IF NOT EXISTS admins (person TEXT PRIMARY KEY, by TEXT, at INTEGER);`);
+      CREATE TABLE IF NOT EXISTS admins (person TEXT PRIMARY KEY, by TEXT, at INTEGER);
+      CREATE INDEX IF NOT EXISTS apps_person ON apps (person);
+      CREATE INDEX IF NOT EXISTS made_at ON made (at);`);
   }
   one(text, ...values) {
     return this.sql.exec(text, ...values).toArray()[0];

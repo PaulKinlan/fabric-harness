@@ -4,11 +4,26 @@ import { outcome, random, Refused, sha256, toBytes, toText, unwrap } from "../..
 import { ID, json, personOf } from "../../core/visit.js";
 import { passkeys } from "./passkeys.js";
 
-const MINUTES = 5 * 60_000;
+const MINUTES = 5 * 60_000,
+  NEW_ACCOUNTS_EACH = 20, // New passkeys a day, for each visitor's address, until the Worker's NEW_ACCOUNTS_EACH says otherwise.
+  NEW_ACCOUNTS_ALL = 200; // And for everyone together.
 
 // --- Addresses ---
 
+const mostOf = (given, fallback) => {
+  const number = Number(given);
+  return given !== undefined && given !== "" && Number.isFinite(number) ? Math.max(0, Math.floor(number)) : fallback;
+};
+
+/** Stops one visitor making passkey after passkey to get past a limit on new apps (src/features/copies). */
+async function someNewAccounts(visit) {
+  const most = mostOf(visit.env.NEW_ACCOUNTS_EACH, NEW_ACCOUNTS_EACH),
+    all = mostOf(visit.env.NEW_ACCOUNTS_ALL, NEW_ACCOUNTS_ALL),
+    { full } = await visit.env.METER.getByName("sign-in").take([[`ip:${await visit.visitor()}`, most], ["all", all]]);
+  if (full) throw new Refused(429, "Too many new passkeys today. Try again tomorrow");
+}
 const step = (name) => async (visit) => {
+  if (name === "new-options") await someNewAccounts(visit);
   const { url, accounts } = visit,
     signed = unwrap(await accounts.signIn(name, await visit.body(50_000), { origin: url.origin, host: url.hostname, device: visit.request.headers.get("user-agent") ?? "" }));
   return signed.secret ? json({ user: signed.user }, { headers: visit.cookie(signed.secret, 30) }) : signed;

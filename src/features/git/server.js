@@ -91,11 +91,16 @@ const inAccounts = {
       const { id } = await this.admin(secret),
         key = random(24);
       this.sql.exec("INSERT OR REPLACE INTO project_keys VALUES (?, ?, ?)", id, await sha256(key), Date.now());
+      this.audit?.({ actor: id, action: "project-key.create", detail: "" });
       return key;
     });
   },
   dropProjectKey(secret) {
-    return outcome(async () => void this.sql.exec("DELETE FROM project_keys WHERE person = ?", (await this.admin(secret)).id));
+    return outcome(async () => {
+      const { id } = await this.admin(secret);
+      this.sql.exec("DELETE FROM project_keys WHERE person = ?", id);
+      this.audit?.({ actor: id, action: "project-key.drop", detail: "" });
+    });
   },
   projectKeyAt(secret) {
     return outcome(async () => this.one("SELECT at FROM project_keys WHERE person = ?", (await this.admin(secret)).id)?.at ?? null);

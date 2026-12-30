@@ -1,3 +1,5 @@
+import { backTo } from "../back.js";
+
 const $ = (id) => document.querySelector(`#${id}`),
   app = new URLSearchParams(location.search).get("app"),
   claim = new URLSearchParams(location.hash.slice(1)).get("claim") ?? undefined;
@@ -7,7 +9,7 @@ const accounts = location.pathname.startsWith("/_fabric/") ? "/_fabric/account" 
   bring = setup && new URLSearchParams(location.hash.slice(1)).get("bring"); // A move code, when someone comes from the page with the deploy button.
 let mine = false; // The setup code works once, and a second try may only be about the app.
 // `back` is one of the server's own pages, which sent the person here.
-const back = /^\/_fabric\/[\w/-]+(\?[\w=&-]*)?$/.exec(new URLSearchParams(location.search).get("back") ?? "")?.[0];
+const back = backTo(new URLSearchParams(location.search).get("back"));
 const next = new URLSearchParams(location.search).get("to") === "admin" ? "/admin" : (back ?? "/");
 // Someone who came to pair an agent goes on to that, with what the agent is to do first.
 const toPair = app && new URLSearchParams(location.search).get("to") === "pair",
