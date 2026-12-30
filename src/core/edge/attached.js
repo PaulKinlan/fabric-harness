@@ -1,9 +1,9 @@
 // The files in a message to the agent (shared/attached.js): what the model gets of them, how the chat shows them, and the tool that puts one into the app.
-import { aboutVideo, asModule, checkPath, FILE, howToUse, splitAttached } from "../shared/attached.js";
+import { aboutVideo, asModule, checkPath, FILE, howToUse, saidIn, splitAttached } from "../shared/attached.js";
 import { base64Of, PIXELS, smaller } from "./picture.js";
 import { make } from "./ui.js";
 
-const PICTURES = 16, // Of a whole talk. The model gets them again with each step.
+const PICTURES = 30, // The site's model refuses a question with more than about 32. It gets them again with each step.
   LETTERS = 100_000;
 const at = (id) => `/_fabric/attached/${id}`;
 
@@ -56,7 +56,7 @@ export async function withFiles(messages, { pictures = true } = {}) {
         const some = newest ? video.stills.slice(0, Math.max(0, left)) : [];
         left -= some.length;
         if (some.length) parts.push({ type: "text", text: aboutVideo(name, { ...video, stills: some }) }, ...some.map(({ data }) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${data}` } })));
-        else parts[0].text += `\n${name} is a video ${pictures ? "whose stills were shown earlier" : "that you can't see, because this model takes only text. Tell the person so"}.`;
+        else parts[0].text += `\n${name} is a video ${pictures ? "whose pictures were shown earlier" : "that you can't see, because this model takes only text. Tell the person so"}. ${saidIn(video)}`;
       } else if (picture && newest && left-- > 0) parts.push({ type: "text", text: `${name}:` }, { type: "image_url", image_url: { url: picture } });
       else if (picture) parts[0].text += `\n${name} is a picture that ${pictures ? "was shown earlier" : "you can't see, because this model takes only text. Tell the person so"}.`;
       else if (text !== undefined) parts.push({ type: "text", text: `${name}:\n${text.slice(0, LETTERS)}${text.length > LETTERS ? "\n(There is more of it. This is the first part.)" : ""}` });
@@ -85,7 +85,7 @@ export const useAttached = (write) => ({
   async run({ id, path, width }) {
     const { picture, text, video, ...rest } = await fetched(id);
     checkPath(path, text !== undefined);
-    if (video && !video.size) throw new Error("Only stills of this video were kept, because it was too large");
+    if (video && !video.size) throw new Error("Only pictures of this video were kept, because it was too large");
     if (video?.size > FILE * 0.7) throw new Error("This video is too large. All of an app's files can have 1.5 MB together");
     const blob = video ? await (await fetch(at(id))).blob() : rest.blob;
     if (text !== undefined) await write(path, text);

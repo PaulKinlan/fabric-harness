@@ -46,7 +46,7 @@ const speech = () => {
 };
 
 // A screen and a camera that change colour each half second. The recorder is the browser's own.
-const cameras = () => {
+const cameras = (still) => {
   const film = (color) => async () => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 360 }),
       on = canvas.getContext("2d"),
@@ -57,7 +57,7 @@ const cameras = () => {
     tone.connect(sound);
     tone.start();
     const draw = () => {
-      on.fillStyle = [color, "white", "black"][Math.floor((Date.now() - began) / 500) % 3];
+      on.fillStyle = still ? color : [color, "white", "black"][Math.floor((Date.now() - began) / 500) % 3];
       on.fillRect(0, 0, 640, 360);
     };
     draw();
@@ -68,10 +68,10 @@ const cameras = () => {
   navigator.mediaDevices.getUserMedia = film("blue");
 };
 /** Records until some time has passed. */
-const recorded = async (page, box, what) => {
+const recorded = async (page, box, what, seconds = 2) => {
   await box.getByRole("button", { name: "Record a video" }).click();
   if (what) await box.getByRole("button", { name: what }).click();
-  await box.getByText("Recording, 0:02").waitFor();
+  await box.getByText(`Recording, 0:0${seconds}`).waitFor();
   await box.getByRole("button", { name: "Stop recording" }).click();
 };
 
@@ -223,29 +223,23 @@ test("a browser without speech recognition has no button for it", { timeout: 60_
   assert.equal(await page.locator("#start").getByRole("button", { name: "Speak" }).count(), 0);
 });
 
-test("a recording of the screen reaches the agent as stills, with what was said", { timeout: 90_000 }, async () => {
+test("a recording of the screen reaches the agent as a picture for each second, with what was said", { timeout: 90_000 }, async () => {
   const one = await person(),
     { page } = one;
   await page.addInitScript(cameras);
-  await page.addInitScript(speech);
   await page.goto(at.site);
-  const box = page.locator("#start");
-  await box.getByRole("button", { name: "Record a video" }).click();
-  await box.getByRole("button", { name: "Record the screen" }).click();
-  await box.getByText("Recording, 0:01").waitFor();
-  await page.evaluate(() => window.speak("make this red thing"));
-  await box.getByText("Recording, 0:02").waitFor();
-  await box.getByRole("button", { name: "Stop recording" }).click();
-  await box.getByRole("button", { name: /^Remove screen\.(mp4|webm)$/ }).waitFor();
-  assert.equal(await page.getByLabel("What do you want to make?").inputValue(), "make this red thing");
+  await recorded(page, page.locator("#start"), "Record the screen", 6);
+  await page.locator("#start").getByRole("button", { name: /^Remove screen\.(mp4|webm)$/ }).waitFor();
+  await page.getByText("Heard: “Make it blue.”").waitFor();
   await page.getByRole("button", { name: "Make it" }).click();
   await page.getByRole("button", { name: "Start on this site's account" }).click();
-  await page.getByText("You said: make this red thing").waitFor();
+  await page.getByText("You said: Make an app from the attached files.").waitFor();
   const said = await page.locator(".talk").innerText();
-  assert.match(said, /is a video of [23][.\d]* seconds/);
-  assert.ok(said.split("<data:image/jpeg;base64").length > 3);
+  assert.match(said, /is a video of [67][.\d]* seconds\. You get it as 2 pictures/);
+  assert.match(said, /\[0:01\] Make it blue\.\n.*their own words/);
+  assert.equal(said.split("<data:image/jpeg;base64").length, 3);
   const shown = page.locator(".mine").getByRole("img", { name: /^screen/ });
-  assert.equal(await shown.evaluate((img) => img.decode().then(() => img.naturalWidth)), 640);
+  assert.equal(await shown.evaluate((img) => img.decode().then(() => img.naturalWidth)), 213);
 
   // The video itself is kept too, for its owner only.
   const file = new URL(await shown.getAttribute("src"), page.url()).href.split("?")[0];
@@ -275,8 +269,10 @@ test("a recording from the camera in the chat goes to a paired agent, and into t
   const { request } = await use("wait_for_request"),
     [{ id }] = splitAttached(request.text).files,
     { content } = (await rpc(ada.app, token, "tools/call", { name: "read_attached", arguments: { id } })).json.result;
-  assert.match(content[0].text, /is a video of/);
-  assert.ok(content.length > 2 && content.slice(1).every(({ mimeType }) => mimeType === "image/jpeg"));
+  assert.match(content[0].text, /is a video of[^]*Make it blue/);
+  assert.ok(content.length > 1 && content.slice(1).every(({ mimeType }) => mimeType === "image/jpeg"));
+  const later = (await rpc(ada.app, token, "tools/call", { name: "read_attached", arguments: { id, from: 90 } })).json.result.content;
+  assert.deepEqual(later.map(({ type }) => type), ["text"]);
   const { version: base } = await use("list_files");
   await use("use_attached", { id, path: "app/files/film.js", base });
   assert.match((await use("read_file", { path: "app/files/film.js" })).text, /export const type = "video\/(mp4|webm)"/);
@@ -323,4 +319,16 @@ test("someone who doesn't allow the camera is told what to do", { timeout: 60_00
   await page.getByRole("button", { name: "Record with the camera" }).click();
   await page.getByText("The camera is blocked here").waitFor();
   assert.equal(await page.locator("#start").getByRole("button", { name: "Stop recording" }).count(), 0);
+});
+
+test("a recording in which nothing moves is one moment", { timeout: 60_000 }, async () => {
+  const { page } = await person();
+  await page.addInitScript(cameras, "still");
+  await page.goto(at.site);
+  await recorded(page, page.locator("#start"), "Record with the camera", 4);
+  await page.getByRole("button", { name: /^Remove camera/ }).waitFor();
+  const sent = page.waitForRequest("**/_fabric/start");
+  await page.getByRole("button", { name: "Make it" }).click();
+  const [{ stills, recorded: here }] = (await sent).postDataJSON().attached;
+  assert.deepEqual([stills.map((one) => one.at), here], [[[0]], true]);
 });

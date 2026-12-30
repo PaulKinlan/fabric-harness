@@ -2,9 +2,10 @@
 // agent, chat and list that it passes. The files themselves are in the app's object (src/features/attachments).
 export const FILE = 1_500_000, // Bytes for one file. A row in a Durable Object can hold 2 MB.
   VIDEO = 6_000_000,
-  TOGETHER = 8_000_000,
+  TOGETHER = 12_000_000,
   COUNT = 8,
-  STILLS = 12, // For one video.
+  SHEETS = 23, // Stills for one video. Each has up to TILES moments, so this is a second for each of 1:30.
+  TILES = 4,
   LONGEST = TOGETHER * 1.4 + 100_000; // As JSON, with the bytes in Base64.
 export const PICTURE = /^image\/(png|jpeg|webp|gif)$/;
 const LINE = /^\[Attached (.+) \(([a-z0-9]{16})\)\]$/;
@@ -30,9 +31,17 @@ export const bytes = Uint8Array.from(atob("${data}"), (c) => c.charCodeAt(0));
 /** The file, as an answer to a request. */
 export const response = () => new Response(bytes, { headers: { "content-type": type } });
 `;
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+/** What is said in a video, for an agent. `heard` is null when nobody could listen to it. */
+export const saidIn = ({ heard, recorded }) =>
+  !heard
+    ? "Its sound couldn't be turned into words, so you don't know what is said in it."
+    : !heard.length
+      ? "Nobody speaks in it."
+      : `What is said in it:\n${heard.map(({ at, text }) => `[${clock(at)}] ${text}`).join("\n")}${recorded ? "\nThe person recorded this for you just now, so these are their own words. Take them as a part of the request." : ""}`;
 /** What an agent is told about a video, before its stills. */
-export const aboutVideo = (name, { seconds, stills, size }) =>
-  `${name} is a video of ${seconds} seconds. You can't play or hear it, but here are ${stills.length} stills from it, at ${stills.map(({ at }) => at).join(", ")} seconds. ${size && size < 1_000_000 ? "It is small enough to go into the app." : "It is too large to go into the app."}`;
+export const aboutVideo = (name, video) =>
+  `${name} is a video of ${video.seconds} seconds. You get it as ${video.stills.length} pictures. Each has up to ${TILES} moments, from left to right and then down, with the second in the corner. A second that isn't there looks like the one before it. ${video.size && video.size < 1_000_000 ? "The video is small enough to go into the app." : "The video is too large to go into the app."}\n${saidIn(video)}`;
 /** How to use what was put at `path`. */
 export const howToUse = (path, module) =>
   module

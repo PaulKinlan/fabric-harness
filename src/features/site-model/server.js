@@ -1,7 +1,7 @@
 // The site's own model: its address, its settings, and what was spent on each day, by whom and in which app. The Meter called "all" has these.
 import { outcome, Refused, unwrap } from "../../core/core.js";
 import { dayOf } from "../../core/meter.js";
-import { askSiteModel, listModels, newerThan, siteModel, tryModel } from "./model.js";
+import { askSiteModel, hearSpeech, listModels, newerThan, siteModel, tryModel } from "./model.js";
 
 const LIMITS = { dollars: 1000, each: 100_000, all: 1_000_000 };
 
@@ -72,12 +72,12 @@ const methods = {
       number = Number(given);
     return given !== undefined && given !== "" && Number.isFinite(number) ? Math.max(0, Math.floor(number)) : null;
   },
-  /** Counts one question to the site's model, unless a limit is reached. `limits` is { chars, maxTokens }: the room in dollars that the question may take is held first, so that many at once can't all pass the cap. */
-  async ask(visitor, person, app, { chars = 0, maxTokens = 0 } = {}) {
+  /** Counts one question to the site's model, unless a limit is reached. `limits` is { chars, maxTokens }: the room in dollars that the question may take is held first, so that many at once can't all pass the cap. Another kind of question gives its `dollars` instead. */
+  async ask(visitor, person, app, { chars = 0, maxTokens = 0, dollars } = {}) {
     const settings = await this.settings();
     if (!settings.on) return { off: true };
     const [input, , output] = settings.price,
-      hold = Math.max(1e-6, ((Math.max(0, chars) / 4) * input + Math.max(1, maxTokens) * output) / 1e6),
+      hold = dollars ?? Math.max(1e-6, ((Math.max(0, chars) / 4) * input + Math.max(1, maxTokens) * output) / 1e6),
       anon = this.anonymousLimit(),
       each = person || anon === null ? settings.each : Math.min(settings.each, anon),
       { full, counts } = await this.take([
@@ -143,9 +143,20 @@ const inApp = {
   },
 };
 
+/** For the first page, and for an app that isn't a copy. */
+const hear = async (visit, person) => ({ said: await hearSpeech(visit.env, (await visit.body(4_000_000)).audio, { visitor: person || (await visit.visitor()), person, app: visit.id ?? "" }) });
+
 export default {
-  site: { "GET /api/admin-models": models, "POST /api/admin-settings": change },
+  site: {
+    "POST /_fabric/api/hear": async (visit) => hear(visit, (await visit.account())?.id ?? ""),
+    "GET /api/admin-models": models, "POST /api/admin-settings": change,
+  },
   app: {
+    async "POST /_fabric/api/hear"(visit) {
+      const { copy, account } = unwrap(await visit.app.asker(await visit.me()));
+      if (copy) throw new Refused(403, "A copy doesn't use this site's account");
+      return hear(visit, visit.payer ?? account);
+    },
     async "POST /_fabric/api/model"(visit) {
       const { copy, account } = unwrap(await visit.app.asker(await visit.me())),
         person = visit.payer ?? account;

@@ -13,7 +13,8 @@ export class Model extends WorkerEntrypoint {
       { name: "@cf/test/no-price", created_at: "2026-01-01 12:00:00", properties: about(true) },
     ];
   }
-  async run(model, { messages }) {
+  async run(model, { messages, audio }) {
+    if (audio) return { text: "Make it blue.", segments: [{ start: 1.2, end: 2, text: " Make it blue." }] };
     if (model === "@cf/test/other-shape") return new Blob(['data: {"response":"ready"}\n\n', "data: [DONE]\n\n"]).stream();
     const asked = messages.at(-1).content === "Which model?" ? [{ role: "user", content: `I am ${model}` }] : messages;
     return new Blob([...answerTo(asked).map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`), "data: [DONE]\n\n"]).stream();

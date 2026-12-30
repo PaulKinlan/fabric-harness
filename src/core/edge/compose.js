@@ -3,10 +3,11 @@
 import { COUNT, FILE, nameOf, TOGETHER, VIDEO, withAttached } from "../shared/attached.js";
 import css from "./compose.css";
 import { base64Of, smaller } from "./picture.js";
-import { canSpeak, canSpeakAlongside, listen } from "./speech.js";
+import { canSpeak, listen } from "./speech.js";
 import { make } from "./ui.js";
-import { canFilm, canShare, clock, isVideo, record, stillsOf } from "./video.js";
+import { canFilm, canShare, clock, isVideo, record, stillsOf, wordsOf } from "./video.js";
 
+export { keep, kept } from "./keep.js";
 export { withAttached };
 
 const sheet = new CSSStyleSheet();
@@ -35,18 +36,28 @@ const isText = async (blob) => {
     return false;
   }
 };
-/** A video goes along with stills from it. One that is too large, as many from a phone are, goes as its stills alone. */
-async function prepareVideo(file) {
-  const { seconds, stills } = await stillsOf(file).catch(() => {
-      throw new Error(`This browser can't open ${nameOf(file.name)}. Try it as an MP4`);
-    }),
+/** A video goes along with pictures of it and with what is said. One that is too large, as many from a phone are, goes as those alone. */
+async function prepareVideo(file, recorded, say) {
+  const name = nameOf(file.name),
+    listening = wordsOf(file).catch((error) => (console.warn("The sound of the video:", error.message), null)),
+    { seconds, small, stills } = await stillsOf(file, (now, all) => say(`Looking at ${name}, ${now} of ${all}…`)).catch(() => {
+      throw new Error(`This browser can't open ${name}. Try it as an MP4`);
+    });
+  say(`Listening to ${name}…`);
+  const heard = await listening,
     fits = file.size <= VIDEO,
-    size = (fits ? file.size : 0) + stills.reduce((sum, { data }) => sum + data.length * 0.75, 0);
-  return { name: nameOf(file.name), type: file.type.split(";")[0], data: fits ? await base64Of(file) : "", seconds, stills, size, note: `${clock(seconds)}${fits ? "" : ", only stills"}`, show: `data:image/jpeg;base64,${stills[0].data}` };
+    size = (fits ? file.size : 0) + [small, ...stills.map(({ data }) => data)].reduce((sum, data) => sum + data.length * 0.75, 0),
+    words = heard?.map(({ text }) => text).join(" ");
+  return {
+    ...{ name, type: file.type.split(";")[0], data: fits ? await base64Of(file) : "", seconds, small, stills, heard, recorded, size },
+    note: `${clock(seconds)}${fits ? "" : ", only its pictures and words"}`,
+    after: words ? `Heard: “${words.length > 160 ? `${words.slice(0, 160)}…` : words}”` : heard ? "Nothing was said in the video. Say or type what you want." : "The sound couldn't be turned into words. Say or type what you want.",
+    show: `data:image/jpeg;base64,${small}`,
+  };
 }
 /** What goes to the server for a file: { name, type, data }, and what to show of it. */
-async function prepare(file) {
-  if (isVideo(file.type)) return prepareVideo(file);
+async function prepare(file, recorded, say) {
+  if (isVideo(file.type)) return prepareVideo(file, recorded, say);
   const picture = /^image\/(?!svg)/.test(file.type),
     name = nameOf(file.name);
   let blob = file;
@@ -104,20 +115,20 @@ export function compose(box, field) {
       ),
     );
   }
-  /** `after` is what to say when all went well. */
-  function add(given, after = "") {
+  function add(given, recorded = false) {
     const all = [...given]; // The browser empties its own list.
     if (!all.length) return;
     say("Adding…");
     adding++;
     coming = coming.then(async () => {
-      let problem = after;
+      let problem = "";
       for (const file of all)
         try {
           if (files.length >= COUNT) throw new Error(`You can add up to ${COUNT} files to one message`);
-          const ready = await prepare(file);
+          const ready = await prepare(file, recorded, say);
           if (files.reduce((sum, one) => sum + one.size, ready.size) > TOGETHER) throw new Error(`${ready.name} doesn't fit. The files of one message can have ${sizeOf(TOGETHER)} together`);
           files.push(ready);
+          problem ||= ready.after ?? "";
         } catch (error) {
           problem = error.message;
         }
@@ -157,7 +168,7 @@ export function compose(box, field) {
     film.title = yes ? "Stop recording" : "Record a video";
     film.replaceChildren(drawing(...(yes ? SQUARE : CAMERA)));
     live.hidden = !yes;
-    speak.disabled = yes; // The recording listens too.
+    speak.disabled = yes; // On a phone, only one of the two gets the microphone.
   };
   async function start(what) {
     if (starting || recording) return;
@@ -171,17 +182,15 @@ export function compose(box, field) {
         most: VIDEO,
         passed: (time) => say(`Recording, ${time}. Press the square to stop.`),
         ended({ file, problem }) {
-          listening?.cancel();
           recording = null;
           live.srcObject = null;
           showRecording(false);
           if (problem) return say(problem);
-          add([file], canSpeakAlongside ? "" : "The agent sees stills from the video, but can't hear it. Say or type what you want.");
+          add([file], true);
         },
       });
       live.srcObject = recording.stream;
       showRecording(true);
-      if (canSpeakAlongside && recording.sound) hear(recording.sound); // What someone says meanwhile goes into the message.
     } catch (error) {
       say(error.message);
     }
@@ -190,18 +199,14 @@ export function compose(box, field) {
 
   // --- Speech ---
 
-  function hear(sound) {
+  function hear() {
     const before = field.value.slice(0, field.selectionStart),
       after = field.value.slice(field.selectionEnd),
       gap = (one, other) => (one && other && !/\s$/.test(one) && !/^\s/.test(other) ? " " : "");
-    if (!sound) {
-      say("Listening…");
-      speak.setAttribute("aria-pressed", "true");
-      speak.title = "Stop listening";
-    }
+    say("Listening…");
+    speak.setAttribute("aria-pressed", "true");
+    speak.title = "Stop listening";
     listening = listen({
-      sound,
-      steady: Boolean(sound),
       heard(text) {
         const start = before + gap(before, text) + text;
         field.value = start + gap(start, after) + after;
@@ -212,7 +217,7 @@ export function compose(box, field) {
         listening = null;
         speak.setAttribute("aria-pressed", "false");
         speak.title = "Speak";
-        if (!sound) say(problem);
+        say(problem);
       },
     });
   }
@@ -229,7 +234,7 @@ export function compose(box, field) {
       await recording?.stop();
       listening?.cancel();
       await coming;
-      return files.map(({ name, type, data, seconds, stills }) => ({ name, type, data, seconds, stills }));
+      return files.map(({ note, after, show, size, ...file }) => file);
     },
     /** Whether there is something besides text, which has to go first. */
     get holds() {

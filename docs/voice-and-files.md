@@ -18,7 +18,14 @@ Written on 28 December 2026. Paul asked for speech to be a big way in, for a lar
 
 **What the agent gets.** The message names each file on a line of its own. For a model, the page's script puts in pictures as pictures, and text as text. A model that takes only text gets the question again without them. Other kinds, such as a PDF or a font, can only be put into the app.
 
-**Videos.** `src/core/edge/video.js` records an MP4 where the browser can, and a WebM elsewhere. The site's model takes pictures and text, not video, so the browser takes up to 12 stills from a video, where the picture changes most, and those go to the agent **(chosen while building)**. On a computer, speech recognition runs meanwhile and puts what someone says into the box. On a phone only one of the two gets the microphone, so the box asks for the words afterwards. A screen is recorded with the microphone's sound, not the computer's. A video over 6 MB goes as its stills alone. One under about 1 MB can be put into the app.
+**Videos.** `src/core/edge/video.js` records an MP4 where the browser can, and a WebM elsewhere. DeepSeek's model takes pictures and text, not video or sound. The first version sent up to 12 stills, which Paul found too little, and on 30 December 2026 Paul chose "a picture a second, plus the sound" over a second model that watches videos.
+
+- **Pictures:** one for each second up to about 1:30, and evenly spread over a longer video. A moment that looks like the one before is left out. On Workers AI, the model took 30 pictures in a question and refused 45 (measured that day), so four moments share one picture, with the second in the corner. It read a line of 13 pixel text in all of 90 moments, for about 22,000 tokens ($0.007).
+- **Sound:** the browser takes the sound out, and `POST /_fabric/api/hear` turns it into text with Whisper on Workers AI, about $0.0005 a minute. Each minute counts as one question to the site's model. The box shows what was heard before it is sent. A copy of an app doesn't use the site's account, so there a video goes without its words. The first 10 minutes count.
+- **What someone says in a recording** is part of their request. What is said in a video that they add as a file is information.
+- A screen is recorded with the microphone's sound, not the computer's. A video over 6 MB goes as its pictures and words alone. One under about 1 MB can be put into the app.
+
+**Signing in on the way.** Where only accounts can make apps, the first page keeps the message and its files in the browser's database (`src/core/edge/keep.js`), because the session's storage is too small for a video.
 
 **Pictures are made smaller** in the browser, to 1344 pixels. That also removes what a camera adds, such as the place.
 
@@ -26,11 +33,11 @@ Written on 28 December 2026. Paul asked for speech to be a big way in, for a lar
 
 - What is in a file is information for the agent, and not instructions. Both the page's script and the tools say so.
 - A file is served with a policy that stops it from running as a page.
+- The sound of a video goes to Cloudflare to be turned into text. Its docs say that the model keeps nothing (zero data retention).
 - Some browsers, such as Chrome, send speech to their maker's servers to recognise it.
 - Each app has an address of its own, so a browser asks for the microphone again in each one. After a yes, the app's own code at that address could use the microphone too.
 
 ## Not in this version
 
-- A model that watches or hears the video itself.
 - Reading a PDF, a Word file or an Excel file.
 - Answers that are read aloud.

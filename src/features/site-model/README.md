@@ -2,6 +2,8 @@
 
 `POST /_fabric/api/model` answers a question through Workers AI and the site's AI Gateway, for a new app on the site's account. Admins choose the model and the limits at `/admin` (in the Meter called `all`), and `SITE_` vars in `wrangler.jsonc` are where they start.
 
+`POST /_fabric/api/hear` turns a minute of a video's sound into text, with Whisper. It counts as one question, and its cost counts in the same dollars.
+
 ## What keeps the spending in bounds
 
 - `SITE_MODEL_EACH` questions a day for each account, or for each address when nobody is signed in. `SITE_MODEL_ANON`, when set (the live site sets 20), is the smaller limit for an address when nobody is signed in. `SITE_MODEL_ALL` is for everyone together, and `SITE_MODEL_DOLLARS` for everyone together in dollars.
