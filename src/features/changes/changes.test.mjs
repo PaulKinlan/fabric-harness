@@ -55,7 +55,7 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   const cookie = async () => (await page.context().cookies(at.site)).map((one) => `${one.name}=${one.value}`).join("; "),
     api = async (path, body) => ask(`${at.site}/api/changes${path}`, { cookie: await cookie(), body });
   // Only for admins.
-  const all = [[""], ["/files"], ["", {}], ["/approve", {}], ["/drop", {}]];
+  const all = [[""], ["/files"], ["", {}], ["/approve", {}], ["/drop", {}], ["/test", {}]];
   for (const [path, body] of all) {
     assert.equal((await api(path, body)).status, 403, path);
     assert.equal((await ask(`${at.site}/api/changes${path}`, { body })).status, 401, path);
@@ -102,9 +102,21 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
       assert.deepEqual([answer.status, why.test(answer.json.error)], [status, true], answer.text);
     };
   await refused("/approve", { name, commit: change.commit }, 409, /haven't passed/);
-  cloudflare.logs[cloudflare.build(change, "fail")] = ["not ok: <b>hello</b>"];
+  const ends = async ({ commit }, code, log) => {
+    await cloudflare.finish(commit, code, log);
+    while (["waiting", "running"].includes((await api("")).json.changes.find((one) => one.commit === commit).tests.state)) await new Promise((next) => setTimeout(next, 100));
+  };
+  await ends(change, 1, "It broke at first");
   await page.goto(`${at.site}/admin/changes`);
+  await page.getByRole("button", { name: "Run its tests again" }).click();
+  await page.getByText(/^Its tests (are running|start by themselves)/).waitFor();
+  await ends(change, 1, "not ok: <b>hello</b>");
+  await page.reload();
   await page.getByText(/^Its tests failed/).waitFor();
+  // Someone who comes back to the page sees how it is now, without waiting for the next look.
+  const looks = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/changes");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await looks;
   await page.getByText("The end of the log").click();
   await page.getByText("not ok: <b>hello</b>").waitFor();
   assert.equal(await page.getByRole("button", { name: "Approve" }).count(), 0);
@@ -117,11 +129,12 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   const old = change.commit;
   [change] = (await api("")).json.changes;
   assert.equal(change.name, name);
-  assert.equal(change.tests.state, "waiting");
+  assert.match(change.tests.state, /waiting|running/);
   assert.equal(change.files.length, 4);
-  cloudflare.build(change, "success");
-  cloudflare.build({ name, commit: old }, "success");
-  await refused("/approve", { name, commit: old }, 409, /changed since/); // Not what the admin looked at.
+  await ends(change, 0);
+  await refused("/approve", { name, commit: old }, 409, /haven't passed/); // Not what the admin looked at.
+  await refused("/test", { name, commit: old }, 409, /changed since/);
+  await refused("/drop", { name, commit: old }, 409, /changed since/);
 
   // What can't be sent.
   const send = (body) => ({ base: change.commit, name, title: "x", ...body });
@@ -133,13 +146,13 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   await refused("", send({ files: { "a.txt": "x" }, name: "main" }), 404, /no such change/);
   await refused("", { title: "x", base: change.commit, files: { "a.txt": "x" } }, 400, /isn't a version/);
   // Nor anything while a branch would be built with the token that deploys.
-  cloudflare.settings.previews_base_config.build_token_uuid = "deploys";
-  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /deploys this site/);
+  cloudflare.settings.previews_enabled = true;
+  await refused("", { title: "x", base: first, files: { "a.txt": "x" } }, 503, /Turn it off/);
   await page.goto(`${at.site}/admin/changes`);
-  await page.getByText(/^Still missing: .*deploys this site/).waitFor();
-  await page.getByRole("heading", { name: "This isn't switched on yet" }).waitFor();
+  await page.getByText(/Turn it off/).waitFor();
+  await page.getByRole("heading", { name: "The agent can't send changes now" }).waitFor();
   await shot("changes-setup");
-  cloudflare.settings.previews_base_config.build_token_uuid = "reads";
+  cloudflare.settings.previews_enabled = false;
   assert.equal([...(await refs()).keys()].filter((ref) => ref.startsWith("refs/heads/")).length, 2);
 
   // The admin reads it and approves. Two others came from the same version: one fits, and one changed the same line.
@@ -170,7 +183,7 @@ test("the agent changes the server on a branch, and an admin decides", { timeout
   assert.match(await git("log", "-1", "--format=%B", "FETCH_HEAD"), /^Say hello to all\n\n.*approved by an admin/);
   assert.match(await git("show", "FETCH_HEAD:src/features/hello/server.js"), /all/);
 
-  for (const made of [clash, fits]) cloudflare.build(made, "success");
+  for (const made of [clash, fits]) await ends(made, 0);
   await refused("/approve", clash, 409, /in the same places/);
   assert.equal(await main(), second);
   assert.equal((await api("/approve", fits)).status, 200);

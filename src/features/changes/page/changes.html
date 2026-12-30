@@ -17,19 +17,15 @@
       <p>Selvedge is the software that runs this site. To change it, for example to add a page or fix a bug, open <a href="/">the homepage</a>, press <b>Change this app</b> in the corner, and ask the agent there. The box in the middle of the homepage is for making new apps, and their agents can't change Selvedge. The agent doesn't touch the live site. It leaves each change here, with its tests, and you approve or discard it.</p>
       <p class="note">This is only about Selvedge itself. Apps and copies that people make never come here, and nothing of theirs is built or tested. Changes to the homepage don't come here either. They go live as soon as the agent makes them.</p>
       <section id="setup" aria-labelledby="setup-title" hidden>
-        <h2 id="setup-title">This isn't switched on yet</h2>
-        <p>Until the setup is finished, the agent can't send any changes here. The rest of the site works as usual.</p>
+        <h2 id="setup-title">The agent can't send changes now</h2>
+        <p>The rest of the site works as usual.</p>
         <p id="missing" class="warn"></p>
-        <p>Cloudflare tests each change to Selvedge before you can approve it. For that, it needs a key that can read but can't put anything live, so that a change can't go live by itself. You do this once, in Cloudflare:</p>
+        <p>Each change is tested in a container that has no key to anything. Before the agent sends one, the site also makes sure that Cloudflare's own builds would leave it alone. For that it needs this, once:</p>
         <ol>
           <li><a href="https://dash.cloudflare.com/profile/api-tokens">Make an API token</a>. Choose a custom token, for this site's account only, with one permission: <b>Workers Builds Configuration: Read</b>.</li>
           <li>Open this site's Worker in <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages">Workers &amp; Pages</a>. Under <b>Settings</b>, <b>Variables and Secrets</b>, add two secrets: <code>BUILDS_TOKEN</code> is that token, and <code>BUILDS_ACCOUNT</code> is your account ID.</li>
-          <li>Under <b>Settings</b>, <b>Builds</b>, <b>Previews Base</b>, open <b>API token</b> and choose <b>Create new token</b>. The token from step 1 isn't in that list, and the others there can deploy, so don't choose one of them. Set the build command to <code>npm run build:live</code>, and the Preview command to <code>echo Tested</code>.</li>
-          <li>That new token can still deploy. Open <a href="https://dash.cloudflare.com/profile/api-tokens">your API tokens</a>, edit it, remove all its permissions, and add only <b>Workers Builds Configuration: Read</b> and <b>Artifacts: Read</b>, which it needs to get the code. Never give it <b>Artifacts: Edit</b>, because a change could then approve itself. Leave the token that deploys this site as it is.</li>
-          <li>Load this page again. It shows the new token's id. Put that in <code>wrangler.jsonc</code> as <code>BUILDS_TEST_TOKEN</code>, in the settings of the live site. Until it is there and live, no change is sent.</li>
-          <li>After that, and not before, turn on <b>Builds for Preview branches</b> in the same place.</li>
+          <li>Under <b>Settings</b>, <b>Builds</b>, turn off <b>Builds for Preview branches</b>.</li>
         </ol>
-        <p class="note">Then load this page again. It checks the settings, and says what is still missing.</p>
       </section>
       <p id="problem" class="warn" role="alert"></p>
       <p id="said" role="status">Reading the repository…</p>

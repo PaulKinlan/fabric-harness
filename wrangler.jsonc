@@ -17,6 +17,7 @@
       { "name": "ACCOUNTS", "class_name": "Accounts" },
       { "name": "METER", "class_name": "Meter" },
       { "name": "HOMEPAGE", "class_name": "Homepage" },
+      { "name": "TESTS", "class_name": "Tests" },
     ],
     // See the live site's, below.
     "code_update_strategy": { "mode": "deferred", "max_delay": 10 },
@@ -24,6 +25,7 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["App", "Accounts", "Meter"] },
     { "tag": "v2", "new_sqlite_classes": ["Homepage"] },
+    { "tag": "v3", "new_sqlite_classes": ["Tests"] },
   ],
   "vars": {
     // A site with many apps also has HOME here, the main site's host. Each app is at <id>.HOME, so that needs a domain with a wildcard.
@@ -52,6 +54,15 @@
       "artifacts": [{ "binding": "ARTIFACTS", "namespace": "selvedge" }],
       "worker_loaders": [{ "binding": "LOADER" }],
       "ai": { "binding": "AI" },
+      // Runs the tests of a change that waits for an admin (docs/self-hosting.md). A deploy builds the image, which needs Docker.
+      "containers": [
+        {
+          "name": "selvedge-tests",
+          "class_name": "Tests",
+          "scheduling_policy": "durable_object",
+          "images": { "base": { "dockerfile": "./src/features/changes/container/Dockerfile", "build_context": "." } },
+        },
+      ],
       // Answers to a Reply-To address. The domain is set up for Email Sending in Cloudflare.
       "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["answers@fabric.codes"] }],
       "durable_objects": {
@@ -60,6 +71,7 @@
           { "name": "ACCOUNTS", "class_name": "Accounts" },
           { "name": "METER", "class_name": "Meter" },
           { "name": "HOMEPAGE", "class_name": "Homepage" },
+          { "name": "TESTS", "class_name": "Tests" },
         ],
         // After a deploy, a busy object runs the old code for this many seconds at most, to finish what it is doing. Without this it is
         // five minutes, and the new pages then ask it for things that it doesn't know yet.
@@ -77,8 +89,8 @@
         "SITE_MODEL_ALL": "2000",
         "SITE_DOLLARS": "5",
         "SITE_MODEL_PRICE": "0.30 0.006 1.20",
-        // This Worker's tag, to see how the tests of a change went (docs/self-hosting.md). With it go the secrets BUILDS_ACCOUNT and BUILDS_TOKEN.
-        // BUILDS_TEST_TOKEN is the id of the build token for changes that nobody approved, once someone has checked that it can't deploy.
+        // This Worker's tag, to see whether Cloudflare would build a branch (docs/self-hosting.md). With it go the secrets BUILDS_ACCOUNT and
+        // BUILDS_TOKEN. BUILDS_TEST_TOKEN is the id of a build token that can't deploy, which is all that such a build may have.
         "BUILDS_WORKER": "bc58c6f6b4f0452c898cf261ceb7613d",
         "BUILDS_TEST_TOKEN": "ed85d7df-47fb-4843-aa17-e3808ef9fbc6",
       },

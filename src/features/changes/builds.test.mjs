@@ -1,55 +1,24 @@
-// What keeps a change that nobody approved away from the token that deploys, and what counts as tested.
+// What keeps a change that nobody approved away from the token that deploys.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { logOf, testsOf, whyNoTests } from "./builds.js";
+import { whyNoBranch } from "./builds.js";
 import { startBuilds } from "./stand-in.mjs";
 
 let cloudflare;
 before(async () => (cloudflare = await startBuilds()));
 after(() => cloudflare?.stop());
 
-test("a branch is only built with a token of its own, and by the tests", async () => {
-  const { env, settings } = cloudflare,
-    good = structuredClone(settings);
-  assert.equal(await whyNoTests(env), null);
-  const refuses = async (change, why) => {
-    cloudflare.settings = structuredClone(good);
-    change(cloudflare.settings);
-    assert.match(await whyNoTests(env), why);
-  };
-  await refuses((now) => (now.previews_enabled = false), /is off/);
-  await refuses((now) => (now.previews_base_config = null), /no settings/);
-  await refuses((now) => (now.previews_base_config.build_token_uuid = "deploys"), /deploys this site/);
-  await refuses((now) => (now.previews_base_config.build_token_uuid = "another"), /nobody has confirmed.*another$/);
-  // The token comes first, so that nobody is told to turn the builds on while it is wrong.
-  await refuses((now) => ((now.previews_enabled = false), (now.previews_base_config.build_token_uuid = "deploys")), /deploys this site/);
-  await refuses((now) => delete now.previews_base_config.build_token_uuid, /deploys this site/);
-  await refuses((now) => delete now.production_settings.build_token_uuid, /deploys this site/);
-  await refuses((now) => (now.previews_base_config.build_command = "npm run build"), /doesn't run the tests/);
-  cloudflare.settings = good;
-  assert.match(await whyNoTests({ ...env, BUILDS_TEST_TOKEN: undefined }), /nobody has confirmed/);
-  assert.match(await whyNoTests({ ...env, BUILDS_TOKEN: "" }), /setup isn't finished/);
-  await assert.rejects(whyNoTests({ ...env, BUILDS_TOKEN: "wrong" }), /Not allowed/);
-});
-
-test("only the newest build of that commit and branch counts, when it ran the tests", async () => {
+test("nothing is pushed while Cloudflare would build a branch with a token that may deploy", async () => {
   const { env } = cloudflare,
-    change = { name: "change/one", commit: "a1" },
-    state = async (one = change) => (await testsOf(env, [one]))[0].state;
-  assert.deepEqual(await testsOf(env, []), []);
-  assert.equal(await state(), "waiting");
-  cloudflare.build({ name: "main", commit: "a1" }, "success");
-  cloudflare.build(change, "success", "npm run build");
-  assert.equal(await state(), "waiting");
-  cloudflare.build(change);
-  assert.equal(await state(), "running");
-  for (const outcome of ["fail", "skipped", "cancelled", "terminated"]) {
-    cloudflare.build(change, outcome);
-    assert.equal(await state(), "failed", outcome);
-  }
-  cloudflare.build(change, "success");
-  assert.equal(await state(), "passed");
-  assert.equal(await state({ ...change, commit: "a2" }), "waiting");
-  cloudflare.logs["build-0"] = ["one", "two", "three"];
-  assert.equal(await logOf(env, "build-0"), "one\ntwo\nthree");
+    now = async (on, branches, live = "deploys") => {
+      cloudflare.settings = { previews_enabled: on, production_settings: { build_token_uuid: live }, previews_base_config: branches && { build_token_uuid: branches } };
+      return whyNoBranch(env);
+    };
+  assert.equal(await now(false, "deploys"), null);
+  assert.equal(await now(false, null), null);
+  assert.equal(await now(true, "reads"), null);
+  for (const given of [[true, "deploys"], [true, "another"], [true, null], [undefined, "deploys"], [true, "reads", "reads"]]) assert.match(await now(...given), /Turn it off/, String(given));
+  assert.match(await whyNoBranch({ ...env, BUILDS_TEST_TOKEN: undefined }), /Turn it off/);
+  assert.match(await whyNoBranch({ ...env, BUILDS_TOKEN: "" }), /can't see/);
+  await assert.rejects(whyNoBranch({ ...env, BUILDS_TOKEN: "wrong" }), /Not allowed/);
 });
