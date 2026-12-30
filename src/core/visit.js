@@ -1,4 +1,5 @@
 // One request, and what a feature needs to answer it.
+import assets from "../../dist/assets.json";
 import pages from "../../dist/pages.json";
 import { readJson, Refused, sha256 } from "./core.js";
 
@@ -17,7 +18,10 @@ export const ownPolicy = (env) =>
   `default-src 'none'; script-src 'self' ${env.ROUTER}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${env.ROUTER}; frame-src ${env.ROUTER}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 
 // What brings the bar with the site's places (src/features/places/). The edit page has the menu instead, and needs all of its height.
-const BAR = ['<link rel="stylesheet" href="/_fabric/page/places/bar.css" /><script type="module" src="/_fabric/page/places/bar.js"></script></head>', '<nav id="places" aria-label="Site"></nav>'];
+const BAR = [
+  `<link rel="stylesheet" href="/_fabric/page/places/bar.css?v=${assets["page/places/bar.css"] ?? ""}" /><script type="module" src="/_fabric/page/places/bar.js?v=${assets["page/places/bar.js"] ?? ""}"></script></head>`,
+  '<nav id="places" aria-label="Site"></nav>',
+];
 const withBar = (page) => page.replace("</head>", BAR[0]).replace(/<body[^>]*>/, (body) => body + BAR[1]);
 
 export const personOf = (user) => user && { id: user.id, name: user.name };
@@ -123,8 +127,10 @@ export class Visit {
     const file = await this.env.ASSETS.fetch(new Request(new URL(this.path, this.url), { method: "GET", headers: sending }));
     if (file.status === 304) return new Response(null, { status: 304, headers: { etag: file.headers.get("etag") ?? "", "cache-control": "no-cache" } });
     if (!file.ok) return null;
-    const headers = new Headers(file.headers);
-    headers.set("cache-control", "no-cache");
+    const headers = new Headers(file.headers),
+      key = this.path.startsWith("/_fabric/") ? this.path.slice("/_fabric/".length) : "",
+      immutable = Boolean(assets[key]) && this.url.searchParams.get("v") === assets[key];
+    headers.set("cache-control", immutable ? "public, max-age=31536000, immutable" : "no-cache");
     return new Response(file.body, { status: file.status, headers });
   }
   /** One of our own pages: "admin/admin" is src/features/admin/page/admin.html. */

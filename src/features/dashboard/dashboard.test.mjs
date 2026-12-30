@@ -201,7 +201,7 @@ test("someone adds a second passkey, and removing the first signs out other devi
   assert.equal(await page.locator("#agents li").count(), 1);
 
   // The new one signs in, and the removed one doesn't.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL(`${at.site}/`);
   await page.goto(`${at.site}/sign-in?back=/_fabric/dashboard`);
   await page.getByRole("button", { name: "Use a passkey I have here" }).click();

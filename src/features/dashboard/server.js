@@ -67,6 +67,14 @@ async function removePasskey(visit) {
   return {};
 }
 
+async function signOutOthers(visit) {
+  const { env, accounts, secret } = visit,
+    user = await mine(visit);
+  unwrap(await accounts.signOutOthers(user.id, secret));
+  await Promise.all((await accounts.appsOf(user.id)).map((app) => env.APPS.getByName(app.id).signOutEverywhere(user.id)));
+  return {};
+}
+
 /** Such as "Chrome on Mac", to tell passkeys apart. */
 function deviceOf(agent) {
   const first = (names) => names.find(([, sign]) => sign.test(agent))?.[0];
@@ -157,6 +165,7 @@ export default {
     "POST /_fabric/dashboard/passkey-options": passkeyOptions,
     "POST /_fabric/dashboard/passkey-add": addPasskey,
     "POST /_fabric/dashboard/passkey-remove": removePasskey,
+    "POST /_fabric/dashboard/sign-out-others": signOutOthers,
   },
   links: [{ place: 5, href: "/_fabric/dashboard", text: "Dashboard" }],
   objects: {

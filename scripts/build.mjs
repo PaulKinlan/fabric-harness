@@ -1,6 +1,7 @@
 // Puts the browser's files together in dist/. `templates` are what a new app and the homepage start with.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -50,6 +51,7 @@ for (const name of ["own.css", "favicon.svg"]) await cp(`${root}src/core/page/${
 
 await writeFile(`${root}dist/templates/home.json`, JSON.stringify(await read(HOME_FOLDER.slice(0, -1))));
 await writeFile(`${root}dist/pages.json`, JSON.stringify(pages));
+await writeFile(`${root}dist/assets.json`, "{}"); // Written for real once the browser's files are built.
 
 // The lists of what the features have. Nobody writes these by hand.
 const listOf = (files) => files.map((name, at) => `import f${at} from "../src/features/${name}";\n`).join("");
@@ -60,13 +62,36 @@ await writeFile(`${root}dist/edge.js`, `${listOf(edges.map((name) => `${name}/ed
 
 await writeFile(`${root}dist/project.json`, JSON.stringify({ commit: await packProject(`${root}dist/public/project.pack`) }));
 const options = { bundle: true, format: "esm", minify: true, target: "es2023", logLevel: "warning" };
+// The files that pages share go first, so that the page's scripts can name the version of the agent's script too.
 await Promise.all([
   build({ ...options, entryPoints: [`${root}src/core/edge/agent.js`], outfile: `${fabric}/agent.js`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
-  build({ ...options, entryPoints: scripts, outdir: `${fabric}/page`, external: ["/_fabric/*"], loader: { ".css": "text" } }),
   checkFeatures(),
   build({ ...options, entryPoints: [`${root}src/core/edge/compose.js`], outfile: `${fabric}/lib/compose.js`, loader: { ".css": "text" } }),
   build({ ...options, stdin: { contents: 'export * from "cordis";', resolveDir: root }, outfile: `${fabric}/lib/cordis.js` }),
 ]);
+await writeFile(`${root}dist/assets.json`, JSON.stringify(await hashAssets()));
+await build({ ...options, entryPoints: scripts, outdir: `${fabric}/page`, external: ["/_fabric/*"], loader: { ".css": "text" } });
+// Every browser file gets a version in the addresses that name it, so a browser can keep it for good, and a new deploy is a new address.
+const assets = await hashAssets();
+await writeFile(`${root}dist/assets.json`, JSON.stringify(assets));
+const versioned = (html) => html.replace(/(src|href)="(\/_fabric\/([^"?#]+))"/g, (whole, attr, url, name) => (assets[name] ? `${attr}="${url}?v=${assets[name]}"` : whole));
+for (const [name, html] of Object.entries(pages)) pages[name] = versioned(html);
+await writeFile(`${root}dist/pages.json`, JSON.stringify(pages));
+
+/** A short hash for each built file under /_fabric, by its path there. */
+async function hashAssets() {
+  const found = {},
+    walk = async (folder, prefix = "") => {
+      for (const entry of await readdir(folder, { withFileTypes: true })) {
+        const path = `${folder}/${entry.name}`, name = `${prefix}${entry.name}`;
+        if (entry.isDirectory()) {
+          if (name !== "built-in") await walk(path, `${name}/`);
+        } else if (entry.isFile() && !name.endsWith("files.json")) found[name] = createHash("sha256").update(await readFile(path)).digest("hex").slice(0, 16);
+      }
+    };
+  await walk(fabric);
+  return Object.fromEntries(Object.entries(found).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
 
 /** Puts the features together once here, so that two that have the same address, table or method stop the build and not the site. */
 async function checkFeatures() {

@@ -45,3 +45,18 @@ test("a request that a live app fails is counted, logged, shown and cleared by t
   assert.equal((await ask(`${app.app}/broken`)).status, 200);
   assert.equal((await app.api("state")).failures, null);
 });
+
+test("the page watches for script faults, and sends them to the app's failures", { timeout: 90_000 }, async () => {
+  const app = await enter((await ask(`${at.site}/_fabric/start`, { body: {} })).json),
+    page = await app.page("/");
+  assert.match(page, /page\/core\/faults\.js\?v=/);
+  assert.match(page, /agent\.js\?v=/);
+  const sent = await ask(`${app.app}/_fabric/api/fault`, { body: { path: "/broken", message: "boom" }, cookie: app.cookie });
+  assert.equal(sent.status, 200);
+  const state = await app.api("state");
+  assert.equal(state.failures.count, 1);
+  assert.equal(state.failures.path, "/broken");
+  assert.match(state.failures.message, /Script: boom/);
+  // An app that isn't there can't be given faults.
+  assert.equal((await ask(`${at.site.replace("localhost", "abcdefghijkmnpqr.localhost")}/_fabric/api/fault`, { body: { path: "/", message: "x" } })).status, 404);
+});
