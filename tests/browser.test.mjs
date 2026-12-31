@@ -175,6 +175,8 @@ test("an error in the page after a change goes back to the agent, and a change t
   await page.getByRole("heading", { name: "Quiz" }).waitFor();
   await page.getByText("Found something that doesn't work yet").first().waitFor();
   await page.getByText(/You said: \(From the app, not the person.*startQuiz is not defined/s).waitFor();
+  // That try changed nothing, so it is the owner's now, and the chat says what still fails.
+  await page.getByText(/yours to fix now.*startQuiz is not defined/s).waitFor();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/follow-up.png` });
   await one.say(script(withScript("document.title = 'Ready'"), "Mended it."));
   await page.getByText("Mended it.").waitFor();

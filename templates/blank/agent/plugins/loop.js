@@ -42,7 +42,9 @@ export function apply(ctx, agent) {
   let stopper = null;
   const waiting = []; // Messages sent while the agent is working on another.
   const changed = () => ctx.emit("talk/changed");
-  const save = (busy, watch = 0) => api.talk.save({ messages: base.messages.slice(-200), busy, ...(watch && { watch }) });
+  const save = (busy, watch = null) => api.talk.save({ messages: base.messages.slice(-200), busy, ...(watch !== null && { watch }) });
+  /** The agent leaves an error in the page to the owner. */
+  const handOver = (faults) => base.say(`The page still shows an error, and I stopped trying to mend it by myself. It is yours to fix now: tell me what to try, or choose Edit the files in the menu at the left edge.\n${faults.join("\n")}`);
 
   /** Asks again when the model or the network failed for a moment. Nothing of a broken answer is kept, so that is safe. */
   async function answer(system, signal) {
@@ -149,8 +151,8 @@ export function apply(ctx, agent) {
         if (!answered.has(call.id)) talk.splice(i + 1, 0, { role: "tool", tool_call_id: call.id, content: "Error: this was stopped before it ran" });
   };
 
-  /** `watch` is how many more times the agent may go on by itself after this. With `own`, the message is the app's, about an error in the page. */
-  async function send(text, { own = false, watch = FOLLOW_UPS } = {}) {
+  /** `watch` is how many more times the agent may go on by itself after this. `own` has the errors in the page when the message is the app's, about those. */
+  async function send(text, { own = null, watch = FOLLOW_UPS } = {}) {
     if (base.busy) {
       waiting.push(text);
       base.say(`Queued: ${text}`);
@@ -227,12 +229,14 @@ export function apply(ctx, agent) {
       done = { ok: false, changed: true, error: error.message };
     }
     if (done.error) base.messages.push({ role: "note", content: done.error });
+    // Without a change the page doesn't load again, so nothing would look at the error any more.
+    if (own && !signal.aborted && !(done.ok && done.changed)) handOver(own);
     if (done.changed && api.about.draft && !api.about.safe)
       base.say(`This app is a draft. It is deleted on ${new Date(api.about.ends).toLocaleDateString(undefined, { day: "numeric", month: "long" })} unless you save it. Choose Save and share in the menu at the left edge.`);
     base.busy = false;
     base.live = "";
     for (const off of listening) off();
-    save(false, done.ok && done.changed && !api.about.safe && !waiting.length ? watch : 0);
+    save(false, done.ok && done.changed && !api.about.safe && !waiting.length ? watch : null);
     changed();
     ctx.emit("turn/end", done);
     if (done.changed && !api.about.safe && !waiting.length) api.reload();
@@ -241,13 +245,15 @@ export function apply(ctx, agent) {
 
   base.send = send;
   base.stop = () => stopper?.abort();
-  const { busy, watch } = api.talk.load() ?? {};
+  const { busy, watch = null } = api.talk.load() ?? {};
   // The page has loaded again after the agent's change. An error in its own scripts shows only now, because try_app doesn't run them.
-  if (watch && !base.busy && api.faults) {
+  if (watch !== null && !base.busy && api.faults) {
     save(false);
     const timer = setTimeout(() => {
       const faults = base.busy ? [] : api.faults();
-      if (faults.length) send(`The app's page shows an error in the browser after your change. Work out what causes it, and mend it:\n${faults.join("\n")}`, { own: true, watch: watch - 1 });
+      if (!faults.length) return;
+      if (!watch) return void (handOver(faults), save(false));
+      send(`The app's page shows an error in the browser after your change. Work out what causes it, and mend it:\n${faults.join("\n")}`, { own: faults, watch: watch - 1 });
     }, 4000);
     ctx.effect(() => () => clearTimeout(timer));
   }
