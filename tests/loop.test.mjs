@@ -14,7 +14,7 @@ async function tried({ path, body }) {
   return `{"status":200,"text":"${path}"}`;
 }
 /** Sends one message. `answers` are the model's, in turn. An app is broken while its file says "bad". */
-async function turn(answers, { file = "good", check = true, talk = null, faults = () => [], saved = [], onApply } = {}) {
+async function turn(answers, { file = "good", check = true, talk = null, faults = () => [], saved = [], onApply, same = false } = {}) {
   const asked = [],
     listeners = {},
     files = { "AGENTS.md": "", "app/index.js": file },
@@ -46,7 +46,7 @@ async function turn(answers, { file = "good", check = true, talk = null, faults 
         reload() {},
         begin: async () => {},
         ...(check && { check: typeof check === "function" ? check : async () => problem() }),
-        finish: async () => ({ same: false, problem: problem() }),
+        finish: async () => ({ same, problem: problem() }),
         async *ask({ messages }) {
           asked.push(messages);
           const next = answers[asked.length - 1] ?? say("Nothing more.");
@@ -130,7 +130,17 @@ test("an error in the page after a change starts the agent once more, and not fo
   const { asked, shown } = await turn([write("good"), say("Mended.")], given);
   assert.match(asked[0].at(-1).content, /quiz is not defined/);
   assert.equal(shown.filter((one) => one.role === "user" && !one.app).length, 0);
-  assert.equal(saved.at(-1).watch, undefined);
+  assert.equal(saved.at(-1).watch, 0); // The next page is only looked at.
+  assert.doesNotMatch(notes(shown).join(), /yours to fix/);
+
+  // The last try didn't help, so the owner hears what still fails, and the model isn't asked.
+  const after = await turn([say("Hello.")], { ...given, talk: { ...given.talk, watch: 0 } });
+  assert.equal(after.asked.length, 1);
+  assert.match(last(after.asked[0]), /Make a quiz/);
+  assert.match(notes(after.shown)[0], /yours to fix now[\s\S]*quiz is not defined/);
+  // A try that changes nothing ends there too.
+  const nothing = await turn([say("I can't find it.")], { ...given, same: true });
+  assert.match(notes(nothing.shown)[0], /yours to fix now[\s\S]*quiz is not defined/);
   const quiet = await turn([say("Hello.")], { ...given, faults: () => [] });
   assert.equal(quiet.asked.length, 1);
   assert.match(last(quiet.asked[0]), /Make a quiz/);
