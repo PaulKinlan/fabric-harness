@@ -125,7 +125,7 @@ export function apply(ctx, agent) {
     try {
       await api.begin(text);
       ctx.emit("turn/start", { text });
-      const broken = await check(); // From an earlier request, or a push.
+      const broken = await Promise.race([check(), new Promise((next) => setTimeout(next, 2000, null))]); // From an earlier request, or a push. The person doesn't wait long for it: an app that hangs takes 10 seconds to check.
       const system = [
         prompt({ ...api.about, files: await api.files.all() }),
         ...[...agent.instructions].map((one) => one.text),

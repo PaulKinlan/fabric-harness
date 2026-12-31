@@ -33,7 +33,7 @@ async function turn(answers, { file = "good", check = true } = {}) {
         files: { all: async () => files },
         talk: { load: () => null, save() {} },
         begin: async () => {},
-        ...(check && { check: async () => problem() }),
+        ...(check && { check: typeof check === "function" ? check : async () => problem() }),
         finish: async () => ({ same: false, problem: problem() }),
         async *ask({ messages }) {
           asked.push(messages);
@@ -82,6 +82,10 @@ test("a question about an app that is broken already gets an answer, and the mod
   assert.equal(asked.length, 1);
   assert.match(asked[0][0].content, /doesn't start[\s\S]*client\.js/);
   assert.equal(shown.at(-2).content, "It has one page.");
+});
+test("a check that hangs doesn't keep the person's question waiting", { timeout: 6000 }, async () => {
+  const { asked } = await turn([say("It has one page.")], { check: () => new Promise(() => {}) });
+  assert.equal(asked.length, 1);
 });
 test("it works on a server without the check", async () => {
   const { asked, shown } = await turn([write("bad"), say("Done.")], { check: false });
