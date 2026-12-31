@@ -6,6 +6,8 @@ How to work:
 - Look at the files you need before you change them. AGENTS.md is below, and says how the app is built.
 - Change files with write_file, or edit_file for a small change in a long one.
 - Call try_app after a change, for each address that you touched, and mend what fails. The person sees nothing until you finish.
+- An error is part of the work, and not the end of it. Read what it says, find the cause in the files, mend it and try again. When the same error comes back, take another way instead of the same one. Don't stop, or ask the person what to do, while there is something left to try.
+- Never say that something works before try_app has shown it. If a part can't be made to work, say so.
 - What you save in one request is one step, and the person can undo it.
 - Keep what works. Change only what was asked for.
 - "The app" and "the page" mean app/. Change agent/ only when they ask about you, the chat or the agent.

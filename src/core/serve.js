@@ -52,10 +52,12 @@ function shown(body, { status, headers }, { policy, tail }) {
   response.headers.append("cache-control", "no-transform"); // As in Visit.page().
   let head = false;
   return new HTMLRewriter()
-    .on("head", {
+    .on("*", {
+      // A page can leave out its <head>. It then goes before the first element, because a script further on may fail at once.
       element: (element) => {
+        if (head || element.tagName === "html") return;
         head = true;
-        element.prepend(CAPTURE, { html: true });
+        element[element.tagName === "head" ? "prepend" : "before"](CAPTURE, { html: true });
       },
     })
     .onDocument({ end: (end) => void (head || end.append(CAPTURE, { html: true }), end.append(tail, { html: true })) })

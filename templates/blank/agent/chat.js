@@ -115,8 +115,9 @@ export function makeChat(root, { onSend, onStop, label = "Change this app", inBa
       busy = now;
       const atEnd = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60,
         shown = [];
-      for (const { role, content, tool_calls: calls } of messages) {
-        if (role === "user") shown.push(make("p", { className: "mine", textContent: content }));
+      for (const { role, app, content, tool_calls: calls } of messages) {
+        if (app) shown.push(make("p", { className: "did", textContent: "Found something that doesn't work yet, and is working on it" }));
+        else if (role === "user") shown.push(make("p", { className: "mine", textContent: content }));
         if (role === "assistant" && content) shown.push(make("p", { textContent: content }));
         if (role === "note") shown.push(make("p", { className: "note", textContent: content }));
         for (const call of calls ?? []) shown.push(make("p", { className: "did", textContent: words(call.function) }));
