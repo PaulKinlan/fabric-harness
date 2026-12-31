@@ -2,7 +2,7 @@
 // (templates/home), and this isn't part of a copy. For a visitor, the agent changes nothing here. A request makes a copy, and the agent in
 // that takes it up. An admin gets the real agent, and changes the homepage itself.
 import { makeChat } from "../../../../templates/blank/agent/chat.js";
-import { compose, ONLY_FILES, withAttached } from "../../../core/edge/compose.js";
+import { compose, keep, kept, LOST, ONLY_FILES, withAttached } from "../../../core/edge/compose.js";
 import { inEditor } from "../../../core/edge/framed.js";
 import css from "./edge.css";
 import { make } from "../../../core/edge/ui.js";
@@ -39,36 +39,25 @@ function visitorsChat() {
   form.addEventListener("submit", () => box.holds && (field.value ||= ONLY_FILES), { capture: true });
   chat.show([hello]);
   // Back from signing in, it makes the copy with what was sent, without being asked again.
-  let saved = null;
-  try {
-    saved = JSON.parse(sessionStorage.getItem("selvedge-wish") || "null");
-  } catch {
-    // Something else was kept there, by an older page or another script.
-  }
-  if (saved?.flow === "chat") {
-    sessionStorage.removeItem("selvedge-wish");
-    copyAndAsk(saved.text ?? "", saved.files ?? []);
-  }
+  kept("chat").then((saved) => {
+    if (!saved) return;
+    box.put(saved.files);
+    if (!saved.lost) return copyAndAsk(saved.text);
+    chat.open(true);
+    field.value = saved.text;
+    box.say(LOST);
+  });
 }
-const remember = (text, files) => {
-  try {
-    sessionStorage.setItem("selvedge-wish", JSON.stringify({ flow: "chat", text, files }));
-  } catch (error) {
-    console.warn("No room to keep the message:", error.message);
-  }
-};
-async function copyAndAsk(text, given) {
+async function copyAndAsk(text) {
   const talk = [hello, { role: "user", content: text }];
   chat.show(talk, { busy: true, live: "Making your copy…" });
-  let files = given;
   try {
-    files ??= await box.take();
-    const { enter, attached } = await post("/_fabric/fork", { attached: files });
+    const { enter, attached } = await post("/_fabric/fork", { attached: await box.take() });
     // After the #, so that what someone asks for isn't sent to the server.
     location.assign(`${enter}#selvedge-ask=${encodeURIComponent(withAttached(text, attached))}`);
   } catch (error) {
     if (error.signIn) {
-      remember(text, files ?? []);
+      await keep("chat", text, box.held);
       return location.assign(error.signIn);
     }
     if (error.requestAccess) return location.assign(error.requestAccess);

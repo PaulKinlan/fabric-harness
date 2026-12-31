@@ -3,10 +3,12 @@
 // has a spending limit too, but it lets a question through when it can't check.
 import { waitUntil } from "cloudflare:workers";
 import { Refused, within } from "../../core/core.js";
+import { AT_A_TIME, secondsOf } from "../../core/shared/sound.js";
 
 const TOKENS = 8_192, // The most for one answer. Without a number, Workers AI may stop after a few hundred.
   MOST_CHARS = 400_000, // Prompt text, without pictures: about 100,000 tokens.
   PICTURE = 4_400; // What a picture counts as, in characters of prompt, for the room held in dollars (about 1,100 tokens).
+const HEARING = { model: "@cf/openai/whisper-large-v3-turbo", price: 0.000513 }; // Dollars for a minute.
 
 const meterOf = (env) => env.METER.getByName("all");
 export const siteModel = async (env) => Boolean(env.AI) && (await meterOf(env).settings()).on;
@@ -59,6 +61,27 @@ export async function askSiteModel(env, body, { visitor, person, app, noteEnd })
   const [answer, counted] = stream.tee(); // Counted to the end, also when the visitor leaves.
   waitUntil(settle(meter, person, app, counted, { price: settings.price, hold, chars, noteEnd }));
   return new Response(answer, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+}
+
+/** What is said in a WAV file of the kind in shared/sound.js, in Base64: [{ at, text }]. It counts as one question. */
+export async function hearSpeech(env, audio, { visitor, person, app }) {
+  if (!env.AI) throw new Refused(404, "This site doesn't offer a model of its own");
+  const seconds = secondsOf(audio); // From its first bytes, which have to fit its length, so nobody can send more sound than they pay for.
+  if (!seconds || seconds > AT_A_TIME) throw new Refused(400, `\`audio\` has to be a WAV file of up to ${AT_A_TIME} seconds, with 16,000 samples a second of 16 bits in one channel`);
+  const meter = meterOf(env),
+    cost = HEARING.price, // For a whole minute, also when it is shorter.
+    { off, full, hold } = await meter.ask(visitor, person, app, { dollars: cost });
+  if (off) throw new Refused(404, "This site doesn't offer a model of its own");
+  if (full) throw new Refused(429, "Today's free questions are used up");
+  try {
+    const { segments, text } = await env.AI.run(HEARING.model, { audio, vad_filter: true }, { gateway: { id: env.SITE_GATEWAY, collectLog: false } }); // Without the filter it makes up words for silence.
+    waitUntil(meter.spent(person, app, cost, hold).catch((error) => console.error("site model spend", error)));
+    return (segments ?? [{ start: 0, text }]).map(({ start, text }) => ({ at: Number(start) || 0, text: String(text ?? "").trim() })).filter((one) => one.text);
+  } catch (error) {
+    console.error("site model hearing", error);
+    waitUntil(meter.spent(person, app, 0, hold).catch((error) => console.error("site model spend", error)));
+    throw new Refused(502, "The site couldn't listen to that");
+  }
 }
 
 /** Counts what the stream used, even when it fails or the visitor leaves. Settles the room held for it either way. */

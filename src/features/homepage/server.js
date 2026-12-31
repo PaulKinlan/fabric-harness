@@ -5,7 +5,7 @@ import { ownPolicy, personOf } from "../../core/visit.js";
 import { Homepage } from "./objects.js";
 
 // People sign in at this address, so a page here can't have scripts in its HTML.
-const policy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+const policy = (env) => ownPolicy(env).replace("style-src 'self'", "style-src 'self' 'unsafe-inline'; font-src 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
   TAIL = `<script type="module" src="/_fabric/page/homepage/edge.js"></script>`;
 
 async function page(visit) {

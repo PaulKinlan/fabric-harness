@@ -64,9 +64,20 @@
   display: block;
   color: var(--faint, light-dark(#56607c, #a3aec8));
 }
+.compose-file summary {
+  min-height: 24px;
+  color: var(--indigo, light-dark(#2f3f9e, #a9b8ff));
+  cursor: pointer;
+}
+.compose-file details p {
+  max-height: 7.5em;
+  margin: 0 0 6px;
+  overflow-y: auto;
+  white-space: pre-line;
+}
 .compose-status {
-  flex: 1;
-  order: 3;
+  flex: 1 0 100%;
+  order: 2;
   min-width: 0;
   margin: 0;
   color: var(--faint, light-dark(#56607c, #a3aec8));
@@ -89,16 +100,71 @@
   color: var(--ink, light-dark(#1a2340, #e6eaf4));
   cursor: pointer;
 }
-.compose .compose-add {
-  order: 2;
+/* It takes no room, but stays there for screen readers, which miss the words of an element that only just appeared. */
+.compose-status:empty {
+  position: absolute;
 }
+.compose-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.compose-count:not(:empty) + .compose-status {
+  flex: 1 0 calc(100% - 8px - 7.5em); /* All that is left beside it, so that no button comes into this row. */
+}
+.compose-live {
+  order: 1;
+  width: 100%;
+  max-height: 18dvh; /* The chat on a phone has little room. */
+  border-radius: 9px;
+  background: #0a1024;
+}
+.compose-choices {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  order: 2;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.compose-choices small {
+  color: var(--faint, light-dark(#56607c, #a3aec8));
+  font-size: 14px;
+}
+.compose .compose-choice {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--faint, light-dark(#56607c, #a3aec8));
+  border-radius: 22px;
+  background: none;
+  color: var(--indigo, light-dark(#2f3f9e, #a9b8ff));
+  font: inherit;
+  cursor: pointer;
+}
+.compose-live[hidden],
+.compose-choices[hidden],
+.compose-button[hidden] {
+  display: none !important;
+}
+.compose .compose-add {
+  order: 3;
+  margin-right: auto;
+}
+/* Until the browser has asked, and the recording begins. */
+.compose .compose-button[aria-busy="true"] {
+  opacity: 0.4;
+}
+.compose .compose-button:disabled {
+  opacity: 0.4;
+}
+.compose .compose-film,
 .compose .compose-speak {
   order: 4;
   border-color: transparent;
   background: light-dark(#e8ecf6, #27324d);
   color: var(--indigo, light-dark(#2f3f9e, #a9b8ff));
 }
-.compose .compose-speak[aria-pressed="true"] {
+.compose .compose-button:is([aria-pressed="true"], .compose-on) {
   background: light-dark(#a8263a, #ff9da8);
   color: light-dark(#fff, #131a2b);
   animation: compose-heard 1.4s ease-in-out infinite;
@@ -127,7 +193,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .compose .compose-speak[aria-pressed="true"] {
+  .compose .compose-button:is([aria-pressed="true"], .compose-on) {
     animation: none;
   }
 }

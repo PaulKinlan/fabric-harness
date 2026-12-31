@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { at, person as visitor, useBrowser } from "../../../tests/browser.mjs";
 import { agentAt, pair, person } from "../../../tests/people.mjs";
 import { ask } from "../../../tests/site.mjs";
+import { wavHead } from "../../core/shared/sound.js";
 
 const CODE = "a-setup-code-for-access-tests";
 useBrowser({ NEW_APPS_WHO: "approved", MAIL_FROM: "answers@example.com", ADMIN_CODE: CODE, SITE_MODEL: "on", SITE_MODEL_EACH: "100" });
@@ -46,6 +47,11 @@ test("passkey, email verification, admin approval, decline, revoke, and billing 
   const anonModel = await ask(`${new URL(adminApp.url).origin}/_fabric/api/model`, { body: question });
   assert.equal(anonModel.status, 403);
   assert.match(anonModel.json.error, /approved accounts/);
+  for (const origin of [at.site, new URL(adminApp.url).origin]) {
+    const heard = await ask(`${origin}/_fabric/api/hear`, { body: { audio: "aGk=" } });
+    assert.equal(heard.status, 403);
+    assert.match(heard.json.error, /approved accounts/);
+  }
 
   // 3. New visitor creates a passkey and is sent straight to /_fabric/access.
   const bob = await person("Bob");
@@ -135,6 +141,7 @@ test("passkey, email verification, admin approval, decline, revoke, and billing 
   const bobAppEntered = (await ask(bobApp.enter)).headers["set-cookie"][0].split(";")[0];
   const bobModelOk = await ask(`${new URL(bobApp.url).origin}/_fabric/api/model`, { body: question, cookie: bobAppEntered });
   assert.equal(bobModelOk.status, 200, bobModelOk.text);
+  assert.deepEqual((await ask(`${new URL(bobApp.url).origin}/_fabric/api/hear`, { body: { audio: Buffer.concat([wavHead(32_000), Buffer.alloc(32_000)]).toString("base64") }, cookie: bobAppEntered })).json, { said: [{ at: 1.2, text: "Make it blue." }] });
   const madeByAgent = await bobAgent("make_app", { title: "Agent App" });
   assert.equal(madeByAgent.title, "Agent App");
 
