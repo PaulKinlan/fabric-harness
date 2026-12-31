@@ -9,7 +9,8 @@
   ],
   "agent/README.md": [
     "cd066bc56bd77bb7ba12cec3",
-    "a3a3efa5132296ebd3cd48e1"
+    "a3a3efa5132296ebd3cd48e1",
+    "5d16923251718ea14ba97306"
   ],
   "agent/chat.js": [
     "ce2b5d4c127d07adc94d8593",
@@ -38,7 +39,8 @@
     "b9e307997ea94f5fea7432aa",
     "67d1d8d047bd77a639b007fa",
     "16ef7a666dfead4c2178eb39",
-    "f287f57dc853f4c0108c3703"
+    "f287f57dc853f4c0108c3703",
+    "8ad635abd5f910bd1e327ac3"
   ],
   "agent/prompt.js": [
     "647414eafdfdb0fea50244ae",

@@ -15,3 +15,7 @@ It needs no settings, and it needs the pairing feature.
 - Hand over the id of what a stranger wrote, and never its text.
 - An agent that is paired with all of someone's apps doesn't get requests for the homepage.
 - `wait_for_request` answers within 60 seconds, because some agents give up then.
+
+**Interrupted waits.** If Accounts reports a retryable failure, the Worker tries the wait once on a new stub, within the original 50 seconds. It never retries an overload or a tool that changes an app. A second transient interruption returns an empty poll so the agent can ask again. Search the Worker logs for `handover_wait`: `recovered` means the second call returned normally, `ended` means the budget ran out or the client left during backoff, and `interrupted` means both calls were interrupted.
+
+Delivery is at least once. Until `finish_request`, the same request ID can come back with `resumed: true`. Check the app before repeating work: the previous reply may have been lost or another listener may still be working. Use one listener per pairing.

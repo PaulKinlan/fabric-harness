@@ -14,8 +14,9 @@ async function tried({ path, body }) {
   return `{"status":200,"text":"${path}"}`;
 }
 /** Sends one message. `answers` are the model's, in turn. An app is broken while its file says "bad". */
-async function turn(answers, { file = "good", check = true, talk = null, faults = () => [], saved = [], onApply, same = false } = {}) {
+async function turn(answers, { file = "good", check = true, talk = null, faults = () => [], saved = [], onApply, same = false, messages = [] } = {}) {
   const asked = [],
+    lives = [],
     listeners = {},
     files = { "AGENTS.md": "", "app/index.js": file },
     problem = () => (files["app/index.js"].startsWith("bad") ? PROBLEM + files["app/index.js"].slice(3) : null);
@@ -26,17 +27,19 @@ async function turn(answers, { file = "good", check = true, talk = null, faults 
     on: (name, heard) => ((listeners[name] = heard), () => {}),
     bail() {},
     emit(name, what) {
+      if (name === "talk/changed") lives.push(agent.live);
       listeners[name]?.(what);
       if (name === "turn/end") ended(what);
     },
   };
-  const base = { messages: [], say: (content) => base.messages.push({ role: "note", content }) },
+  const base = { messages, say: (content) => base.messages.push({ role: "note", content }) },
     agent = Object.assign(Object.create(base), {
       instructions: [],
       refresh: async () => [],
       tools: new Map([
         ["write_file", { name: "write_file", run: async ({ path, content }) => ((files[path] = content), ctx.emit("files/changed", { path }), `Wrote ${path}`) }],
         ["try_app", { name: "try_app", run: tried }],
+        ["echo", { name: "echo", run: async (args) => JSON.stringify(args) }],
       ]),
       api: {
         about: { title: "t", safe: false },
@@ -58,7 +61,7 @@ async function turn(answers, { file = "good", check = true, talk = null, faults 
   onApply?.();
   if (!base.busy) base.send("Make a quiz");
   const done = await over;
-  return { done, asked, shown: base.messages };
+  return { done, asked, shown: base.messages, lives };
 }
 const last = (messages) => messages.at(-1).content;
 const notes = (messages) => messages.filter((one) => one.role === "note").map((one) => one.content);
@@ -159,4 +162,72 @@ test("it works on a server without the check", async () => {
   const { asked, shown } = await turn([write("bad"), say("Done.")], { check: false });
   assert.equal(asked.length, 2);
   assert.match(notes(shown)[0], /doesn't start like this/);
+});
+
+// DeepSeek sometimes writes the call into the text as DSML: with a leading space in the names (V4.1), or without one (V4).
+const dsmlCall = (name, args, { space = " ", block = "calls" } = {}) => {
+  const open = (tag, attrs = "") => "<｜DSML｜" + space + tag + attrs + ">",
+    close = (tag) => "<" + "/｜DSML｜" + space + tag + ">",
+    params = Object.entries(args)
+      .map(([key, value]) => open("parameter", ' name="' + key + '" string="' + (typeof value === "string") + '"') + (typeof value === "string" ? value : JSON.stringify(value)) + close("parameter"))
+      .join("\n");
+  return open(block) + "\n" + open("invoke", ' name="' + name + '"') + "\n" + params + "\n" + close("invoke") + "\n" + close(block);
+};
+
+test("a call written into the text as DSML runs, and the chat never shows the markup", async () => {
+  const wrote = dsmlCall("write_file", { path: "app/index.js", content: "good" }),
+    streamed = [...wrote].map((one) => ({ choices: [{ delta: { content: one } }] })).concat([say("", "stop")]);
+  const { done, asked, shown, lives } = await turn([streamed, say("It is done.")]);
+  assert.equal(done.ok, true);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(shown.filter((one) => one.role === "tool").map((one) => one.content), ["Wrote app/index.js"]);
+  assert.equal(last(asked[1]), "Wrote app/index.js");
+  assert.ok(lives.every((one) => !/DSML|parameter|invoke|write_file/.test(one)), lives.join("|"));
+  assert.ok(shown.every((one) => typeof one.content !== "string" || !/DSML|parameter|invoke/.test(one.content)));
+  assert.equal(shown.at(-1).content, "It is done.");
+});
+
+test("DSML left on its own in the text is taken out, and the model is told to call the tool itself", async () => {
+  const close = (name, space = " ") => "<" + "/｜DSML｜" + space + name + ">",
+    leaked = "\n" + close("invoke") + "\n" + close("calls");
+  const { asked, shown } = await turn([say(leaked, "stop"), say("Sorry, all done.")]);
+  assert.equal(asked.length, 2);
+  assert.match(last(asked[1]), /tool call as text/);
+  assert.ok(shown.every((one) => typeof one.content !== "string" || !one.content.includes("DSML")));
+  assert.equal(shown.at(-1).content, "Sorry, all done.");
+
+  // A parameter whose call was lost, with the bars doubled as they sometimes leak, after a word.
+  const head = "<｜｜DSML｜｜ parameter name=\"path\" string=\"true\">app/index.js" + "<" + "/｜｜DSML｜｜ parameter>";
+  const lost = await turn([say("Trying.\n" + head + "\n" + close("invoke"), "stop"), say("Done.")]);
+  assert.equal(lost.asked.length, 2);
+  assert.equal(lost.shown.find((one) => one.role === "tool"), undefined);
+  assert.match(last(lost.asked[1]), /tool call as text/);
+  assert.deepEqual(lost.shown.filter((one) => one.role === "assistant").map((one) => one.content), ["Trying.", "Done."]);
+});
+
+test("DSML with the older names and JSON arguments runs too, and one that was cut off doesn't", async () => {
+  const old = dsmlCall("echo", { path: "/x", count: 5, yes: true }, { space: "", block: "tool_calls" });
+  const ran = await turn([say(old, "stop"), say("Done.")]);
+  assert.equal(ran.done.ok, true);
+  assert.equal(ran.shown.find((one) => one.role === "tool").content, JSON.stringify({ path: "/x", count: 5, yes: true }));
+
+  const whole = dsmlCall("write_file", { path: "app/index.js", content: "bad" }),
+    cut = whole.slice(0, whole.length - 30);
+  const stopped = await turn([say(cut, "stop"), write("good"), say("Done.")]);
+  assert.equal(stopped.done.ok, true);
+  assert.deepEqual(stopped.shown.filter((one) => one.role === "tool").map((one) => one.content), ["Wrote app/index.js"]);
+  assert.match(last(stopped.asked[1]), /tool call as text/);
+});
+
+test("DSML kept in an older talk is taken out of it and out of the chat", async () => {
+  const was = [
+    { role: "user", content: "Make a quiz" },
+    { role: "assistant", content: "Sure.\n" + dsmlCall("write_file", { path: "app/index.js", content: "bad" }) },
+    { role: "user", content: "Did it work?" },
+    { role: "assistant", content: dsmlCall("write_file", { path: "app/index.js", content: "bad" }) },
+  ];
+  const { asked, shown } = await turn([say("Yes.")], { messages: was });
+  assert.ok(shown.every((one) => typeof one.content !== "string" || !one.content.includes("DSML")));
+  assert.ok(asked[0].every((one) => typeof one.content !== "string" || !one.content.includes("DSML")));
+  assert.deepEqual(shown.filter((one) => one.role === "assistant").map((one) => one.content), ["Sure.", "Yes."]);
 });

@@ -53,7 +53,11 @@ test("someone pairs an agent from the chat, hands it a request, and reads what c
   await page.getByText("Claude Code started just now").waitFor();
   assert.equal(await page.getByLabel("Message to the agent").inputValue(), "");
   await shot(page, "shelf-1-handed");
-  assert.equal((await use("wait_for_request")).request.id, request.id); // It wasn't finished.
+  assert.equal(request.resumed, false);
+  const again = await use("wait_for_request");
+  assert.deepEqual(again.request, { ...request, resumed: true });
+  assert.match(again.note, /Do not repeat completed steps/);
+  assert.match(again.note, /ask the person first/);
   await use("publish", { base: (await use("list_files")).version, note: "Make notes", changes: write(APP) });
   await use("finish_request", { id: request.id, answer: "It lists your notes now. <b>x</b>" });
   await use("finish_request", { id: request.id, answer: "Again" }, true);

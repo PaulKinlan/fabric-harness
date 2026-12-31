@@ -36,6 +36,79 @@ function trimmed(messages) {
   return kept;
 }
 
+// Some answers come with the tool call written into the text instead of as a tool call: DeepSeek's DSML, as
+//   <｜DSML｜ calls> <｜DSML｜ invoke name="write_file"> <｜DSML｜ parameter name="path" string="true">app/index.js ...
+// (or the older names without the space, or with the bars cut short). A closer on its own, or a parameter without its invoke, leaks the same way.
+// In the chat it is noise, and in the talk the model reads it and writes more of it. So take it out, and keep the calls that it holds in full.
+const TAG = /<(\/)?｜*DSML｜+([^>]*)>/y,
+  PART = /<\/?(?:｜*(?:D(?:S(?:M(?:L(?:｜[^>]*)?)?)?)?)?)?$/,
+  attrsOf = (text) => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name, one, two]) => [name, one ?? two])),
+  jsonOf = (text) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  };
+
+/** Gives the model's answer without the DSML in it, and the calls that the DSML holds when it is complete enough to run. */
+function dsml(raw) {
+  const calls = [],
+    open = [],
+    out = { text: "", marked: false };
+  let at = 0;
+  const add = (text) => {
+    const top = open.at(-1);
+    if (!top) out.text += text;
+    else if (top.value !== undefined) top.value += text;
+  };
+  const ended = (name) => {
+    const found = open.findLastIndex((one) => one.name === name);
+    if (found === -1) return; // A closer on its own: the answer lost the call that it belongs to.
+    const rest = open.splice(found),
+      frame = rest[0];
+    if (rest.length > 1) for (const one of rest) if (one.name === "invoke") one.broken = true; // What was inside it never closed.
+    if (frame.name === "parameter") {
+      const call = open.at(-1);
+      if (call?.name === "invoke" && !call.broken && frame.key) call.args[frame.key] = frame.string ? frame.value : jsonOf(frame.value);
+    } else if (frame.name === "invoke" && !frame.broken && frame.tool)
+      calls.push({ id: "", type: "function", function: { name: frame.tool, arguments: JSON.stringify(frame.args) } });
+  };
+  while (at < raw.length) {
+    const lt = raw.indexOf("<", at);
+    if (lt === -1) {
+      add(raw.slice(at));
+      break;
+    }
+    TAG.lastIndex = lt;
+    const tag = TAG.exec(raw);
+    if (!tag) {
+      if (PART.test(raw.slice(lt))) {
+        out.marked = true;
+        add(raw.slice(at, lt)); // Still coming, or cut off: none of it is the answer.
+        break;
+      }
+      add(raw.slice(at, lt + 1));
+      at = lt + 1;
+      continue;
+    }
+    out.marked = true;
+    add(raw.slice(at, lt));
+    at = TAG.lastIndex;
+    const inside = tag[2].trim(),
+      [, slash, name = "", rest = ""] = /^(\/)?\s*([A-Za-z_][\w-]*)\s*([\s\S]*)$/.exec(inside) ?? [];
+    if (!name) continue; // A tag with nothing to name it: left out of the text too.
+    if (tag[1] || slash) ended(name);
+    else {
+      const attrs = attrsOf(rest);
+      if (name === "parameter") open.push({ name, key: attrs.name ?? "", string: attrs.string !== "false", value: "" });
+      else if (name === "invoke") open.push({ name, tool: attrs.name ?? "", args: {}, broken: false });
+      else open.push({ name });
+    }
+  }
+  return { ...out, calls };
+}
+
 export function apply(ctx, agent) {
   const base = Object.getPrototypeOf(agent), // Shared by all plugins, so that this one can be loaded again in the middle of a request.
     { api } = agent;
@@ -43,6 +116,17 @@ export function apply(ctx, agent) {
   const waiting = []; // Messages sent while the agent is working on another.
   const changed = () => ctx.emit("talk/changed");
   const save = (busy, watch = null) => api.talk.save({ messages: base.messages.slice(-200), busy, ...(watch !== null && { watch }) });
+  /** DSML that an earlier answer left in the talk makes the model write more of it. Take it out, so that it stops. */
+  function tidy() {
+    for (let at = base.messages.length - 1; at >= 0; at--) {
+      const one = base.messages[at];
+      if (one.role !== "assistant" || typeof one.content !== "string" || !one.content.includes("DSML")) continue;
+      const left = dsml(one.content).text.trim();
+      if (left) one.content = left;
+      else if (one.tool_calls?.length) one.content = null;
+      else base.messages.splice(at, 1);
+    }
+  }
   /** The agent leaves an error in the page to the owner. */
   const handOver = (faults) => base.say(`The page still shows an error, and I stopped trying to mend it by myself. It is yours to fix now: tell me what to try, or choose Edit the files in the menu at the left edge.\n${faults.join("\n")}`);
 
@@ -77,20 +161,24 @@ export function apply(ctx, agent) {
         call.function.name += part.function?.name ?? "";
         call.function.arguments += part.function?.arguments ?? "";
       }
-      base.live = text;
+      base.live = dsml(text).text;
       changed();
     }
     base.live = "";
-    const made = calls.filter(Boolean);
+    const read = dsml(text),
+      plain = read.text.trim(),
+      made = calls.filter(Boolean);
+    if (!made.length) made.push(...read.calls); // A call the model wrote into its text is run as if it had come as a call.
     for (const [i, call] of made.entries()) call.id ||= `call-${Date.now()}-${i}`;
-    if (text || made.length) base.messages.push({ role: "assistant", content: text || null, ...(made.length && { tool_calls: made }) });
+    if (plain || made.length) base.messages.push({ role: "assistant", content: plain || null, ...(made.length && { tool_calls: made }) });
     changed();
-    return { calls: made, reason, text };
+    return { calls: made, reason, text: plain, marked: read.marked };
   }
 
   /** Why the work isn't done although the model stopped, as { key, text }, or null. The same key is the same trouble as before. */
-  async function unfinished({ reason, text }, touched, failing) {
+  async function unfinished({ reason, text, marked }, touched, failing) {
     if (reason === "length") return { key: "length", text: "Your last answer was cut off, because it was too long. Go on from there in smaller pieces, and write long files in parts." };
+    if (marked) return { key: "markup", text: "Your last answer wrote a tool call as text, so it didn't run. Call the tool itself, and don't write its markup in your answer." };
     if (!text) return { key: "empty", text: "Your last answer was empty. Go on with the work, or say what changed if it is done." };
     if (!touched.some((path) => path.startsWith("app/"))) return null;
     const problem = await check();
@@ -165,6 +253,7 @@ export function apply(ctx, agent) {
       touched = [];
     const listening = [ctx.on("files/changed", ({ path }) => void touched.push(path))];
     let done = { ok: false, changed: false };
+    tidy();
     mendTalk();
     base.messages.push(own ? fromApp(text) : { role: "user", content: text });
     changed();
@@ -246,6 +335,7 @@ export function apply(ctx, agent) {
   base.send = send;
   base.stop = () => stopper?.abort();
   const { busy, watch = null } = api.talk.load() ?? {};
+  tidy();
   // The page has loaded again after the agent's change. An error in its own scripts shows only now, because try_app doesn't run them.
   if (watch !== null && !base.busy && api.faults) {
     save(false);

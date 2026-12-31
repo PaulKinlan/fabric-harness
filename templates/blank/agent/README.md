@@ -19,6 +19,6 @@ Events, with `ctx.on(name, listener)`:
 | `data/changed` | The agent changed a record, with `{ key }` |
 | `files/changed` | The agent changed a file, with `{ path }` |
 
-The loop goes on by itself when an answer was cut off or empty, when the app doesn't start, when an address that it tried still fails, and when the page shows an error after its change. It stops when the same trouble came back three times.
+The loop goes on by itself when an answer was cut off or empty, when it wrote a tool call as text (DeepSeek's DSML) instead of calling the tool, when the app doesn't start, when an address that it tried still fails, and when the page shows an error after its change. It stops when the same trouble came back three times.
 
 A plugin that throws while it loads is reported, and the one before it stays.
