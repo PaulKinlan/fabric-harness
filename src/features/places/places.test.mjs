@@ -57,7 +57,8 @@ test("an admin gets from an app to what waits, and around the site from there", 
 
   await bar.getByRole("link", { name: "Accounts" }).click();
   await page.getByRole("heading", { name: "Accounts" }).waitFor();
-  assert.ok(await page.locator("#people-title").evaluate((one) => one.getBoundingClientRect().top < innerHeight));
+  // The page scrolls there once it has the list of models too, which can be after the heading shows.
+  await page.waitForFunction(() => document.querySelector("#people-title").getBoundingClientRect().top < innerHeight);
   assert.equal(await bar.locator('.under [aria-current="page"]').textContent(), "Accounts");
   await bar.getByRole("link", { name: "Dashboard" }).click();
   await page.getByRole("heading", { name: "Your apps" }).waitFor();
