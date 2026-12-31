@@ -62,6 +62,7 @@ async function newApp() {
   return {
     id: made.id,
     say: (content) => ask(`${app}/_fabric/api/model`, { body: { messages: [{ role: "user", content }] }, cookie }),
+    api: async (step, body) => (await ask(`${app}/_fabric/api/${step}`, { body, cookie })).json,
     state: async () => (await ask(`${app}/_fabric/api/state`, { cookie })).json,
   };
 }
@@ -79,6 +80,11 @@ test("the first admin uses the code, adds another, and changes the budget and th
     bob = await person("Bob"),
     app = await newApp();
   assert.match((await app.say("Take 100000 tokens")).text, /said/); // $0.12
+  await app.api("begin", { message: "A quiz about my secret" });
+  await app.api("edit", { path: "app/client.js", text: "let quiz;" });
+  await app.api("edit", { path: "app/index.js", text: 'import client from "./client.js"; export default {};' });
+  for (const path of ["/client.js", "/client.js?name=Ada"]) await app.api("try", { path });
+  assert.ok((await app.api("finish", {})).problem);
 
   await ada.enter("not-the-right-setup-code");
   await ada.page.getByText(/That code is wrong/).waitFor();
@@ -91,10 +97,18 @@ test("the first admin uses the code, adds another, and changes the budget and th
   // What was spent, in all, by who and in which app.
   assert.equal(await ada.page.locator("#spent").textContent(), "$0.12");
   assert.match(await ada.page.getByRole("row", { name: /Not signed in/ }).textContent(), /1\$0\.12/);
-  assert.match(await ada.page.getByRole("row", { name: new RegExp(`Draft ${app.id.slice(0, 6)}`) }).textContent(), /1\$0\.12/);
+  assert.match(await ada.page.locator("#apps").getByRole("row", { name: new RegExp(`Draft ${app.id.slice(0, 6)}`) }).textContent(), /1\$0\.12/);
   await ada.page.getByText("A newer version is out: deepseek-v4.2-flash-0110.").waitFor();
   assert.deepEqual(await ada.page.locator("#model option").allTextContents(), ["deepseek-ai/deepseek-v4.1-flash-1214", "deepseek-ai/deepseek-v4.2-flash-0110", "test/other-shape"]);
+  // What failed in an app, without what was asked.
+  const failed = ada.page.locator("#problems");
+  assert.match(await failed.getByRole("row", { name: /Agent's try/ }).textContent(), /\/client\.js.*does not provide an export named 'default'[\s\S]*app\/client\.txt[\s\S]*2$/);
+  assert.match(await failed.getByRole("row", { name: /Version doesn't start/ }).textContent(), /1$/);
+  assert.doesNotMatch(await failed.textContent(), /secret|name=Ada/);
+  assert.equal((await bob.api("admin")).problems, undefined);
   if (shots) {
+    await failed.scrollIntoViewIfNeeded();
+    await ada.page.locator("section", { has: failed }).screenshot({ path: `${shots}/errors.png` });
     await ada.page.screenshot({ path: `${shots}/admin.png`, fullPage: true });
     await ada.page.setViewportSize({ width: 390, height: 844 });
     await ada.page.emulateMedia({ colorScheme: "dark" });

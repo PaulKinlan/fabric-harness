@@ -4,4 +4,6 @@ https://fabric.codes/admin shows every account and app, and what the site's mode
 
 To become the first admin, make a code of at least 20 characters, for example with `openssl rand -hex 16`, and save it with `npx wrangler secret put ADMIN_CODE --env live`. Then sign in, open `/admin` and enter it. A code works once. If every admin loses their passkey, save a new one.
 
+**Errors in apps** lists what failed in people's apps, which [problems](../problems/README.md) keeps.
+
 The page also shows **Recent actions**: changes to the model, limits, admins and git passwords, and apps that their owners deleted, kept for a year (the newest 500) in the `audit` table. When a day has used 80% of its dollars or questions, a note appears above today's spending once, from the `alerts` table.

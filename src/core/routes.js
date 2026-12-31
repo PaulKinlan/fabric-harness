@@ -64,6 +64,7 @@ export const routes = (site) => ({
       const { path, text } = await visit.body();
       return unwrap(await visit.app.edit(await visit.me(), { path: String(path), text: text === null ? null : String(text) }));
     },
+    "POST /_fabric/api/check": async (visit) => unwrap(await visit.app.checkWork(await visit.me())),
     "POST /_fabric/api/finish": async (visit) => unwrap(await visit.app.finish(await visit.me())),
     "POST /_fabric/api/undo": async (visit) => unwrap(await visit.app.undo(await visit.me(), Number((await visit.body()).step))),
     "POST /_fabric/api/undo-last": async (visit) => unwrap(await visit.app.undoLast(await visit.me())),

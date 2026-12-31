@@ -6,7 +6,7 @@ const WEEK = 7 * 86_400_000;
 async function overview({ env, accounts, secret }) {
   const user = unwrap(await accounts.mustBeAdmin(secret)),
     meter = env.METER.getByName("all"),
-    [everything, usage, settings, newApps, made, alerts, audit] = await Promise.all([
+    [everything, usage, settings, newApps, made, alerts, audit, problems] = await Promise.all([
       accounts.everything(),
       meter.usage(),
       meter.settings(),
@@ -14,6 +14,7 @@ async function overview({ env, accounts, secret }) {
       env.METER.getByName("apps").today(),
       meter.alerts(),
       accounts.auditTrail(),
+      accounts.problems(),
     ]);
   return {
     user,
@@ -24,6 +25,7 @@ async function overview({ env, accounts, secret }) {
     newApps,
     alerts,
     audit,
+    problems,
     gateway: Number(env.SITE_GATEWAY_DOLLARS) || null,
   };
 }
@@ -100,6 +102,7 @@ export default {
       { place: 11, href: "/admin", text: "Overview" },
       { place: 13, href: "/admin#people-title", text: "Accounts" },
       { place: 14, href: "/admin#apps-title", text: "Apps" },
+      { place: 15, href: "/admin#problems-title", text: "Errors" },
     ].map((link) => ({ ...link, under: "/admin", bar: true, show: (user) => user.admin })),
   ],
   objects: { Accounts: { tables: "CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY)", methods } },
