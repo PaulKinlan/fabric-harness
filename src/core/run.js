@@ -59,6 +59,16 @@ export async function load(env, files) {
   })).getEntrypoint("Run");
 }
 
+// A script for the browser that app/index.js imports fails in one of these ways, and the error alone doesn't say what to do about it.
+const FOR_BROWSER = /requested module '[^']*\.js' does not provide an export named|\b(?:document|window|localStorage|navigator\.\w+) is not defined/;
+const HINT =
+  "\nEvery .js file in app/ runs on the server, as a module. If this one is a script for the browser, give it a name that doesn't end in .js, such as app/client.txt. Then import it as text, and answer its address with the content type text/javascript.";
+/** What went wrong, with what to do about it when that is known. */
+export const explain = (error) => {
+  const message = String(error?.message ?? error);
+  return FOR_BROWSER.test(message) && !message.includes(HINT) ? message.slice(0, 240) + HINT : message;
+};
+
 export async function runApp(env, files, log, asked, user, by) {
   const app = await load(env, files);
   const answer = await within(10_000, app.fetchApp(asked, user, new Store(log, "", by), user ? new Store(log, `user:${user.id}`, by) : null), "The app took too long");
@@ -74,6 +84,6 @@ export async function whyNot(env, files, entries) {
     const { status } = await runApp(env, files, log, { url: "https://app.invalid/", method: "GET", headers: [] }, null, {});
     return status >= 500 ? `The app answered ${status} for its first page` : null;
   } catch (error) {
-    return String(error?.message ?? error).slice(0, 500);
+    return explain(error).slice(0, 600);
   }
 }

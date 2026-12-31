@@ -278,6 +278,8 @@ function apiFor({ builtInFiles, notice }) {
     notes: given.map((one) => one.notes),
     /** Asks the working copy for a page, before anyone else sees it: { path, method, body, type }. */
     try: (request) => api("try", request),
+    /** Why the working copy wouldn't go live, or null. */
+    check: async () => (await api("check", {})).problem,
     data: {
       list: (prefix = "") => api("data", { op: "list", prefix }),
       put: (key, value) => api("data", { op: "put", key, value }),

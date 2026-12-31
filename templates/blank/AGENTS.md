@@ -19,6 +19,7 @@ export default {
 ```
 
 - It is a module for Cloudflare Workers: `Request`, `Response` and `URL`, and no packages. There is no network, so `fetch()` fails.
+- Every `.js` file in `app/` is a module that runs on the server. A script for the browser goes into the page itself, or into a file that doesn't end in `.js`, such as `app/client.txt`: `import client from "./client.txt"`, and answer `/client.js` with it and `content-type: text/javascript`. Importing it from `app/client.js` stops the whole app.
 - `store` keeps data that everyone who opens the app shares: `await store.get(key)`, `put(key, value)`, `delete(key)` and `list(prefix)`, which gives `[[key, value], ...]` in order. Values are JSON, up to 100 KB each. Give each record its own key, such as `item:<id>`, so that Undo can take back one without the others.
 - `mine` is the same, for this visitor only, or null when `user` is null. `user` is `{ id, name }`, or null for someone who isn't signed in.
 - Everyone with the address can open the app and use what it answers. Check `user` on the server before you show or change what isn't for everyone.

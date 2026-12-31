@@ -6,7 +6,7 @@ import { SqlBackend } from "./data.js";
 import { createRepo, forkRepo, withDraft, withRepo } from "./git.js";
 import { WithParts } from "./parts.js";
 import { bringProject, PROJECT, projectCommit, projectPack } from "./project.js";
-import { load, runApp, Store, whyNot } from "./run.js";
+import { explain, load, runApp, Store, whyNot } from "./run.js";
 import { DataLog } from "./shared/datalog.js";
 import { checkFiles, isAppFile, mergeFiles } from "./shared/merge.js";
 
@@ -94,6 +94,7 @@ export class App extends WithParts {
     return outcome(async () => {
       this.need();
       this.noteFailure(String(path ?? "/").slice(0, 200), `Script: ${String(message ?? "").slice(0, 300)}`);
+      this.tell("problem", { kind: "script", path, message });
       return {};
     });
   }
@@ -119,6 +120,7 @@ export class App extends WithParts {
         this.sql.exec("DELETE FROM failures"); // A new version is live: what the last one failed on is history.
       }
     });
+    if (problem) this.tell("problem", { kind: "version", path: "/", message: problem });
     return { head: oid, live: this.read("live"), problem };
   }
 
@@ -333,8 +335,18 @@ export class App extends WithParts {
       try {
         return await runApp(this.env, this.files("work"), this.log, asked, user, { who: user.id, turn: turn.id });
       } catch (error) {
-        throw new Refused(422, `The app failed: ${String(error?.message ?? error).slice(0, 1000)}`);
+        const message = explain(error).slice(0, 1000);
+        this.tell("problem", { kind: "try", path: asked.url, message });
+        throw new Refused(422, `The app failed: ${message}`);
       }
+    });
+  }
+  /** Why the working copy wouldn't go live, or null. Changes nothing: it runs with a copy of the data. */
+  checkWork(who) {
+    return outcome(async () => {
+      this.need(who);
+      this.working();
+      return { problem: await whyNot(this.env, this.files("work"), this.log.db.list("", "")) };
     });
   }
   finish(who) {
@@ -365,7 +377,7 @@ export class App extends WithParts {
       try {
         return await runApp(this.env, this.files(unpublished ? "edits" : "live"), this.log, asked, user, { who: user?.id ?? null, run: random(9) });
       } catch (error) {
-        const failed = `The app failed: ${String(error?.message ?? error).slice(0, 500)}`,
+        const failed = `The app failed: ${explain(error).slice(0, 600)}`,
           path = (() => {
             try {
               return new URL(asked.url).pathname;
@@ -374,6 +386,7 @@ export class App extends WithParts {
             }
           })();
         this.noteFailure(path, failed);
+        this.tell("problem", { kind: "live", path, message: failed });
         throw new Refused(500, failed);
       }
     });

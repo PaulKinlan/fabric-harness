@@ -141,6 +141,9 @@ const inApp = {
       return { copy: Boolean(from), account: (draft && owner ? this.read("starter") : who) ?? "" };
     });
   },
+  async modelStopped(message) {
+    this.tell("problem", { kind: "model", path: "/", message });
+  },
 };
 
 export default {
@@ -154,7 +157,14 @@ export default {
       if (visit.env.HOME && (await visit.env.METER.getByName("all").newApps()).who === "approved" && !(await visit.accounts.hasAccess(person)))
         throw new Refused(403, "This site's model is only for approved accounts. Request access or connect your own model account", { requestAccess: `${visit.home}/_fabric/access` });
       // The limit is for the account, and for the IP address only when nobody is signed in.
-      return askSiteModel(visit.env, await visit.body(12_000_000), { visitor: person || (await visit.visitor()), person, app: visit.id });
+      const started = Date.now();
+      const noteEnd = ({ reason, tokens }) => {
+        console.log(JSON.stringify({ event: "model", rid: visit.rid, app: visit.id, reason, tokens, ms: Date.now() - started }));
+        if (reason && reason !== "length") return;
+        const message = reason ? `The model's answer was cut off at its length limit${tokens ? `, after ${tokens} tokens` : ""}` : "The model's answer broke off";
+        return visit.app.modelStopped(message);
+      };
+      return askSiteModel(visit.env, await visit.body(12_000_000), { visitor: person || (await visit.visitor()), person, app: visit.id, noteEnd });
     },
   },
   objects: {

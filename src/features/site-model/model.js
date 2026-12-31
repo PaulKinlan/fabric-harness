@@ -35,7 +35,8 @@ const run = (env, model, { messages, tools, most = TOKENS }) =>
   );
 
 /** `person` is an account's id, or "" for someone who isn't signed in. `visitor` is what the limit for each visitor is counted by. */
-export async function askSiteModel(env, body, { visitor, person, app }) {
+/** `noteEnd` hears how the answer ended: { reason, tokens }. */
+export async function askSiteModel(env, body, { visitor, person, app, noteEnd }) {
   const none = () => new Refused(404, "This site doesn't offer a model of its own");
   if (!env.AI) throw none();
   const { messages, tools } = body ?? {};
@@ -56,12 +57,12 @@ export async function askSiteModel(env, body, { visitor, person, app }) {
     throw new Refused(502, "The site's model didn't answer. Its spending limit may be reached. You can connect an account of your own");
   }
   const [answer, counted] = stream.tee(); // Counted to the end, also when the visitor leaves.
-  waitUntil(settle(meter, person, app, counted, { price: settings.price, hold, chars }));
+  waitUntil(settle(meter, person, app, counted, { price: settings.price, hold, chars, noteEnd }));
   return new Response(answer, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
 }
 
 /** Counts what the stream used, even when it fails or the visitor leaves. Settles the room held for it either way. */
-async function settle(meter, person, app, counted, { price, hold, chars }) {
+async function settle(meter, person, app, counted, { price, hold, chars, noteEnd }) {
   let end = "",
     out = 0;
   try {
@@ -72,7 +73,9 @@ async function settle(meter, person, app, counted, { price, hold, chars }) {
   } catch (error) {
     console.error("site model count", error);
   }
-  let cost = costOf(usageOf(end), price);
+  const usage = usageOf(end);
+  Promise.resolve(noteEnd?.({ reason: reasonOf(end), tokens: Number(usage?.completion_tokens) || null })).catch((error) => console.error("site model end", error));
+  let cost = costOf(usage, price);
   if (cost === null) cost = fallbackCost(chars, out, price);
   try {
     await meter.spent(person, app, cost, hold);
@@ -87,6 +90,8 @@ async function endOf(stream) {
   return end;
 }
 
+/** Why the answer ended, such as "stop", "tool_calls" or "length". Null when the stream broke off before it said. */
+export const reasonOf = (end) => [...String(end).matchAll(/"finish_reason":\s*"(\w+)"/g)].at(-1)?.[1] ?? null;
 /** The usage of the last chunk that has it, from an answer of Server-Sent Events, or null. */
 export function usageOf(end) {
   let found = null;

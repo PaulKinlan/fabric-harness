@@ -93,7 +93,7 @@ async function person(name) {
 test("only an admin gets the homepage's real agent", { timeout: 60_000 }, async () => {
   const visitor = await person("Vic");
   await visitor.page.getByRole("button", { name: "Change this page" }).waitFor();
-  for (const [action, body] of [["state"], ["files"], ["history"], ["begin", { message: "x" }], ["edit", { path: "app/page.html", text: "x" }], ["finish", {}], ["undo", { step: 1 }], ["data", { op: "list" }], ["model", { messages: [] }]]) {
+  for (const [action, body] of [["state"], ["files"], ["history"], ["begin", { message: "x" }], ["edit", { path: "app/page.html", text: "x" }], ["check", {}], ["finish", {}], ["undo", { step: 1 }], ["data", { op: "list" }], ["model", { messages: [] }]]) {
     assert.equal((await ask(`${at.site}/_fabric/api/${action}`, { body, cookie: await visitor.cookie() })).status, 403, action);
     assert.equal((await ask(`${at.site}/_fabric/api/${action}`, { body })).status, 401, action);
   }

@@ -262,3 +262,13 @@ dialog::backdrop {
 dialog .row {
   justify-content: end;
 }
+.admin .error {
+  display: block;
+  min-width: 34ch;
+  max-width: 60ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#problems td {
+  vertical-align: top;
+}

@@ -170,6 +170,25 @@ function showAudit({ audit, people }) {
   );
 }
 
+const linkTo = (id, home) => `${location.protocol}//${id === "home" ? "" : `${id}.`}${home}${location.port && `:${location.port}`}/`;
+const KINDS = { version: "Version doesn't start", try: "Agent's try", live: "Live app", script: "Script in a page", model: "Model's answer" };
+function showProblems({ problems, apps, home }) {
+  const titles = new Map([["home", "Homepage"], ...apps.map((one) => [one.id, one.title])]);
+  table(
+    "problems",
+    ["When", "App", "What", "Address", "Error", "#Times"],
+    problems.map((one) => [
+      when(one.at),
+      make("a", { href: linkTo(one.app, home), title: one.app, textContent: titles.get(one.app) ?? `Draft ${one.app.slice(0, 6)}` }),
+      KINDS[one.kind] ?? one.kind,
+      one.path,
+      make("span", { className: "error", textContent: one.message }),
+      number(one.n),
+    ]),
+    "Nothing has failed",
+  );
+}
+
 function showApps({ apps, drafts, count, people, usage, home }) {
   const used = new Map(usage.apps.map((one) => [one.name, one])),
     names = new Map(people.map((one) => [one.id, one.name]));
@@ -180,7 +199,7 @@ function showApps({ apps, drafts, count, people, usage, home }) {
     [...apps, ...drafts.map((one) => ({ ...one, draft: true }))]
       .sort((a, b) => b.at - a.at)
       .map((one) => [
-        make("a", { href: `${location.protocol}//${one.id}.${home}${location.port && `:${location.port}`}/`, textContent: one.draft ? `Draft ${one.id.slice(0, 6)}` : one.title }),
+        make("a", { href: linkTo(one.id, home), textContent: one.draft ? `Draft ${one.id.slice(0, 6)}` : one.title }),
         one.draft ? "Not saved" : (names.get(one.person) ?? one.person.slice(0, 8)),
         date(one.at),
         number(used.get(one.id)?.questions ?? 0),
@@ -249,6 +268,7 @@ async function load() {
   showPeople(all);
   showApps(all);
   showAudit(all);
+  showProblems(all);
   showProject().catch((error) => ($("running").textContent = `The repository didn't answer: ${error.message}`));
   if (models) return;
   try {
@@ -308,4 +328,4 @@ $("code-form").addEventListener(
 
 await load().catch((error) => ($("problem").textContent = error.message));
 // The sections were hidden when the browser looked for the one in the address.
-if (/^#(people|apps)-title$/.test(location.hash)) document.querySelector(location.hash).scrollIntoView();
+if (/^#(people|apps|problems)-title$/.test(location.hash)) document.querySelector(location.hash).scrollIntoView();
