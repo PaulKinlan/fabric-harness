@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "shipped": "node scripts/shipped.mjs",
     "build:live": "node scripts/live.mjs",
     "dev": "npm run build && wrangler dev --var HOME:localhost --var PRIVATE:off --var NEW_APPS_WHO:anyone",
     "dev:one": "npm run build && wrangler dev",

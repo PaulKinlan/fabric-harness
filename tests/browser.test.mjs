@@ -167,3 +167,18 @@ test("on a phone, the chat leaves room for the app", async () => {
   const box = await one.page.locator(".dock").boundingBox();
   assert.ok(box.y > 300 && box.width === 390);
 });
+test("an error in the page after a change goes back to the agent, and a change that works doesn't", { timeout: 60_000 }, async () => {
+  const one = await person(),
+    { page } = one,
+    withScript = (code) => ({ name: "write_file", path: "app/index.js", content: `export default { fetch: () => new Response("<!doctype html><title>Quiz</title><h1>Quiz</h1><script>${code}</script>", { headers: { "content-type": "text/html" } }) };` });
+  await newApp(one, script(withScript("startQuiz()"), "Made it."));
+  await page.getByRole("heading", { name: "Quiz" }).waitFor();
+  await page.getByText("Found something that doesn't work yet").first().waitFor();
+  await page.getByText(/You said: \(From the app, not the person.*startQuiz is not defined/s).waitFor();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/follow-up.png` });
+  await one.say(script(withScript("document.title = 'Ready'"), "Mended it."));
+  await page.getByText("Mended it.").waitFor();
+  await page.waitForFunction(() => document.title === "Ready");
+  await page.waitForTimeout(5000);
+  assert.equal(await page.getByText("Found something that doesn't work yet").count(), 1);
+});

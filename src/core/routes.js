@@ -58,6 +58,7 @@ export const routes = (site) => ({
       return site().state(visit, { ...state, user: await visit.who(), router: visit.env.ROUTER });
     },
     "GET /_fabric/api/history": async (visit) => unwrap(await visit.app.history(await visit.me())),
+    "GET /_fabric/api/failures": async (visit) => unwrap(await visit.app.failures(await visit.me())),
     "GET /_fabric/api/files": async (visit) => unwrap(await visit.app.work(await visit.me())),
     "POST /_fabric/api/begin": async (visit) => unwrap(await visit.app.begin(await visit.me(), (await visit.body()).message)),
     async "POST /_fabric/api/edit"(visit) {

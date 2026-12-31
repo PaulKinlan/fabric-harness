@@ -98,6 +98,13 @@ export class App extends WithParts {
       return {};
     });
   }
+  /** All that failed since the live version came, for the owner's agent. */
+  failures(who) {
+    return outcome(async () => {
+      this.need(who);
+      return this.sql.exec("SELECT path, message, n AS times, at FROM failures ORDER BY at DESC").toArray().map((one) => ({ ...one, at: new Date(one.at).toISOString() }));
+    });
+  }
   /** What failed today, or null. The newest path and message, and how many times. */
   failuresToday() {
     const day = new Date().toISOString().slice(0, 10),

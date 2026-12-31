@@ -1,0 +1,51 @@
+{
+  "AGENTS.md": [
+    "dfd94cb66f95c432d482a11a",
+    "b1ffc59216011e6f6de9927d",
+    "cf28495fad5082ec5b0e53e3",
+    "6576b4221998317a33cc0686",
+    "c5a7770b101cbd32d71471fa",
+    "3103decf2b7ac86853fa35d9"
+  ],
+  "agent/README.md": [
+    "cd066bc56bd77bb7ba12cec3",
+    "a3a3efa5132296ebd3cd48e1"
+  ],
+  "agent/chat.js": [
+    "ce2b5d4c127d07adc94d8593",
+    "581c2e4cb9136630915eee97",
+    "535a370cfa7e6f5219e19f0d",
+    "8ad6b796263dd5c53a777c40",
+    "394f1fbe6100260299c14199",
+    "3bc6f38d67da815f828c2d28"
+  ],
+  "agent/main.js": [
+    "076035adca46e5a973be3464",
+    "34aa987afa83de88e4a79948"
+  ],
+  "agent/plugins/chat.js": [
+    "a2de0ac73080bce3ff6cf73a",
+    "5082c4144c512d2eedeae37e"
+  ],
+  "agent/plugins/files-and-data.js": [
+    "c28ae84a3931bbf49d3bf1f2",
+    "23d2adc7af320aad84f24f1b"
+  ],
+  "agent/plugins/loop.js": [
+    "2350eb3dde45fa8ecdce0a52",
+    "f5258be956599ec1b21720d4",
+    "2379a51d5c9809d805707158",
+    "b9e307997ea94f5fea7432aa",
+    "67d1d8d047bd77a639b007fa",
+    "16ef7a666dfead4c2178eb39"
+  ],
+  "agent/prompt.js": [
+    "647414eafdfdb0fea50244ae",
+    "83809a6d6463969a55b4d2a0",
+    "96790876abcdca6302792564"
+  ],
+  "agent/tools.js": [
+    "2ed681be64700a5aa94b82d4",
+    "0505c25ebb2ff92aa162bdf9"
+  ]
+}
