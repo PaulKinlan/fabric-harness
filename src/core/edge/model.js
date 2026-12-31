@@ -5,7 +5,7 @@ const AGENT = { requests: 300, budget: 3 },
 /** The last thing the person asked for. */
 const wishIn = (messages) => String(messages.findLast((one) => one.role === "user")?.content ?? "");
 
-/** `files` puts attached files into the messages (attached.js). `instead` gives another way to get the work done than a model in this page, { label, text, address(wish) }, or nothing. `leave` goes to its address. */
+/** `files` puts attached files into the messages (attached.js). `instead` gives another way to get the work done than a model in this page, { label, hint, text, address(wish) }, or nothing. `leave` goes to its address. */
 export function makeModel({ router, files, siteModel, dialog, changed, instead, leave }) {
   let kind = localStorage.selvedgeModel === "site" && siteModel ? "site" : localStorage.selvedgeModel === "own" ? "own" : null,
     ai = null,
@@ -42,20 +42,26 @@ export function makeModel({ router, files, siteModel, dialog, changed, instead, 
     let to;
     const picked = await dialog({
       title: usedUp ? "The free questions are used up" : other ? "Bring your own agent" : "Connect a model",
-      text: other ? `${other.text} Or use the agent in this page, ${site ? "on this site's account or " : ""}with a model account of yours.` : usedUp ? `${usedUp} It starts again at midnight UTC.` : "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
+      // With another way offered, each choice says what it needs under its name, so the text only says what they have in common.
+      text: other ? other.text : usedUp ? `${usedUp} It starts again at midnight UTC.` : "The agent needs a model to think with. Your key stays with the router, and this app never sees it.",
       buttons: [
-        ...(other ? [{ label: other.label, value: "other", primary: true, act: async () => (to = await other.address(wish)) }] : []),
-        ...(site ? [{ label: "Start on this site's account", value: "site", primary: !other }] : []),
-        { label: "Connect a model account", value: "own", primary: !site && !other, act: async () => (await own) && ai.choose() },
+        ...(other ? [{ label: other.label, hint: other.hint, value: "other", primary: true, act: async () => (to = await other.address(wish)) }] : []),
+        ...(site ? [{ label: "Start on this site's account", hint: "Free to try, with a small limit each day", value: "site", primary: !other }] : []),
+        { label: "Connect a model account", hint: "Your own key, such as DeepSeek or OpenRouter", value: "own", primary: !site && !other, act: async () => (await own) && ai.choose() },
       ],
-      note: site
-        ? "The site's account has a small limit for each day."
-        : `A model account needs a provider, such as DeepSeek or OpenRouter. ${other ? "Your key stays with the router, and this app never sees it. " : ""}The agent can spend up to $${AGENT.budget} before it asks again.`,
+      note: [
+        ...(site ? [] : ["A model account needs a provider, such as DeepSeek or OpenRouter. Your key stays with the router, and this app never sees it."]),
+        usedUp ? "The site's free questions start again at midnight UTC." : "",
+        `The agent can spend up to $${AGENT.budget} before it asks again.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
     });
     if (!picked) return ready();
     if (picked === "other") {
       leave(to);
-      throw new Error("Your own agent takes it from here");
+      // The page is going to the pairing. A note about it would stay in the chat after the person comes back.
+      throw Object.assign(new Error("Your own agent takes it from here"), { silent: true });
     }
     kind = picked;
     localStorage.selvedgeModel = kind;

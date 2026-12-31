@@ -66,15 +66,19 @@ async function editing() {
     await page.keyboard.press("Escape");
     await page.keyboard.insertText(text);
   };
+  const tab = (name) => page.locator("#panes").getByRole("button", { name, exact: true }),
+    see = async (name) => tab(name).click();
   const asOther = async (path = "/") => (await ask(`${app}${path}`)).text;
-  return { ...one, app, code, preview, retype, asOther, said: (text) => page.locator("#said", { hasText: text }).waitFor() };
+  return { ...one, app, code, preview, retype, tab, see, asOther, said: (text) => page.locator("#said", { hasText: text }).waitFor() };
 }
 
 test("a change shows only to its owner until it is published", { timeout: 90_000 }, async () => {
   const one = await editing(),
     { page, app, preview, asOther } = one;
+  await one.see("Preview");
   await preview.getByRole("heading", { name: "Packing list" }).waitFor();
   assert.equal(await preview.getByLabel("Message to the agent").count(), 0);
+  await one.see("Code");
   await one.retype("<h1>Packing list", "<h1>Trip");
   await page.getByText("1 file not saved").waitFor();
   // Each file is where it was left, and a new one starts at its start.
@@ -89,6 +93,7 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   await one.shot("edit-1-typed");
   await page.keyboard.press("ControlOrMeta+s");
   await one.said("Saved.");
+  await one.see("Preview");
   await preview.getByRole("heading", { name: "Trip" }).waitFor();
   await page.getByText("1 file not published").waitFor();
   assert.match(await asOther(), /Packing list/);
@@ -101,6 +106,7 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   // It is still there after the page loads again.
   await page.reload();
   await page.getByText("1 file not published").waitFor();
+  await one.see("Preview");
   await preview.getByRole("heading", { name: "Trip" }).waitFor();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await one.said("Published.");
@@ -114,9 +120,44 @@ test("a change shows only to its owner until it is published", { timeout: 90_000
   await page.locator("#menu").getByRole("button", { name: /^Undo:/ }).first().click();
   await page.getByRole("button", { name: "Undo it" }).click();
   await preview.getByRole("heading", { name: "Packing list" }).waitFor();
+  await one.see("Code");
   await page.locator(".cm-content", { hasText: "<h1>Packing list" }).waitFor();
   assert.match(await asOther(), /Packing list/);
   assert.deepEqual(one.problems.filter((problem) => !/favicon/.test(problem)), []);
+});
+
+test("the code and the preview are tabs, and what the preview shows isn't from the cache", { timeout: 60_000 }, async () => {
+  const one = await editing(),
+    { page, preview, tab } = one;
+  // Either one gets the room beside the files.
+  await tab("Preview").click();
+  await preview.getByRole("heading", { name: "Packing list" }).waitFor();
+  assert.equal(await one.code.isVisible(), false);
+  const pane = await page.locator("#preview").boundingBox(),
+    room = await page.locator("#room").boundingBox(),
+    files = await page.locator("#files").boundingBox();
+  assert.ok(pane.width > room.width - files.width - 40, JSON.stringify({ pane, room, files }));
+  await tab("Code").click();
+  await one.code.waitFor();
+  assert.equal(await page.locator("#preview").isVisible(), false);
+  // What only the owner sees in the preview never comes from the browser's cache.
+  assert.equal(await page.evaluate(() => fetch("/").then((answer) => answer.headers.get("cache-control"))), "no-store");
+});
+
+test("a change made somewhere else comes in without a reload", { timeout: 90_000 }, async () => {
+  const one = await editing(),
+    { page, preview } = one;
+  // Another tab, or a paired agent in its terminal, saves and publishes a change.
+  await page.evaluate(async () => {
+    const given = await (await fetch("/_fabric/api/editor")).json(),
+      saved = await (await fetch("/_fabric/api/editor/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: given.at, changes: { "app/index.js": given.files["app/index.js"].replace("<h1>Packing list</h1>", "<h1>Trip list</h1>") } }) })).json();
+    await fetch("/_fabric/api/editor/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: saved.at }) });
+  });
+  // Nothing is clicked, and the page stays in view: the page looks for a newer version by itself.
+  await page.locator(".cm-content", { hasText: "Trip list" }).waitFor({ timeout: 20_000 });
+  await one.see("Preview");
+  await preview.getByRole("heading", { name: "Trip list" }).waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByText(/file(s)? not (saved|published)/).count(), 0);
 });
 
 test("files are added, renamed and deleted, and a change can be dropped", { timeout: 90_000 }, async () => {
@@ -180,7 +221,9 @@ test("the agent works on what isn't published, and what isn't saved stays", { ti
   // It finds the title that was saved and not published.
   await one.say(script({ name: "edit_file", path: "app/index.js", old: "<h1>Trip</h1>", new: "<h1>Long trip</h1>" }, { name: "try_app", path: "/" }, "Renamed."));
   await page.getByText("Renamed.", { exact: true }).waitFor();
+  await one.see("Preview");
   await preview.getByRole("heading", { name: "Long trip" }).waitFor();
+  await one.see("Code");
   await code.getByText("// mine").waitFor();
   assert.match(await code.textContent(), /<h1>Long trip/);
   await page.getByText("1 file not saved").waitFor();
@@ -211,6 +254,7 @@ test("a change in the app itself goes under what isn't published", { timeout: 90
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await one.code.getByText("// theirs").waitFor();
   assert.equal(await page.locator("#live-clash").isVisible(), false);
+  await one.see("Preview");
   await preview.getByRole("heading", { name: "Trip" }).waitFor();
   // On the same lines, the owner is told, and theirs goes on top.
   await tell(script({ name: "edit_file", path: "app/index.js", old: "<h1>Packing list</h1>", new: "<h1>Suitcase</h1>" }, "Done."));
@@ -232,14 +276,15 @@ test("the preview and the agent can be hidden, and it fits a phone", { timeout: 
   await one.shot("edit-5-no-agent");
   const foot = await page.locator("body > footer").boundingBox();
   assert.ok(foot.y + foot.height === 800 && foot.height < 50, JSON.stringify(foot));
-  await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+  const panes = page.locator("#panes");
+  await page.getByRole("button", { name: "Hide preview", exact: true }).click();
   await page.locator("#preview").waitFor({ state: "hidden" });
+  assert.equal(await panes.getByRole("button", { name: "Preview" }).count(), 1); // Its tab stays, and opens it again.
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await page.locator(".cm-content").waitFor();
   await page.getByRole("button", { name: "Agent", exact: true }).waitFor();
   await one.shot("edit-phone-code");
-  const panes = page.locator("#panes");
   await panes.getByRole("button", { name: "Files" }).click();
   await page.locator("#tree").getByRole("button", { name: "page.html" }).waitFor();
   await one.shot("edit-phone-files");
@@ -277,6 +322,7 @@ test("an admin edits the homepage in the same way, and only its app/", { timeout
   await page.locator("#tree").getByRole("button", { name: "page.html" }).click();
   await page.locator(".cm-content", { hasText: "What do you want to make?" }).click();
   const preview = page.frameLocator("#preview iframe");
+  await page.locator("#panes").getByRole("button", { name: "Preview", exact: true }).click();
   await preview.getByLabel("What do you want to make?").waitFor();
   const given = await page.evaluate(async () => {
     const { at, files } = await (await fetch("/_fabric/api/editor")).json(),

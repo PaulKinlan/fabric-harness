@@ -8,7 +8,8 @@ const EDITS = /(?:^|;\s*)selvedge-edits=1(?:;|$)/;
 
 /** `user` is who asks, as the app is told. A page gets the `policy`, and the `tail` at its end. */
 export async function serve({ request, url, rid, id, path }, app, user, { isOwner, policy, tail }) {
-  const got = await app.run(await askedOf(request, url), user, { edits: EDITS.test(request.headers.get("cookie") ?? "") && Boolean(await isOwner()) });
+  const edits = EDITS.test(request.headers.get("cookie") ?? "") && Boolean(await isOwner()),
+    got = await app.run(await askedOf(request, url), user, { edits });
   if (got.error) {
     console.error(JSON.stringify({ rid, app: id ?? null, path, status: got.status ?? 500, error: got.error }));
     const owner = await isOwner().catch(() => false),
@@ -18,6 +19,8 @@ export async function serve({ request, url, rid, id, path }, app, user, { isOwne
     return shown(page, { status: got.status, headers: [["content-type", "text/html; charset=utf-8"]] }, { policy, tail });
   }
   const response = shown(got.ok.body, got.ok, { policy, tail });
+  // What only this owner sees, in the edit page's preview, is never from the browser's cache. Otherwise a change saved here can come back old.
+  if (edits) response.headers.set("cache-control", "no-store");
   const type = got.ok.headers.find(([name]) => name.toLowerCase() === "content-type")?.[1] ?? "";
   if (/^(GET|HEAD)$/.test(request.method) && /^text\/html/i.test(type)) waitUntil(app.noteVisit(user?.id ?? "anon").catch(() => {}));
   return response;

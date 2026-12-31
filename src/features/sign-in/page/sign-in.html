@@ -12,6 +12,7 @@
     <main>
       <h1>Sign in</h1>
       <p id="why">A passkey keeps your apps yours, on this device and wherever you sync it.</p>
+      <p id="wish" class="faint" hidden></p>
       <p id="setup" hidden>
         <label for="code">Setup code</label>
         <input id="code" type="text" autocomplete="off" spellcheck="false" />
@@ -20,11 +21,11 @@
         <button id="go" class="primary"></button>
       </div>
       <div id="unknown" hidden>
-        <button id="sign-in">Use a passkey I have here</button>
+        <button id="sign-in" class="primary">Use a passkey I have here</button>
         <form id="new">
           <label for="name">New here? Your name</label>
           <input id="name" name="name" type="text" maxlength="40" autocomplete="nickname" required />
-          <button class="primary">Make a passkey</button>
+          <button>Make a passkey</button>
         </form>
       </div>
       <p id="doing" role="status"></p>

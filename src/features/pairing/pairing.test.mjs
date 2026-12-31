@@ -276,3 +276,19 @@ test("it works on a site with one app too, where the app and signing in share an
     await own.stop();
   }
 });
+
+test("paired with all of someone's apps from an app, the pairing leads back to the app", { timeout: 60_000 }, async () => {
+  const kit = await owner("Kit");
+  await kit.page.goto(`${kit.app}/_fabric/pair`);
+  await kit.page.getByRole("radio", { name: /All my apps/ }).check();
+  await kit.page.getByRole("button", { name: "Make a code" }).click();
+  await kit.page.locator("#done").waitFor();
+  const text = await kit.page.locator("#text").textContent();
+  assert.match(text, /^Pair with my Selvedge account\./);
+  const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text);
+  assert.equal((await ask(to, { body: { code, name: "Claude" } })).status, 200);
+  await kit.page.getByRole("heading", { name: "Paired" }).waitFor();
+  await kit.page.getByText("“Claude” is paired, and can change all your apps now.").waitFor();
+  assert.equal(await kit.page.getByRole("link", { name: "Open the app" }).getAttribute("href"), `${kit.app}/`);
+  assert.deepEqual(kit.problems, []);
+});

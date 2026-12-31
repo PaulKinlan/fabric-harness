@@ -51,7 +51,7 @@ test("an admin's own agent changes the homepage, until they are no admin any mor
   await page.getByRole("button", { name: "Make a code" }).click();
   await page.locator("#done").waitFor();
   const text = await page.locator("#text").textContent();
-  assert.match(text, /^Pair with the homepage of my Selvedge site\..* Then do this: Ask another question$/);
+  assert.match(text, /^Pair with the homepage of my Selvedge site\..* Then do this: Ask another question After that, wait for what I ask in the app's chat: call the tool wait_for_request/);
   const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text),
     { token, mcp, how } = (await ask(to, { body: { code, name: "Codex" } })).json;
   assert.equal(mcp, `${at.site}/_fabric/mcp`);

@@ -21,7 +21,9 @@ const start = (wish) => {
 function offer(have, app) {
   const home = app.id === "home",
     what = home ? "the homepage" : `“${app.title}”`;
-  $("reach").textContent = have.every((one) => one.can) ? "" : `One that you let in here can change ${home ? "the homepage for everyone" : what}, and publish without asking you. It keeps what it can do now.`;
+  $("reach").textContent = have.every((one) => one.can)
+    ? `Agents above can already change ${home ? "the homepage" : what}. Pairing another makes a second one, which the chat lists beside them.`
+    : `One that you let in here can change ${home ? "the homepage for everyone" : what}, and publish without asking you. It keeps what it can do now.`;
   $("agents").replaceChildren(
     ...have.map(({ id, name, can }) => {
       const row = document.createElement("li"),
@@ -96,8 +98,8 @@ function countDown(what, left, over, last) {
   ticking = setInterval(tick, 1000);
   tick();
 }
-/** Waits for the agent to use the code, and says so. `made` is the pairing's id, and `app` the one app that it is for, or null. */
-function wait(made, left, app, name) {
+/** Waits for the agent to use the code, and says so. `made` is the pairing's id, `app` the app that the person came from, if any, and `every` whether the agent can change all of their apps. */
+function wait(made, left, app, name, every) {
   let done = false,
     looking;
   const look = async () => {
@@ -112,7 +114,9 @@ function wait(made, left, app, name) {
     document.title = `Paired with ${paired.name} · Selvedge`;
     document.querySelector("h1").textContent = "Paired";
     $("state").className = "paired";
-    $("state").textContent = `“${paired.name}” is paired, and can change ${app ? `“${app.title}”` : "all your apps"} now.`;
+    const where = !every && app ? `“${app.title}”` : "all your apps";
+    $("state").textContent = `“${paired.name}” is paired, and can change ${where} now.`;
+    // Back to the app that sent them here, also when the agent can change all of them.
     $("open").hidden = !app;
     if (app) $("open").href = `${app.url}/`;
     $("after").hidden = beside;
@@ -169,15 +173,15 @@ try {
       if (agent) {
         const { code, left } = await call("approve", { id, app: only });
         show(`Now give this code to “${agent}”. It isn't paired until you do.`, code, "It works once.");
-        wait(id, left, only && app, agent);
+        wait(id, left, app, agent, !only);
       } else {
-        const { id: made, code, left } = await call("code", { app: only });
+        const { id: made, code, left } = await call("code", { app: only, here: app?.id ?? null, title: wish });
         show(
           "Paste this into your agent:",
           `Pair with ${only === "home" ? "the homepage of my Selvedge site" : only ? `my Selvedge app “${app.title}”` : "my Selvedge account"}. Send a POST to ${location.origin}/_fabric/agents/claim with the JSON { "code": "${code}", "name": "<your name>" }. Keep the token that it gives you secret. Then read ${only ? app.url : location.origin}/_fabric, and work on ${only === "home" ? "the homepage" : only ? "the app" : "my apps"} in the ways it gives. ${start(wish)}`,
           `It works once. Whoever has the code can act for you, so give it only to your agent.`,
         );
-        wait(made, left, only && app);
+        wait(made, left, app, undefined, !only);
       }
     } catch (error) {
       $("problem").textContent = error.message;

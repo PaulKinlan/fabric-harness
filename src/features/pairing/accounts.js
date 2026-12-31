@@ -1,5 +1,6 @@
 // The pairings, in the Accounts object. `asked_to_pair` has those under way, and `paired` those that work. Only hashes of tokens and codes are kept.
 import { outcome, random, Refused, sha256 } from "../../core/core.js";
+import { UNNAMED } from "../../core/app.js";
 import { ID } from "../../core/visit.js";
 import { HOMEPAGE, reaches } from "./where.js";
 
@@ -118,7 +119,7 @@ const methods = {
     });
   },
   /** A code that the person gives to an agent first. Whoever has it is paired at once, so it works once and for ten minutes. */
-  pairCode(secret, app) {
+  pairCode(secret, app, here, title) {
     return outcome(async () => {
       const user = await this.signedIn(secret),
         id = `code:${crypto.randomUUID()}`,
@@ -128,6 +129,12 @@ const methods = {
       const about = await this.ownApp(user.id, app);
       this.sql.exec("DELETE FROM asked_to_pair WHERE until < ?", Date.now());
       this.sql.exec("INSERT INTO asked_to_pair (id, app, person, hash, until) VALUES (?, ?, ?, ?, ?)", id, about?.id ?? null, user.id, hash, until);
+      // An app that has no name yet takes one from what was asked of the agent, as it does when the agent in the page starts on it.
+      // It is the app that sent the person here, which may be paired with all of their apps.
+      if (here && title) {
+        const mine = await this.ownApp(user.id, here).catch(() => null);
+        if (mine?.title === UNNAMED) await this.env.APPS.getByName(mine.id).nameIt(title).catch(() => {}); // A name is never worth a pairing.
+      }
       return { id, code, left: 10 * MINUTE, app: about };
     });
   },

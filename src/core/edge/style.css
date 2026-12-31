@@ -130,6 +130,38 @@ p {
   border-color: var(--indigo);
   color: var(--on-indigo);
 }
+/* Choices that each say what they need, one on each line. */
+.choices {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.choice {
+  display: grid;
+  gap: 2px;
+}
+.choice button {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+}
+.choice .primary {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: var(--on-indigo);
+}
+.choices .cancel {
+  justify-self: start;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 button:disabled {
   opacity: 0.5;
   cursor: default;

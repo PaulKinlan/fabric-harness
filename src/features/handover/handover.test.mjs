@@ -191,3 +191,33 @@ test("on the homepage, an admin sees what waits in all their apps, and hands wor
   assert.equal((await fay.call("/_fabric/inbox/decline", { app: eve.id, id: "x" })).status, 404);
   assert.deepEqual((await fay.call("/_fabric/inbox/items")).body.items, []);
 });
+
+test("a paired agent gets what the chat sends, when the page is opened after the pairing", { timeout: 60_000 }, async () => {
+  const hal = await owner("Hal"),
+    { page } = hal,
+    use = agentAt(hal.app, await pair(hal, null, "Claude")); // In its own window on the main site, for all of Hal's apps.
+  await page.goto(hal.app);
+  await page.getByRole("button", { name: /^Claude/ }).waitFor();
+  // The choice couldn't be remembered here as it was made on the main site, so the one agent that is paired gets it.
+  assert.match(await page.getByLabel("Send to").evaluate((one) => one.selectedOptions[0].textContent), /^Claude/);
+  const next = use("wait_for_request");
+  await send(page, "Make it a list of notes");
+  const { request } = await next;
+  assert.equal(request.text, "Make it a list of notes");
+  assert.equal(await page.getByRole("heading", { name: "Bring your own agent" }).count(), 0);
+  await use("finish_request", { id: request.id, answer: "It lists your notes now." });
+  await page.getByText("It lists your notes now.").waitFor();
+  assert.deepEqual(hal.problems, []);
+});
+
+test("two agents with the same name can be told apart in Send to", { timeout: 60_000 }, async () => {
+  const ivy = await owner("Ivy"),
+    { page } = ivy;
+  await pair(ivy, null, "Claude");
+  await pair(ivy, ivy.id, "Claude");
+  await page.goto(ivy.app);
+  await page.getByLabel("Send to").waitFor();
+  const options = (await page.getByLabel("Send to").locator("option").allTextContents()).slice(1).sort();
+  assert.deepEqual(options, ["Claude, all your apps", "Claude, this app only"]);
+  assert.deepEqual(ivy.problems, []);
+});

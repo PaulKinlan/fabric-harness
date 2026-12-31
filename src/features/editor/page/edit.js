@@ -109,10 +109,13 @@ function draw() {
   sessionStorage.selvedgeTabs = JSON.stringify({ tabs, here });
 }
 
+// Code and the preview are tabs beside the files, so that either one gets the whole of the room.
+const labelPreview = () => ($("show-preview").textContent = document.body.classList.contains("no-preview") ? "Show preview" : "Hide preview");
 const pane = (name) => {
   document.body.dataset.pane = name;
   for (const button of $("panes").children) button.setAttribute("aria-pressed", button.dataset.pane === name);
   if (name === "preview") preview.open(true);
+  labelPreview();
 };
 
 function show(path, focus) {
@@ -281,11 +284,18 @@ addEventListener("beforeunload", (event) => app.owner && files.unsaved.length &&
 const look = () => !busy && refresh().catch((error) => complain(error.message));
 document.addEventListener("selvedge-changed", look);
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && files.at && look());
+// A paired agent changes the app from outside this page, so this one looks for a newer version now and then.
+const watching = setInterval(() => !document.hidden && files.at && look(), 5000);
+addEventListener("pagehide", () => clearInterval(watching));
 
 // --- What to show ---
 
 makeSplits();
-$("show-preview").addEventListener("click", () => preview.open());
+$("show-preview").addEventListener("click", () => {
+  preview.open();
+  if (document.body.classList.contains("no-preview") && document.body.dataset.pane === "preview") pane("code");
+  labelPreview();
+});
 for (const button of $("panes").children) button.addEventListener("click", () => pane(button.dataset.pane));
 pane("code");
 document.addEventListener("selvedge-chat-is", ({ detail }) => {

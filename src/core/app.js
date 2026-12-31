@@ -57,6 +57,14 @@ export class App extends WithParts {
     if (who !== undefined && about.owner !== who) throw new Refused(403, "Only this app's owner can do that");
     return about;
   }
+  /** Gives an app that has no name yet one from what was asked. An app that has a name keeps it. */
+  nameIt(asked) {
+    const about = this.need(),
+      named = String(asked ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (about.title !== UNNAMED || !named || named === UNNAMED) return about.title;
+    this.write("about", { ...about, title: named });
+    return named;
+  }
   step({ oid, turn = null, message, by, undoes = null }) {
     this.sql.exec("INSERT INTO steps (oid, turn, message, at, by, undoes) VALUES (?, ?, ?, ?, ?, ?)", oid, turn, message, Date.now(), by, undoes);
   }
@@ -364,8 +372,7 @@ export class App extends WithParts {
       this.check(files);
       try {
         const done = await this.inTurn(() => this.commit(who, { base, files, message, turn: id }));
-        const about = this.need();
-        if (about.title === UNNAMED && !done.same) this.write("about", { ...about, title: message.slice(0, 60) });
+        if (!done.same) this.nameIt(message);
         return { head: done.head, live: done.live, problem: done.problem, same: Boolean(done.same) };
       } finally {
         // Also when it is refused: the agent then starts from the newest version.

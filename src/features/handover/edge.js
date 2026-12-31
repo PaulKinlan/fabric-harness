@@ -67,7 +67,7 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
       how = `${one.name} started ${ago(one.started)}`;
       acts.push(gone("Take it back"));
     } else {
-      how = !agent ? `${one.name} isn't paired any more` : agent.state === "away" ? `Waits until ${one.name} asks for work` : `Waits for ${one.name}`;
+      how = !agent ? `${one.name} isn't paired any more` : agent.state === "away" ? `Waits until ${one.name} asks for work. It hears this only while it runs in your terminal` : `Waits for ${one.name}`;
       if (agent?.state === "away") acts.push(link("Copy a prompt that wakes it", async () => (await navigator.clipboard.writeText(wakes(one)), say(`Copied. Paste it into ${one.name}`))));
       acts.push(gone("Take it back"));
     }
@@ -97,9 +97,22 @@ function makeParts({ make, link, say, ask, refresh, shared, instead }) {
     const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     list.replaceChildren(...requests.map(requestOf));
     if (atEnd) list.scrollTop = list.scrollHeight;
-    const wanted = picks.value || localStorage[PICKED] || "page";
-    picks.replaceChildren(make("option", { value: "page" }, "The agent in this page"), ...agents.map((agent) => make("option", { value: agent.id }, agent.state === "away" ? agent.name : `${agent.name}, ${doingNow(agent)}`)));
-    picks.value = agents.some(({ id }) => id === wanted) ? wanted : "page";
+    // A pairing made in its own window is stored on the main site, so it can't be remembered here. With one agent, or one that was
+    // used lately, that agent gets what is sent, unless the person chose otherwise in this app.
+    const known = (id) => (id === "page" || agents.some((one) => one.id === id) ? id : null),
+      recent = agents.filter((one) => one.used !== null).sort((a, b) => a.used - b.used)[0],
+      wanted = known(picks.value) ?? known(localStorage[PICKED]) ?? (agents.length === 1 ? agents[0].id : recent ? recent.id : "page");
+    // Two agents can have the same name. Then each says what it can change, so that they can be told apart.
+    const names = new Map();
+    for (const agent of agents) names.set(agent.name, (names.get(agent.name) ?? 0) + 1);
+    picks.replaceChildren(
+      make("option", { value: "page" }, "The agent in this page"),
+      ...agents.map((agent) => {
+        const what = [agent.name, ...(names.get(agent.name) > 1 ? [agent.every ? "all your apps" : "this app only"] : []), ...(agent.state === "away" ? [] : [doingNow(agent)])];
+        return make("option", { value: agent.id }, what.join(", "));
+      }),
+    );
+    picks.value = wanted;
     to.hidden = !agents.length;
     tell();
   }

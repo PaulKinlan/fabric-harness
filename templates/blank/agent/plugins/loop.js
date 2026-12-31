@@ -309,6 +309,7 @@ export function apply(ctx, agent) {
       done.ok = true;
     } catch (error) {
       done.error = signal.aborted ? "Stopped" : error.message;
+      done.silent = Boolean(error.silent); // The page says it elsewhere, such as on its way to a pairing.
     }
     try {
       const saved = await api.finish();
@@ -317,7 +318,7 @@ export function apply(ctx, agent) {
     } catch (error) {
       done = { ok: false, changed: true, error: error.message };
     }
-    if (done.error) base.messages.push({ role: "note", content: done.error });
+    if (done.error && !done.silent) base.messages.push({ role: "note", content: done.error });
     // Without a change the page doesn't load again, so nothing would look at the error any more.
     if (own && !signal.aborted && !(done.ok && done.changed)) handOver(own);
     if (done.changed && api.about.draft && !api.about.safe)

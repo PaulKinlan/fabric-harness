@@ -35,16 +35,17 @@ test("a visitor's request goes to their own agent, and the copy is saved on the 
   const text = await page.locator("#text").textContent();
   await one.shot("bring-4-prompt");
   assert.ok(text.includes(`Then read ${copy}/_fabric, and work on the app`));
-  assert.ok(text.endsWith(`Then do this: ${wish}`));
+  // The app was saved on the way here, so the agent is told to wait for what the chat sends, after the first thing.
+  assert.ok(text.includes(`Then do this: ${wish} After that, wait for what I ask in the app's chat: call the tool wait_for_request, do what comes, end it with finish_request, and wait again, until I tell you to stop.`));
   const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text),
     { token } = (await ask(to, { body: { code, name: "Codex" } })).json,
     use = agentAt(copy, token);
   await use("publish", { base: (await use("list_files")).version, note: "Make notes", changes: write(APP) });
 
-  // The person is the owner in the app too, and the request isn't sent again.
+  // The person is the owner in the app too, and what it asked for isn't sent again or left as a note.
   await page.getByRole("link", { name: "Open the app" }).click();
   await page.getByRole("heading", { name: "Notes" }).waitFor();
-  await page.getByText("Your own agent takes it from here").waitFor();
+  assert.equal(await page.getByText("Your own agent takes it from here").count(), 0);
   assert.equal(await page.getByText("The last request was cut off").count(), 0);
   assert.equal(await page.locator("dialog").count(), 0);
   await one.menu();
@@ -93,4 +94,39 @@ test("a new blank app offers pairing first, from its ribbon too", { timeout: 60_
   await one.menu();
   await page.locator("#menu").getByRole("button", { name: "Pair an agent" }).click();
   await page.getByText("After that, you pair your agent with it.").waitFor();
+});
+
+test("a new app takes its name from what was asked, and its agent is told to wait for the chat", { timeout: 60_000 }, async () => {
+  const one = await visitor(),
+    { page } = one,
+    wish = "A list of notes I can tick off";
+  await one.passkeys();
+  await page.goto(at.site);
+  await page.getByLabel("What do you want to make?").fill(wish);
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Pair my own agent" }).click();
+  await page.getByText("After that, you pair your agent with it.").waitFor();
+  await page.getByLabel("New here? Your name").fill("Ana");
+  await page.getByRole("button", { name: "Make a passkey" }).click();
+  await page.getByRole("button", { name: "Make a code" }).waitFor();
+  assert.equal(await page.getByLabel("What should it do first?").inputValue(), wish);
+  await page.getByRole("button", { name: "Make a code" }).click();
+  await page.locator("#done").waitFor();
+  const text = await page.locator("#text").textContent();
+  assert.ok(text.includes(`Then do this: ${wish} After that, wait for what I ask in the app's chat: call the tool wait_for_request`));
+  // The app had no name yet, so it takes one from the wish.
+  const id = new URL(page.url()).searchParams.get("app"),
+    app = `http://${id}.localhost:${at.port}`;
+  assert.equal((await ask(`${app}/_fabric/api/state`)).json.title, wish);
+  const [, to, code] = /POST to (\S+) .*"code": "([^"]+)"/.exec(text);
+  const claimed = await ask(to, { body: { code, name: "Codex" } });
+  assert.equal(claimed.status, 200, claimed.text);
+  await page.getByRole("heading", { name: "Paired" }).waitFor();
+  // Paired with all of the person's apps, and it still leads back to the app that sent them here.
+  assert.equal(await page.getByRole("link", { name: "Open the app" }).getAttribute("href"), `${app}/`);
+  await page.getByRole("link", { name: "Open the app" }).click();
+  await page.waitForURL(`${app}/**`);
+  await page.getByLabel("Message to the agent").waitFor();
+  assert.equal(await page.getByText("Your own agent takes it from here").count(), 0);
+  assert.deepEqual(one.problems, []);
 });

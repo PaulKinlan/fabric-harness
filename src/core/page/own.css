@@ -60,6 +60,15 @@ button:disabled {
 [role="alert"] {
   color: var(--madder);
 }
+.faint {
+  color: var(--faint);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+/* What the page is waiting for, such as a passkey. */
+#doing:empty {
+  display: none;
+}
 a {
   color: var(--indigo);
 }

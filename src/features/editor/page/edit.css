@@ -72,7 +72,21 @@
   gap: 14px;
   margin-right: 6px;
 }
+#show-preview {
+  white-space: nowrap;
+}
 #panes {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#panes button {
+  min-height: 34px;
+  padding: 0 14px;
+}
+/* The files are a column beside this, so only the code and the preview are tabs here. The preview's tab stays: it opens the preview again. */
+#panes [data-pane="files"] {
   display: none;
 }
 #notes > * {
@@ -94,7 +108,7 @@
 }
 main {
   display: grid;
-  grid-template: minmax(0, 1fr) / var(--files, 200px) 7px minmax(200px, 1fr) 7px var(--preview, 42%);
+  grid-template: minmax(0, 1fr) / var(--files, 200px) 7px minmax(0, 1fr);
   height: 100%;
 }
 main > section {
@@ -102,6 +116,11 @@ main > section {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+/* The code and the preview share the room beside the files, one at a time, so neither is squeezed. */
+main > #code,
+main > #preview {
+  grid-area: 1 / 3;
 }
 .split {
   border-left: 1px solid var(--line);
@@ -113,10 +132,12 @@ main > section {
 .split:focus-visible {
   background: var(--indigo);
 }
-.no-preview main {
-  grid-template-columns: var(--files, 200px) 7px minmax(0, 1fr);
+#size-preview {
+  display: none;
 }
-.no-preview :is(#preview, #size-preview) {
+.no-preview :is(#preview, #size-preview),
+body:not([data-pane="preview"]) #preview,
+[data-pane="preview"] #code {
   display: none;
 }
 .bar {
@@ -305,36 +326,13 @@ main > section {
   margin-top: 14px;
 }
 
-/* The preview goes under the code. */
-@container (max-width: 860px) {
-  main {
-    grid-template: minmax(0, 1fr) minmax(0, 1fr) / var(--files, 200px) 7px minmax(0, 1fr);
-  }
-  .no-preview main {
-    grid-template-rows: minmax(0, 1fr);
-  }
-  #files,
-  #size-files {
-    grid-row: 1 / -1;
-  }
-  #size-preview {
-    display: none;
-  }
-  #preview {
-    grid-area: 2 / 3;
-    border-top: 1px solid var(--line);
-  }
-}
 /* On a phone, one at a time. */
 @media (max-width: 640px) {
   :root {
     --code-size: 16px; /* An iPhone zooms in on anything smaller that someone types in. */
   }
-  .edit #panes {
-    display: flex;
-    gap: 6px;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--line);
+  #panes [data-pane="files"] {
+    display: block;
   }
   #panes button {
     flex: 1;

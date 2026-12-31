@@ -22,3 +22,6 @@ It needs no settings.
 - A token never works for an address that a signed-in person uses, so an agent can't pair another one or stay after Disconnect.
 - Pairing starts on the main site and not in an app, because an app's own code could otherwise pair an agent in its owner's name. On a site with one app, both share an address, so there the app's code can do that. The owner sees every pairing in `GET /_fabric/agents`.
 - A paired agent doesn't use the working copy. There is one, and the built-in agent has it.
+- Pairing offered by the chat ("Pair my own agent", where a model is chosen) tells the agent to wait for requests from the chat with `wait_for_request`, after what it was asked to do first. The `wait=yes` goes after the `#`, through the sign-in page when a draft is saved on the way, and the sign-in page keeps everything after the `#` except the claim. The "Pair an agent" line in the menu doesn't ask it to wait.
+- Paired while they were in an app, the page after pairs leads back to that app, also when the agent can change all of someone's apps. Until 31 December 2026 it only did so when the pairing was for that one app.
+- An app that has no name yet takes one from what the person asked the agent to do first (up to 60 characters), as it does when the agent in the page starts on it.

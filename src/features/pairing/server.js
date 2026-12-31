@@ -89,7 +89,7 @@ const forPeople = {
   "GET /_fabric/agents/asking": asking,
   "POST /_fabric/agents/approve": own(({ accounts, secret }, { id, app }) => accounts.pairApprove(secret, String(id), app ? String(app) : null)),
   "POST /_fabric/agents/also": own(({ accounts, secret }, { id, app }) => accounts.pairAlso(secret, String(id), app ? String(app) : null)),
-  "POST /_fabric/agents/code": own(({ accounts, secret }, { app }) => accounts.pairCode(secret, app ? String(app) : null)),
+  "POST /_fabric/agents/code": own(({ accounts, secret }, { app, here, title }) => accounts.pairCode(secret, app ? String(app) : null, here ? String(here) : null, title ? String(title) : null)),
 };
 
 export default {
