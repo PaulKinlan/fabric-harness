@@ -14,7 +14,7 @@ async function page(visit) {
 }
 
 // What the homepage has of an app's own addresses. People sign in here in another way, and its repository can't be pushed to.
-const AGENT = /^\/_fabric\/(edit|files\/.+|attach|attached\/[a-z0-9]+|api\/(state|history|editor(\/(save|discard|publish|begin|finish))?|files|model|begin|edit|try|finish|undo|undo-last|data))$/;
+const AGENT = /^\/_fabric\/(edit|files\/.+|attach|attached\/[a-z0-9]+|api\/(state|history|editor(\/(save|discard|publish|begin|finish))?|files|model|begin|edit|try|check|finish|undo|undo-last|data))$/;
 
 const HISTORY = /^\/_fabric\/history(\/|$)/;
 
