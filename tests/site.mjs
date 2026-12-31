@@ -15,8 +15,21 @@ export async function freePort() {
   return port;
 }
 
-/** `root` is another clone to run, and `keep` a folder for its data that stays when it stops. */
-export async function startSite({ port, vars = {}, root = here, keep } = {}) {
+/**
+ * `root` is another clone to run, and `keep` a folder for its data that stays when it stops.
+ * Another program can take a free port before the site does. Then it starts again on others, unless the caller chose the port.
+ */
+export async function startSite(options = {}) {
+  for (let left = 3; ; left--) {
+    try {
+      return await start(options);
+    } catch (error) {
+      if (options.port || !left || !/Address already in use/.test(error.message)) throw error;
+    }
+  }
+}
+
+async function start({ port, vars = {}, root = here, keep }) {
   port ??= await freePort();
   const folder = keep ?? (await mkdtemp(`${tmpdir()}/selvedge-`));
   // The same settings as the real ones, but the model is a Worker of ours. The real binding would ask for an account, and cost money.
@@ -42,8 +55,21 @@ export async function startSite({ port, vars = {}, root = here, keep } = {}) {
   let log = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (log += data));
   const site = `http://localhost:${port}`;
+  const stop = async () => {
+    try {
+      process.kill(-child.pid);
+    } catch {
+      // It has stopped.
+    }
+    // It may still write for a moment.
+    if (!keep) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await rm(`${root}.wrangler-test-${port}.json`, { force: true });
+  };
   for (let i = 0; ; i++) {
-    if (child.exitCode !== null || i > 240) throw new Error(`The site didn't start:\n${log}`);
+    if (child.exitCode !== null || i > 240) {
+      await stop();
+      throw new Error(`The site didn't start:\n${log}`);
+    }
     if (await ask(vars.HOME === "" ? `${site}/_fabric/account/me` : `${site}/api/me`).then((answer) => answer.status === 200, () => false)) break;
     await new Promise((next) => setTimeout(next, 250));
   }
@@ -51,16 +77,7 @@ export async function startSite({ port, vars = {}, root = here, keep } = {}) {
     site,
     port,
     log: () => log,
-    async stop() {
-      try {
-        process.kill(-child.pid);
-      } catch {
-        // It has stopped.
-      }
-      // It may still write for a moment.
-      if (!keep) await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      await rm(`${root}.wrangler-test-${port}.json`, { force: true });
-    },
+    stop,
   };
 }
 
